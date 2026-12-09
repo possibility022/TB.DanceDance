@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using Serilog;
 using TB.DanceDance.API.Contracts.Features.Groups.Model;
 using TB.DanceDance.API.Contracts.Features.Videos;
@@ -143,7 +143,7 @@ public partial class UploadVideoPageModel : ObservableObject,
                 "OK");
 
             if (succeeded > 0)
-                await navigationService.GoToAsync(Navigation.Relative().Pop());
+                await navigationService.PopAsync();
         }
         catch (Exception ex)
         {

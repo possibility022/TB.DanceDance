@@ -1,6 +1,6 @@
 using CommunityToolkit.Maui.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using TB.DanceDance.Mobile.Library.Services.DanceApi;
 
 namespace TB.DanceDance.Mobile.Pages.WatchVideos;

@@ -124,8 +124,6 @@
 		<PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
-		<PackageReference Include="Nalu.Maui.Layouts" Version="10.7.9" />
-		<PackageReference Include="Nalu.Maui.Navigation" Version="10.7.9" />
 		<PackageReference Include="Serilog" Version="4.4.2" />
 		<PackageReference Include="Serilog.Extensions.Hosting" Version="11.0.1" />
 		<PackageReference Include="Serilog.Sinks.Debug" Version="3.0.1" />
