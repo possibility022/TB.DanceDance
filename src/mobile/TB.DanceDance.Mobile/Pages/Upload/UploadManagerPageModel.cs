@@ -50,7 +50,7 @@ public partial class UploadManagerPageModel : ObservableObject, IAppearingAware
     {
 #if ANDROID
         NotificationBlocked =
-            await Permissions.CheckStatusAsync<NotificationPermission>() != PermissionStatus.Granted;
+            await Permissions.CheckStatusAsync<Permissions.PostNotifications>() != PermissionStatus.Granted;
 #else
         NotificationBlocked = false;
 #endif
@@ -61,7 +61,7 @@ public partial class UploadManagerPageModel : ObservableObject, IAppearingAware
     {
 #if ANDROID
         NotificationBlocked =
-            await Permissions.RequestAsync<NotificationPermission>() != PermissionStatus.Granted;
+            await Permissions.RequestAsync<Permissions.PostNotifications>() != PermissionStatus.Granted;
 #else
         NotificationBlocked = false;
 #endif
