@@ -55,18 +55,9 @@
 		  <Color>#512BD4</Color>
 		  <BaseSize>128,128</BaseSize>
 		</MauiSplashScreen>
-		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#512BD4" BaseSize="128,128" />
 		
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
-		<MauiImage Update="Resources\Images\video_upload.png" />
-		<MauiImage Update="Resources\Images\event.png" />
-		<MauiImage Update="Resources\Images\add_event.png" />
-		<MauiImage Update="Resources\Images\add_eventt.png" />
-		<MauiImage Update="Resources\Images\dance.png" />
-		<MauiImage Update="Resources\Images\edit.png" />
-		<MauiImage Update="Resources\Images\dots_vertical.png" />
-		<MauiImage Update="Resources\Images\share.svg" />
 
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
@@ -98,65 +89,8 @@
 	  <ProjectReference Include="..\TB.DanceDance.Mobile.Library\TB.DanceDance.Mobile.Library.csproj" />
 	</ItemGroup>
 
-	<ItemGroup>
-	  <MauiXaml Update="Pages\Controls\ShareButton.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\MyVideosPage.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\Popups\SharingPopup.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\Upload\UploadVideoPage.xaml">
-	    <SubType>Designer</SubType>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\Controls\FillButton.xaml">
-	    <SubType>Designer</SubType>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\Controls\ThreeDotsButton.xaml">
-	    <SubType>Designer</SubType>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\Controls\EditButton.xaml">
-	    <SubType>Designer</SubType>
-	  </MauiXaml>
-	  <MauiXaml Update="Pages\Controls\AddEventButton.xaml">
-	    <SubType>Designer</SubType>
-	  </MauiXaml>
-	</ItemGroup>
-
-	<ItemGroup>
-	  <Compile Update="Pages\Controls\ShareButton.xaml.cs">
-	    <DependentUpon>ShareButton.xaml</DependentUpon>
-	  </Compile>
-	  <Compile Update="Pages\Upload\UploadVideoPage.xaml.cs">
-	    <DependentUpon>UploadVideoPage.xaml</DependentUpon>
-	    <SubType>Code</SubType>
-	  </Compile>
-	  <Compile Update="Pages\Controls\FillButton.xaml.cs">
-	    <DependentUpon>FillButton.xaml</DependentUpon>
-	    <SubType>Code</SubType>
-	  </Compile>
-	  <Compile Update="Pages\Controls\ThreeDotsButton.xaml.cs">
-	    <DependentUpon>ThreeDotsButton.xaml</DependentUpon>
-	    <SubType>Code</SubType>
-	  </Compile>
-	  <Compile Update="Pages\Controls\EditButton.xaml.cs">
-	    <DependentUpon>EditButton.xaml</DependentUpon>
-	    <SubType>Code</SubType>
-	  </Compile>
-	  <Compile Update="Pages\Controls\AddEventButton.xaml.cs">
-	    <DependentUpon>AddEventButton.xaml</DependentUpon>
-	    <SubType>Code</SubType>
-	  </Compile>
-	</ItemGroup>
-
 	<ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
 	  <PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.12.0" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <Folder Include="Pages\Intents\" />
 	</ItemGroup>
 
 </Project>
