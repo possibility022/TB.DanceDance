@@ -20,7 +20,7 @@
                                         <Label Text="{Binding Name}" Style="{StaticResource CardTitle}">
                                             <Label.GestureRecognizers>
                                                 <TapGestureRecognizer
-                                                    Command="{Binding NavigateToEventDetailsCommand, Source={RelativeSource AncestorType={x:Type events:EventsPageModel}}, x:DataType=events:EventsPageModel}"
+                                                    Command="{Binding NavigateToEventDetailsCommand, Source={RelativeSource AncestorType={x:Type events:EventsPageModel}}}"
                                                     CommandParameter="{Binding .}" />
                                             </Label.GestureRecognizers>
                                         </Label>

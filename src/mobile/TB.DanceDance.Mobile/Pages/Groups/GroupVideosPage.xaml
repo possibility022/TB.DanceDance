@@ -41,7 +41,7 @@
                                                     <Label Text="{Binding Name}" Style="{StaticResource CardTitle}">
                                                         <Label.GestureRecognizers>
                                                             <TapGestureRecognizer
-                                                                Command="{Binding NavigateToWatchVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}, x:DataType=groups:GroupVideosPageModel}"
+                                                                Command="{Binding NavigateToWatchVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}}"
                                                                 CommandParameter="{Binding .}" />
                                                         </Label.GestureRecognizers>
                                                     </Label>
@@ -54,11 +54,11 @@
                                                 </VerticalStackLayout>
                                                 <HorizontalStackLayout Grid.Column="1" HorizontalOptions="End" VerticalOptions="Center" Spacing="{StaticResource SpaceSmall}">
                                                     <controls:EditButton
-                                                                     Command="{Binding RenameVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}, x:DataType=groups:GroupVideosPageModel}"
+                                                                     Command="{Binding RenameVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}}"
                                                                      CommandParameter="{Binding Id}" />
                                                     <controls:DeleteButton
                                                                      IsVisible="{Binding IsOwner}"
-                                                                     Command="{Binding DeleteVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}, x:DataType=groups:GroupVideosPageModel}"
+                                                                     Command="{Binding DeleteVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}}"
                                                                      CommandParameter="{Binding Id}" />
                                                 </HorizontalStackLayout>
                                             </Grid>
