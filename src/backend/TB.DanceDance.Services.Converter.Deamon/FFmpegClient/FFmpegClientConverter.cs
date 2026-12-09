@@ -13,13 +13,15 @@ internal class FFmpegClientConverter : IFFmpegClientConverter
                 .WithVideoBitrate(2000)
                 .ForceFormat("webm"))
             .WithLogLevel(FFMpegCore.Enums.FFMpegLogLevel.Info)
-            .NotifyOnError((m) =>
+            // ffmpeg writes all of its logging (banner, stream info, progress) to stderr, so this
+            // is not an error channel. A failed run throws FFMpegProcessException instead.
+            .NotifyOnStandardError(m =>
             {
-                if (m != null && !m.StartsWith("frame="))
-                    Log.Error(m);
+                if (!string.IsNullOrEmpty(m) && !m.StartsWith("frame="))
+                    Log.Information("ffmpeg: {Line}", m);
             })
             .NotifyOnProgress(d => Log.Verbose("Progress: {0}", d))
-            .NotifyOnOutput(m => Log.Information(m));
+            .NotifyOnStandardOutput(m => Log.Information(m));
 
         await args.ProcessAsynchronously();
     }
@@ -53,21 +55,21 @@ internal class FFmpegClientConverter : IFFmpegClientConverter
         var args = FFMpegArguments
             .FromFileInput(input)
             .OutputToFile(output, overwrite: true, addArguments: options => options
-                .WithFrameOutputCount(1)
+                .WithFrameCount(1)
                 // Scale to a 480px-wide thumbnail, preserving aspect ratio (-1 derives the height).
                 .WithCustomArgument("-vf scale=480:-1")
-                .Seek(TimeSpan.FromSeconds(3)));
+                .WithStartTime(TimeSpan.FromSeconds(3)));
 
         await args.ProcessAsynchronously();
     }
 
-    private DateTime? GetCreationTime(Dictionary<string, string>? tags)
+    private DateTime? GetCreationTime(IReadOnlyDictionary<string, string>? tags)
     {
         if (tags == null)
             return null;
 
-        if (tags.ContainsKey("creation_time"))
-            return DateTime.Parse(tags["creation_time"]);
+        if (tags.TryGetValue("creation_time", out var creationTime))
+            return DateTime.Parse(creationTime);
         return null;
     }
 }
