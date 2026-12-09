@@ -28,7 +28,7 @@ public class WebAppFixture : AppFixture<ApiHost::Program>
     public const string ScopeHeader = "X-Test-Scope";
 
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres").Build();
-    private readonly AzuriteContainer azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite").Build();
+    private readonly AzuriteContainer azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.38.0").Build();
 
     protected override async ValueTask PreSetupAsync()
     {
