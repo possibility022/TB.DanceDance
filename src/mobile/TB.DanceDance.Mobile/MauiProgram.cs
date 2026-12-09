@@ -75,9 +75,7 @@ public static class MauiProgram
         serilogConfig.WriteTo.Debug();
         serilogConfig.WriteTo.File(Path.Combine(FileSystem.Current.AppDataDirectory, "log.txt"), rollingInterval: RollingInterval.Day, restrictedToMinimumLevel: LogEventLevel.Debug);
 #if ANDROID
-        serilogConfig
-            .WriteTo.AndroidLog()
-            .Enrich.WithProperty(Serilog.Core.Constants.SourceContextPropertyName, "tb.dancedance.mobile");
+        serilogConfig.WriteTo.Sink(new AndroidLogSink("tb.dancedance.mobile"));
 #endif
 #else
         serilogConfig.WriteTo.File(Path.Combine(FileSystem.Current.AppDataDirectory, "log.txt"), rollingInterval: RollingInterval.Day, restrictedToMinimumLevel: LogEventLevel.Information);
