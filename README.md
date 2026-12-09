@@ -65,4 +65,10 @@ The response JSON contains `access_token`. Send it to the API as a bearer token:
 
 The mobile app is not included in the docker-compose environment. To run it, you need to open the solution in an IDE (like Rider or Visual Studio) and run the `TB.DanceDance.Mobile` project targeting your desired platform (Android, iOS, etc.).
 
+Android builds need the .NET 11 SDK with the `maui` workload, JDK 21+ and the Android API 37 platform. To install missing Android SDK parts:
+
+```powershell
+dotnet build ./src/mobile/TB.DanceDance.Mobile/ -t:InstallAndroidDependencies -f net11.0-android -p:AcceptAndroidSDKLicenses=True
+```
+
 Ensure the docker environment is running so the mobile app can connect to the API.
