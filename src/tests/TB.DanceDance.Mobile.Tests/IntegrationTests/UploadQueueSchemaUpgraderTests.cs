@@ -30,7 +30,7 @@ public class UploadQueueSchemaUpgraderTests
                     );
                     """, TestContext.Current.CancellationToken);
 
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                await db.Database.ExecuteSqlAsync($"""
                     INSERT INTO "VideosToUpload"
                         ("Id", "FullFileName", "FileName", "Uploaded", "RemoteVideoId", "Sas", "SasExpireAt")
                     VALUES
