@@ -59,7 +59,7 @@ try {
         $Tag = Get-GitTag
     }
 
-    # PR checks build api, authserver and converter the same way (.github/workflows/pr-gated.yaml)
+    # Same Dockerfiles and build contexts as the gated-docker-* jobs in .github/workflows/pr-gated.yaml
     $imageMap = @{
         api        = @{ Context = 'src';              Dockerfile = 'src/backend/TB.DanceDance.API/Dockerfile' }
         authserver = @{ Context = 'src';              Dockerfile = 'src/authserver/Dockerfile' }
