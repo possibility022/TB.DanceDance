@@ -75,7 +75,7 @@ Ensure the docker environment is running so the mobile app can connect to the AP
 
 ## Publishing Docker images
 
-GitHub Actions only builds the images. To publish them to the homelab registry, log in once
+Images are not published from GitHub Actions. To publish them to the homelab registry, log in once
 and run the script from the repository root:
 
 ```powershell

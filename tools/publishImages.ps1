@@ -4,7 +4,7 @@
   Build the TB.DanceDance images and push them to the homelab registry.
 
 .DESCRIPTION
-  GitHub Actions only builds the images. This script builds api, authserver, converter
+  GitHub Actions does not publish images. This script builds api, authserver, converter
   and web locally, tags them with the git short SHA and latest, then pushes them to the
   registry.
 
@@ -59,7 +59,7 @@ try {
         $Tag = Get-GitTag
     }
 
-    # Same Dockerfiles and build contexts as .github/workflows/docker-build-release.yml
+    # PR checks build api, authserver and converter the same way (.github/workflows/pr-gated.yaml)
     $imageMap = @{
         api        = @{ Context = 'src';              Dockerfile = 'src/backend/TB.DanceDance.API/Dockerfile' }
         authserver = @{ Context = 'src';              Dockerfile = 'src/authserver/Dockerfile' }
