@@ -2,8 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TB.DanceDance.Mobile.Library.Navigation;
 using Serilog;
-using TB.DanceDance.API.Contracts.Features.Groups.Model;
 using TB.DanceDance.API.Contracts.Features.Videos;
+using TB.DanceDance.Mobile.Library.Data.Models;
 using TB.DanceDance.Mobile.Library.Services.DanceApi;
 
 namespace TB.DanceDance.Mobile.Pages.Upload;
@@ -30,7 +30,7 @@ public partial class UploadVideoPageModel : ObservableObject,
 
     [ObservableProperty] private ICollection<FileResult> selectedFiles = [];
 
-    [ObservableProperty] private List<GroupModel> groups = new();
+    [ObservableProperty] private List<GroupOption> groups = new();
 
     [ObservableProperty] private int selectedGroupIndex = -1;
     [ObservableProperty] private bool uploadButtonEnabled = false;
@@ -76,7 +76,7 @@ public partial class UploadVideoPageModel : ObservableObject,
             if (uploadTo == UploadTo.Group)
             {
                 var accesses = await apiClient.GetUserAccesses(pageLifetime.Token);
-                Groups = accesses?.Assigned.Groups.ToList() ?? [];
+                Groups = accesses?.Assigned.Groups.Select(GroupOption.MapFromApiGroup).ToList() ?? [];
             }
         }
         catch (Exception ex)
