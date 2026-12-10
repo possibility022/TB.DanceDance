@@ -21,4 +21,12 @@ public class GroupOptionTests
         Assert.Equal(group.Id, option.Id);
         Assert.Equal("Wtorek 19:00 (2025 - 2026)", option.Label);
     }
+
+    [Fact]
+    public void LabelIsJustTheNameWhenTheGroupHasNoSeason()
+    {
+        var group = new GroupModel { Id = Guid.NewGuid(), Name = "Wtorek 19:00" };
+
+        Assert.Equal("Wtorek 19:00", GroupOption.MapFromApiGroup(group).Label);
+    }
 }
