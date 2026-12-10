@@ -83,5 +83,7 @@ docker login registry.home.tomb.my.id
 .	ools\publishImages.ps1
 ```
 
-It pushes `tbdancedance/{api,authserver,converter,web}` tagged with the git short SHA and `latest`.
+It pushes `tbdancedance/{api,authserver,converter,web}`. A release tag on HEAD (`v1.2.0`) gives
+`1.2.0`, `1.2` and `latest` (a pre-release only its full version), an open pull request gives
+`alpha-pr-<number>-<sha>`, anything else `alpha-<sha>`.
 Use `-Services`, `-Tag` or `-SkipPush` to narrow what it does.
