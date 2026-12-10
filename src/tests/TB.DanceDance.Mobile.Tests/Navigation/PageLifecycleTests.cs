@@ -94,17 +94,17 @@ public class PageLifecycleTests
     }
 
     [Fact]
-    public async Task IntentWithoutAppearingCallbackSkipsParameterlessAppearing()
+    public async Task IntentWithoutAppearingCallbackFallsBackToParameterlessAppearing()
     {
-        // Strict intent handling: a page pushed with an intent it only handles on entering
-        // does not get the parameterless appearing callback for that navigation.
+        // A page pushed with an intent it only handles on entering still loads its data on appearing
+        // (the upload page loads the groups this way).
         var (lifecycle, page, model, _) = Create();
 
         lifecycle.SetAppearingIntent(page, new DerivedIntent(2));
         await lifecycle.EnterAsync(page, new DerivedIntent(2));
         await lifecycle.AppearAsync(page);
 
-        Assert.Equal(["entering:DerivedIntent { Value = 2 }"], model.Calls);
+        Assert.Equal(["entering:DerivedIntent { Value = 2 }", "appearing"], model.Calls);
     }
 
     [Fact]

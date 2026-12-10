@@ -7,8 +7,8 @@ namespace TB.DanceDance.Mobile.Library.Navigation;
 /// UI-framework agnostic: pages are plain objects, so the rules can be unit-tested.
 /// </summary>
 /// <remarks>
-/// Intent rules (strict): when an intent is delivered, only the intent-aware callback of the matching
-/// intent type is invoked and the parameterless <see cref="IAppearingAware"/> is skipped.
+/// Intent rules: on appearing, the intent-aware callback of the matching intent type replaces the
+/// parameterless <see cref="IAppearingAware"/>; a model without such a callback gets the parameterless one.
 /// Appearing is reported once per visibility (until <see cref="Disappear"/>), leaving at most once.
 /// </remarks>
 public sealed class PageLifecycle
@@ -44,8 +44,12 @@ public sealed class PageLifecycle
 
     /// <summary>Delivers <paramref name="intent"/> on the next appearing of <paramref name="page"/>.</summary>
     public void SetAppearingIntent<TIntent>(object page, TIntent intent)
-        => Get(page).PendingAppearing = model =>
-            model is IAppearingAware<TIntent> aware ? aware.OnAppearingAsync(intent) : default;
+        => Get(page).PendingAppearing = model => model switch
+        {
+            IAppearingAware<TIntent> aware => aware.OnAppearingAsync(intent),
+            IAppearingAware plain => plain.OnAppearingAsync(),
+            _ => default
+        };
 
     public ValueTask AppearAsync(object page)
     {
