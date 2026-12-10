@@ -1,0 +1,45 @@
+# Only builds the images. Publishing to the registry is done from a developer machine
+# with tools/publishImages.ps1.
+name: Build Docker Images
+on:
+  release:
+    types:
+      - released
+      - prereleased
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-docker-image:
+    name: Build ${{ matrix.image }} Docker Image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: src
+            file: src/backend/TB.DanceDance.API/Dockerfile
+          - image: authserver
+            context: src
+            file: src/authserver/Dockerfile
+          - image: converter
+            context: src/backend
+            file: src/backend/TB.DanceDance.Services.Converter.Deamon/Dockerfile
+          - image: web
+            context: src/my-dance.web
+            file: src/my-dance.web/Dockerfile
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Build Docker image
+        uses: docker/build-push-action@3b5e8027fcad23fda98b2e3ac259d8d67585f671
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false

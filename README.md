@@ -72,3 +72,16 @@ dotnet build ./src/mobile/TB.DanceDance.Mobile/ -t:InstallAndroidDependencies -f
 ```
 
 Ensure the docker environment is running so the mobile app can connect to the API.
+
+## Publishing Docker images
+
+GitHub Actions only builds the images. To publish them to the homelab registry, log in once
+and run the script from the repository root:
+
+```powershell
+docker login registry.home.tomb.my.id
+.	ools\publishImages.ps1
+```
+
+It pushes `tbdancedance/{api,authserver,converter,web}` tagged with the git short SHA and `latest`.
+Use `-Services`, `-Tag` or `-SkipPush` to narrow what it does.
