@@ -29,7 +29,13 @@
                                         <VerticalStackLayout Spacing="0">
                                             <controls:VideoThumbnail
                                                 ThumbnailUrl="{Binding ThumbnailUrl}"
-                                                HorizontalOptions="Fill" />
+                                                HorizontalOptions="Fill">
+                                                <controls:VideoThumbnail.GestureRecognizers>
+                                                    <TapGestureRecognizer
+                                                        Command="{Binding NavigateToWatchVideoCommand, Source={RelativeSource AncestorType={x:Type groups:GroupVideosPageModel}}}"
+                                                        CommandParameter="{Binding .}" />
+                                                </controls:VideoThumbnail.GestureRecognizers>
+                                            </controls:VideoThumbnail>
 
                                             <Grid Padding="{StaticResource CardPadding}"
                                                   ColumnSpacing="{StaticResource SpaceSmall}">
