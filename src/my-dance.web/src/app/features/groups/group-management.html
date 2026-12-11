@@ -24,6 +24,60 @@
   </div>
 } @else {
   <section class="box">
+    <h2 class="title is-5">Group details</h2>
+    <form [formGroup]="groupForm" (ngSubmit)="saveGroup()">
+      <div class="field">
+        <label class="label" for="group-name">Name</label>
+        <div class="control">
+          <input
+            id="group-name"
+            class="input"
+            type="text"
+            formControlName="name"
+            autocomplete="off"
+          />
+        </div>
+        @if (groupForm.controls.name.dirty && groupForm.controls.name.invalid) {
+          <p class="help is-danger">Group name must be at least 3 characters long.</p>
+        }
+      </div>
+      <div class="field">
+        <label class="label" for="season-start">Season start</label>
+        <div class="control">
+          <input id="season-start" class="input" type="date" formControlName="seasonStart" />
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="season-end">Season end</label>
+        <div class="control">
+          <input id="season-end" class="input" type="date" formControlName="seasonEnd" />
+        </div>
+        @if (groupForm.value.seasonStart! > groupForm.value.seasonEnd!) {
+          <p class="help is-danger">Season start must be on or before season end.</p>
+        }
+      </div>
+      <button
+        type="submit"
+        class="button is-primary"
+        [class.is-loading]="savingGroup()"
+        [disabled]="
+          groupForm.pristine ||
+          groupForm.invalid ||
+          groupForm.value.seasonStart! > groupForm.value.seasonEnd! ||
+          savingGroup()
+        "
+      >
+        Save group
+      </button>
+      @if (groupSaveResult() === 'saved') {
+        <p class="help is-success" role="status">Group saved.</p>
+      } @else if (groupSaveResult() === 'failed') {
+        <p class="help is-danger" role="alert">We couldn't save the group. Please try again.</p>
+      }
+    </form>
+  </section>
+
+  <section class="box">
     <h2 class="title is-5">Members</h2>
     @if (members().length === 0) {
       <p class="has-text-grey">This group has no members yet.</p>
@@ -51,6 +105,15 @@
                     [value]="joinDateValue(member)"
                     (change)="setJoinDate(member.userId ?? '', $any($event.target).value)"
                   />
+                  @if (joinDateResult(); as result) {
+                    @if (result.userId === member.userId) {
+                      @if (result.saved) {
+                        <p class="help is-success" role="status">Saved.</p>
+                      } @else {
+                        <p class="help is-danger" role="alert">Not saved. Try again.</p>
+                      }
+                    }
+                  }
                 </td>
                 <td class="has-text-right">
                   <div class="buttons are-small is-justify-content-flex-end">
@@ -115,7 +178,7 @@
       </table>
     </div>
 
-    <form class="field has-addons" (ngSubmit)="addAdmin()">
+    <form class="field has-addons" (submit)="addAdmin($event)">
       <div class="control is-expanded">
         <input
           class="input"

@@ -46,6 +46,33 @@ public class GroupManagementServiceTests : BaseTestClass
     }
 
     [Fact]
+    public async Task UpdateGroupAsync_ChangesNameAndSeason()
+    {
+        var group = new GroupDataBuilder().Build();
+        SeedDbContext.Add(group);
+        await SeedDbContext.SaveChangesAsync(Ct);
+
+        var updated = await groupService.UpdateGroupAsync(
+            group.Id, "Advanced", new DateOnly(2025, 9, 1), new DateOnly(2026, 6, 30), Ct);
+
+        Assert.True(updated);
+        SeedDbContext.ChangeTracker.Clear();
+        var saved = await SeedDbContext.Groups.SingleAsync(g => g.Id == group.Id, Ct);
+        Assert.Equal("Advanced", saved.Name);
+        Assert.Equal(new DateOnly(2025, 9, 1), saved.SeasonStart);
+        Assert.Equal(new DateOnly(2026, 6, 30), saved.SeasonEnd);
+    }
+
+    [Fact]
+    public async Task UpdateGroupAsync_ReturnsFalse_WhenGroupDoesNotExist()
+    {
+        var updated = await groupService.UpdateGroupAsync(
+            Guid.NewGuid(), "Advanced", new DateOnly(2025, 9, 1), new DateOnly(2026, 6, 30), Ct);
+
+        Assert.False(updated);
+    }
+
+    [Fact]
     public async Task GetAdministeredGroupIdsAsync_ReturnsOnlyGroupsWhereUserIsAdmin()
     {
         var user = new UserDataBuilder().Build();

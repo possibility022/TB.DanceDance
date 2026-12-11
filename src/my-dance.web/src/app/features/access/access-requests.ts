@@ -27,7 +27,11 @@ export class AccessRequests {
   load(): void {
     this.loading.set(true);
     this.failed.set(false);
+    this.fetch();
+  }
 
+  /** Re-reads the list without swapping it for the progress bar, so the page doesn't jump. */
+  private fetch(): void {
     this.access
       .listAccessRequests()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -63,7 +67,7 @@ export class AccessRequests {
       .subscribe({
         next: () => {
           this.processingId.set(null);
-          this.load();
+          this.fetch();
         },
         error: () => this.processingId.set(null),
       });

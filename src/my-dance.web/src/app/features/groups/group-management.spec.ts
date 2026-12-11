@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 import { GroupManagement } from './group-management';
 import { GroupsService } from '../../core/api/groups.service';
@@ -14,6 +14,7 @@ interface Overrides {
   addAdmin?: ReturnType<typeof vi.fn>;
   removeAdmin?: ReturnType<typeof vi.fn>;
   updateMember?: ReturnType<typeof vi.fn>;
+  updateGroup?: ReturnType<typeof vi.fn>;
   removeMember?: ReturnType<typeof vi.fn>;
 }
 
@@ -32,6 +33,7 @@ function createFixture(overrides: Overrides = {}) {
     removeAdmin: overrides.removeAdmin ?? vi.fn(() => of(void 0)),
     updateMember: overrides.updateMember ?? vi.fn(() => of(void 0)),
     removeMember: overrides.removeMember ?? vi.fn(() => of(void 0)),
+    updateGroup: overrides.updateGroup ?? vi.fn(() => of(void 0)),
   };
   const access = {
     listAccessRequests: vi.fn(() => of({ accessRequests: [] })),
@@ -111,6 +113,63 @@ describe('GroupManagement', () => {
     component.setJoinDate('m1', '2024-03-04');
     component.saveJoinDate({ userId: 'm1' });
     expect(groups.updateMember).toHaveBeenCalledWith('g1', 'm1', { whenJoined: new Date('2024-03-04') });
+  });
+
+  it('keeps the page content in place when saving a join date', () => {
+    const { component, groups, fixture } = createFixture();
+    component.setJoinDate('m1', '2024-03-04');
+    component.saveJoinDate({ userId: 'm1' });
+    fixture.detectChanges();
+
+    expect(component.loading()).toBe(false);
+    expect(groups.listMembers).toHaveBeenCalledTimes(1);
+    expect(component.joinDateValue(component.members()[0])).toBe('2024-03-04');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Saved.');
+  });
+
+  it('does not show the progress bar while refreshing after an action', () => {
+    const { component, groups } = createFixture();
+    groups.listMembers.mockReturnValue(NEVER);
+    component.newAdminUserId.set('u9');
+    component.addAdmin();
+    expect(component.loading()).toBe(false);
+  });
+
+  it('stops the add-admin form from reloading the page', () => {
+    const { fixture } = createFixture();
+    const form = (fixture.nativeElement as HTMLElement)
+      .querySelector('[aria-label="User id to add as admin"]')!
+      .closest('form')!;
+    const submit = new Event('submit', { cancelable: true });
+    form.dispatchEvent(submit);
+    expect(submit.defaultPrevented).toBe(true);
+  });
+
+  it('prefills the group form and saves a new name and season', () => {
+    const { component, groups, fixture } = createFixture();
+    expect(component.groupForm.getRawValue()).toEqual({
+      name: 'Beginners',
+      seasonStart: '2024-09-01',
+      seasonEnd: '2025-08-31',
+    });
+
+    component.groupForm.setValue({ name: 'Advanced', seasonStart: '2025-09-01', seasonEnd: '2026-06-30' });
+    component.saveGroup();
+    fixture.detectChanges();
+
+    expect(groups.updateGroup).toHaveBeenCalledWith('g1', {
+      name: 'Advanced',
+      seasonStart: new Date('2025-09-01'),
+      seasonEnd: new Date('2026-06-30'),
+    });
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toContain('Advanced');
+  });
+
+  it('does not save a season that ends before it starts', () => {
+    const { component, groups } = createFixture();
+    component.groupForm.setValue({ name: 'Advanced', seasonStart: '2026-09-01', seasonEnd: '2025-06-30' });
+    component.saveGroup();
+    expect(groups.updateGroup).not.toHaveBeenCalled();
   });
 
   it('removes a member only after confirmation', () => {

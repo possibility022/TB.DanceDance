@@ -78,6 +78,19 @@ public class GroupService : IGroupService
         return group;
     }
 
+    public async Task<bool> UpdateGroupAsync(Guid groupId, string name, DateOnly seasonStart, DateOnly seasonEnd, CancellationToken cancellationToken)
+    {
+        var group = await dbContext.Groups.FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken);
+        if (group is null)
+            return false;
+
+        group.Name = name;
+        group.SeasonStart = seasonStart;
+        group.SeasonEnd = seasonEnd;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public Task<GroupAdminModel[]> GetAdminsAsync(Guid groupId, CancellationToken cancellationToken)
     {
         var q = from ga in dbContext.GroupsAdmins

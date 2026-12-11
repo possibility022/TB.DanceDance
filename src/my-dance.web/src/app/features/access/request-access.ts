@@ -91,6 +91,12 @@ export class RequestAccess {
     }
   }
 
+  /** Latest selectable join date: today, or the season start of a season that hasn't begun. */
+  maxJoinDate(group: GroupModel): string {
+    const start = this.seasonStartDate(group);
+    return start > this.today ? start : this.today;
+  }
+
   setGroupDate(id: string, date: string): void {
     this.groupDates.update((dates) => ({ ...dates, [id]: date }));
   }
@@ -121,7 +127,8 @@ export class RequestAccess {
         events: [...this.checkedEvents()],
         groups: [...this.checkedGroups()].map((id) => {
           const fallback = groupsById.has(id) ? this.seasonStartDate(groupsById.get(id)!) : this.today;
-          return { id, joinedDate: new Date(dates[id] ?? fallback) };
+          // `||`: a cleared date input holds an empty string.
+          return { id, joinedDate: new Date(dates[id] || fallback) };
         }),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))

@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
 import { GroupsService } from '../../core/api/groups.service';
@@ -28,7 +29,7 @@ import { AccessRequests } from '../access/access-requests';
 /** Per-group admin screen: pending requests, members, admins, and invite links. Admin-only (server-enforced). */
 @Component({
   selector: 'app-group-management',
-  imports: [AccessRequests, SeasonRangePipe, LongDatePipe, CopyLink],
+  imports: [ReactiveFormsModule, AccessRequests, SeasonRangePipe, LongDatePipe, CopyLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './group-management.html',
 })
@@ -60,6 +61,18 @@ export class GroupManagement implements OnInit {
   /** Pending edits to member join dates, keyed by user id (`yyyy-MM-dd`). */
   readonly editedJoinDates = signal<Readonly<Record<string, string>>>({});
 
+  /** Outcome of the last join date save, shown next to that member's date. */
+  readonly joinDateResult = signal<{ userId: string; saved: boolean } | null>(null);
+
+  readonly savingGroup = signal(false);
+  readonly groupSaveResult = signal<'saved' | 'failed' | null>(null);
+
+  readonly groupForm = inject(FormBuilder).nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(3)]],
+    seasonStart: ['', Validators.required],
+    seasonEnd: ['', Validators.required],
+  });
+
   /** A group must always keep at least one admin, so the last one can't be removed. */
   readonly canRemoveAdmin = computed(() => this.admins().length > 1);
 
@@ -67,10 +80,18 @@ export class GroupManagement implements OnInit {
     this.load();
   }
 
+  /** Initial load (and retry): shows the progress bar in place of the page content. */
   load(): void {
     this.loading.set(true);
     this.failed.set(false);
+    this.fetch();
+  }
 
+  /**
+   * Re-reads the data and leaves the content on screen while doing so. Swapping it for the
+   * progress bar after an action would collapse the page and lose the scroll position.
+   */
+  private fetch(): void {
     forkJoin({
       admins: this.groups.listAdmins(this.groupId()),
       members: this.groups.listMembers(this.groupId()),
@@ -84,7 +105,10 @@ export class GroupManagement implements OnInit {
           this.members.set(members.members ?? []);
           this.group.set((myGroups.groups ?? []).find((g) => g.id === this.groupId()) ?? null);
           this.inviteLinksList.set(inviteLinks.inviteLinks ?? []);
-          this.editedJoinDates.set({});
+          // A refresh must not overwrite what the admin is typing into the group form.
+          if (this.groupForm.pristine) {
+            this.resetGroupForm();
+          }
           this.loading.set(false);
         },
         error: () => {
@@ -108,7 +132,7 @@ export class GroupManagement implements OnInit {
         next: (link) => {
           this.generatingInviteLink.set(false);
           this.newInviteLinkUrl.set(link.url ?? null);
-          this.load();
+          this.fetch();
         },
         error: () => this.generatingInviteLink.set(false),
       });
@@ -128,7 +152,7 @@ export class GroupManagement implements OnInit {
       .subscribe({
         next: () => {
           this.processingInviteLinkId.set(null);
-          this.load();
+          this.fetch();
         },
         error: () => this.processingInviteLinkId.set(null),
       });
@@ -159,7 +183,48 @@ export class GroupManagement implements OnInit {
     this.editedJoinDates.update((dates) => ({ ...dates, [userId]: date }));
   }
 
-  addAdmin(): void {
+  saveGroup(): void {
+    const { name, seasonStart, seasonEnd } = this.groupForm.getRawValue();
+    if (this.groupForm.invalid || seasonStart > seasonEnd || this.savingGroup()) {
+      return;
+    }
+    this.savingGroup.set(true);
+    this.groupSaveResult.set(null);
+
+    const changes = {
+      name: name.trim(),
+      seasonStart: new Date(seasonStart),
+      seasonEnd: new Date(seasonEnd),
+    };
+    this.groups
+      .updateGroup(this.groupId(), changes)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.savingGroup.set(false);
+          this.groupSaveResult.set('saved');
+          this.group.update((group) => group && { ...group, ...changes });
+          this.resetGroupForm();
+        },
+        error: () => {
+          this.savingGroup.set(false);
+          this.groupSaveResult.set('failed');
+        },
+      });
+  }
+
+  private resetGroupForm(): void {
+    const group = this.group();
+    this.groupForm.reset({
+      name: group?.name ?? '',
+      seasonStart: dateInputValue(group?.seasonStart),
+      seasonEnd: dateInputValue(group?.seasonEnd),
+    });
+  }
+
+  addAdmin(event?: Event): void {
+    // A plain <form> would otherwise submit natively and reload the whole page.
+    event?.preventDefault();
     const userId = this.newAdminUserId().trim();
     if (!userId || this.addingAdmin()) {
       return;
@@ -172,7 +237,7 @@ export class GroupManagement implements OnInit {
         next: () => {
           this.addingAdmin.set(false);
           this.newAdminUserId.set('');
-          this.load();
+          this.fetch();
         },
         error: () => this.addingAdmin.set(false),
       });
@@ -192,7 +257,7 @@ export class GroupManagement implements OnInit {
       .subscribe({
         next: () => {
           this.processingAdminId.set(null);
-          this.load();
+          this.fetch();
         },
         error: () => this.processingAdminId.set(null),
       });
@@ -205,15 +270,24 @@ export class GroupManagement implements OnInit {
       return;
     }
     this.processingMemberId.set(userId);
+    this.joinDateResult.set(null);
+    const whenJoined = new Date(date);
     this.groups
-      .updateMember(this.groupId(), userId, { whenJoined: new Date(date) })
+      .updateMember(this.groupId(), userId, { whenJoined })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.processingMemberId.set(null);
-          this.load();
+          this.joinDateResult.set({ userId, saved: true });
+          this.members.update((members) =>
+            members.map((m) => (m.userId === userId ? { ...m, whenJoined } : m)),
+          );
+          this.editedJoinDates.update(({ [userId]: _saved, ...rest }) => rest);
         },
-        error: () => this.processingMemberId.set(null),
+        error: () => {
+          this.processingMemberId.set(null);
+          this.joinDateResult.set({ userId, saved: false });
+        },
       });
   }
 
@@ -231,9 +305,17 @@ export class GroupManagement implements OnInit {
       .subscribe({
         next: () => {
           this.processingMemberId.set(null);
-          this.load();
+          this.fetch();
         },
         error: () => this.processingMemberId.set(null),
       });
   }
+}
+
+/** The `yyyy-MM-dd` part of an API date. Sliced rather than parsed, to avoid timezone drift. */
+function dateInputValue(value: Date | string | undefined): string {
+  if (!value) {
+    return '';
+  }
+  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
 }

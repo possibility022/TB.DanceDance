@@ -20,6 +20,9 @@ public interface IGroupService
     /// <summary>Creates a group and records the creator as its first admin in one transaction.</summary>
     Task<Group> CreateGroupAsync(string name, DateOnly seasonStart, DateOnly seasonEnd, string creatorUserId, CancellationToken cancellationToken);
 
+    /// <summary>Renames a group and changes its season. Returns false when the group does not exist.</summary>
+    Task<bool> UpdateGroupAsync(Guid groupId, string name, DateOnly seasonStart, DateOnly seasonEnd, CancellationToken cancellationToken);
+
     Task<GroupAdminModel[]> GetAdminsAsync(Guid groupId, CancellationToken cancellationToken);
 
     /// <summary>Adds an admin (idempotent). Returns false when the target user does not exist.</summary>
