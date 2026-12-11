@@ -7,6 +7,7 @@ import { outputSize } from '../model/timeline';
 import { drawFrame } from '../render/compositor';
 import { clipSound } from './clip-sound';
 import { Encoder } from './encoder';
+import { completeFrameColors } from './frame-colors';
 import { ExportError } from './messages';
 import {
   audioTrackOptions,
@@ -116,6 +117,8 @@ async function writeVideo(
         error,
       }),
     (packet) => {
+      const trueColors = codec === 'vp9' && packet.isKey ? completeFrameColors(packet.data) : null;
+      if (trueColors) muxer.setVideoColorSpace(trueColors);
       muxer.addVideo(packet);
       onProgress?.(++written / total);
     },
