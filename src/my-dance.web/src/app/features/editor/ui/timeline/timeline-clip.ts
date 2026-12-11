@@ -1,8 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { Clip, ProjectSource } from '../../model/project';
+import { clipDuration } from '../../model/timeline';
 import { ClipPictures } from './clip-pictures';
 import { clipBadges } from './clip-summary';
+
+/** Pixels. In smaller clips a name would only be a smudge. */
+const NARROWEST_WITH_TEXT = 48;
 
 /** What a clip looks like in the timeline. */
 @Component({
@@ -21,12 +25,14 @@ import { clipBadges } from './clip-summary';
         [to]="to()"
       />
     }
-    <span class="about">
-      <span class="name">{{ source().name || 'Untitled recording' }}</span>
-      @for (badge of badges(); track badge) {
-        <span class="badge">{{ badge }}</span>
-      }
-    </span>
+    @if (hasRoom()) {
+      <span class="about">
+        <span class="name">{{ source().name || 'Untitled recording' }}</span>
+        @for (badge of badges(); track badge) {
+          <span class="badge">{{ badge }}</span>
+        }
+      </span>
+    }
     @for (strip of strips(); track strip.id) {
       <span class="caption" [style.left.px]="strip.left" [style.width.px]="strip.width">{{
         strip.text
@@ -76,7 +82,8 @@ import { clipBadges } from './clip-summary';
     .caption {
       position: absolute;
       bottom: 4px;
-      padding: 0 5px;
+      min-height: 1rem;
+      padding: 0 min(5px, 20%);
       border-radius: 3px;
       background: hsl(48 100% 80%);
       color: hsl(221 14% 14%);
@@ -93,6 +100,9 @@ export class TimelineClip {
   readonly from = input.required<number>();
   readonly to = input.required<number>();
 
+  readonly hasRoom = computed(
+    () => clipDuration(this.clip()) * this.scale() >= NARROWEST_WITH_TEXT,
+  );
   readonly badges = computed(() => clipBadges(this.clip()));
 
   readonly strips = computed(() => {
@@ -103,7 +113,7 @@ export class TimelineClip {
       .filter((caption) => caption.end > start && caption.start < end)
       .map((caption) => ({
         id: caption.id,
-        text: caption.text || 'Caption',
+        text: this.hasRoom() ? caption.text || 'Caption' : '',
         left: toPixels(caption.start),
         width: Math.max(6, toPixels(caption.end) - toPixels(caption.start) - 2),
       }));
