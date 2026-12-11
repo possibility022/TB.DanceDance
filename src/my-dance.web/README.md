@@ -67,6 +67,28 @@ npm run build        # production build -> dist/my-dance.web/browser
 npm test             # unit tests (Vitest)
 ```
 
+## Video editor
+
+At `/editor`, people cut, slow down, mirror, caption and combine their own recordings, and save the result as a new
+recording. The originals never change.
+
+- Everything runs in the browser, including creating the video (WebCodecs, in a worker). The backend only
+  stores and converts the result like any other upload.
+- Creating videos needs a current Chrome, Edge, Firefox, or Safari 26 on a computer. Other browsers get a message.
+- Unfinished edits are kept in IndexedDB, in this browser only, separately for each user.
+- Requirements, screens and design: [`specs/013-video-editor`](../../specs/013-video-editor/spec.md).
+
+The code is in `src/app/features/editor/`:
+
+| Folder | What it does |
+|--------|--------------|
+| `model/` | the edit itself: changes, undo, times |
+| `media/`, `audio/`, `render/` | read and write video files, process sound, draw a frame |
+| `export/` | creates the video in a worker |
+| `preview/` | playback and timeline thumbnails |
+| `drafts/` | stored edits |
+| `ui/` | pages, timeline, dialogs |
+
 ## Project layout
 
 ```
@@ -74,5 +96,5 @@ src/app/
   core/      config, auth (OIDC), API services + models
   shared/    reusable UI (video-card/list), formatting pipes, enums
   layout/    navbar, cookie-consent
-  features/  home, videos, comments, sharing, events, access, upload, auth pages
+  features/  home, videos, comments, sharing, events, access, upload, editor, auth pages
 ```
