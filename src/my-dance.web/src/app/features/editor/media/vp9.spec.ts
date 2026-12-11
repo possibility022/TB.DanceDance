@@ -24,6 +24,17 @@ describe('vp9', () => {
   });
 
   it.each([
+    ['000 0', undefined, false],
+    ['001 0', 'smpte170m', false],
+    ['010 0', 'bt709', false],
+    ['010 1', 'bt709', true],
+    ['101 0', 'bt2020-ncl', false],
+  ])('reads the colours %s', (color, matrix, fullRange) => {
+    const frame = parseVp9KeyFrame(bytes('10 0 0 0 0 1 0' + SYNC + color + size(64, 48)));
+    expect(frame?.colorSpace).toEqual({ matrix, fullRange });
+  });
+
+  it.each([
     ['an inter frame', '10 0 0 0 1 1 0' + SYNC + '010 0' + size(64, 48)],
     ['a repeated frame', '10 0 0 1 000'],
     ['a wrong sync code', '10 0 0 0 0 1 0' + '0'.repeat(80)],

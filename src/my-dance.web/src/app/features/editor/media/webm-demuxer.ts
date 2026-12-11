@@ -1,3 +1,4 @@
+import { completeColorSpace, readColour } from './color-space';
 import {
   EbmlId,
   ElementHeader,
@@ -19,7 +20,7 @@ import {
   MediaError,
   VideoTrackInfo,
 } from './media-types';
-import { parseVp9KeyFrame, vp9CodecString } from './vp9';
+import { Vp9KeyFrame, parseVp9KeyFrame, vp9CodecString } from './vp9';
 import { Block, parseBlock, parseBlockGroup } from './webm-block';
 
 const READ_AHEAD = 1024 * 1024;
@@ -595,37 +596,45 @@ async function videoInfo(
   const height = (displayInPixels && uint(EbmlId.DisplayHeight)) || croppedHeight;
   const hasSquarePixels = width * croppedHeight === height * croppedWidth;
 
+  const keyFrame = codecId === 'V_VP9' ? await firstVp9KeyFrame(segment, clusters, signal) : null;
+  const colour = settings.get(EbmlId.Colour);
+  // AV1 decoders find the colours in the video themselves.
+  const hasColor = colour !== undefined || codecId !== 'V_AV1';
+
   return {
     kind: 'video',
     width,
     height,
     decoderConfig: {
-      codec: await videoCodecString(codecId, codecPrivate, segment, clusters, signal),
+      codec: keyFrame ? vp9CodecString(keyFrame) : videoCodecString(codecId, codecPrivate),
       codedWidth,
       codedHeight,
       ...(hasSquarePixels ? {} : { displayAspectWidth: width, displayAspectHeight: height }),
+      ...(hasColor && {
+        colorSpace: completeColorSpace(colour ? readColour(colour) : {}, keyFrame?.colorSpace),
+      }),
     },
   };
 }
 
-async function videoCodecString(
-  codecId: string,
-  codecPrivate: Uint8Array | null,
+async function firstVp9KeyFrame(
   segment: Segment,
   clusters: ClusterReader,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<Vp9KeyFrame> {
+  if (segment.firstCluster < segment.end) {
+    for await (const { packets } of clusters.read('video', segment.firstCluster, signal)) {
+      const keyFrame = parseVp9KeyFrame(packets[0].data);
+      if (keyFrame) return keyFrame;
+    }
+  }
+  throw corrupt('The video has no key frame');
+}
+
+function videoCodecString(codecId: string, codecPrivate: Uint8Array | null): string {
   switch (codecId) {
     case 'V_VP8':
       return 'vp8';
-    case 'V_VP9':
-      if (segment.firstCluster < segment.end) {
-        for await (const { packets } of clusters.read('video', segment.firstCluster, signal)) {
-          const keyFrame = parseVp9KeyFrame(packets[0].data);
-          if (keyFrame) return vp9CodecString(keyFrame);
-        }
-      }
-      throw corrupt('The video has no key frame');
     case 'V_AV1':
       return av1CodecString(codecPrivate);
     default:

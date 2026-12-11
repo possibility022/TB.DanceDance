@@ -1,13 +1,23 @@
-/** Reads the start of a VP9 frame: containers do not say the profile and bit depth. */
+/** Reads the start of a VP9 frame: containers do not say the profile and bit depth,
+ * and not always the colours. */
 
 export interface Vp9KeyFrame {
   readonly profile: number;
   readonly bitDepth: 8 | 10 | 12;
   readonly width: number;
   readonly height: number;
+  readonly colorSpace: VideoColorSpaceInit;
 }
 
 const COLOR_SPACE_RGB = 7;
+/** By the number in the frame. The missing ones are unknown or have no name in WebCodecs. */
+const MATRICES: Readonly<Record<number, string>> = {
+  1: 'smpte170m',
+  2: 'bt709',
+  3: 'smpte170m',
+  5: 'bt2020-ncl',
+  [COLOR_SPACE_RGB]: 'rgb',
+};
 
 class BitReader {
   private pos = 0;
@@ -43,15 +53,19 @@ export function parseVp9KeyFrame(data: Uint8Array): Vp9KeyFrame | null {
 
   const bitDepth = profile < 2 ? 8 : bits.read(1) ? 12 : 10;
   const hasSubsamplingBits = profile === 1 || profile === 3;
-  if (bits.read(3) !== COLOR_SPACE_RGB) {
-    bits.read(1); // color_range
+  const colorSpace = bits.read(3);
+  let fullRange = true;
+  if (colorSpace !== COLOR_SPACE_RGB) {
+    fullRange = bits.read(1) === 1;
     if (hasSubsamplingBits) bits.read(3);
   } else if (hasSubsamplingBits) {
     bits.read(1);
   }
   const width = bits.read(16) + 1;
   const height = bits.read(16) + 1;
-  return bits.overrun ? null : { profile, bitDepth, width, height };
+  if (bits.overrun) return null;
+  const color = { matrix: MATRICES[colorSpace], fullRange };
+  return { profile, bitDepth, width, height, colorSpace: color as VideoColorSpaceInit };
 }
 
 /** WebCodecs codec string. The level is the lowest from 4.0 up that allows the picture size. */

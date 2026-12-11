@@ -102,6 +102,15 @@ describe('WebmMuxer', () => {
     expect(Math.abs(copy.duration - 2_014_500)).toBeLessThan(1000);
   });
 
+  it('keeps colours that are set while packets come in', async () => {
+    const colorSpace = { matrix: 'bt709', primaries: 'bt709', transfer: 'bt709', fullRange: true };
+    const muxer = new WebmMuxer({ video });
+    muxer.addVideo(frame(0, true));
+    muxer.setVideoColorSpace(colorSpace as VideoColorSpaceInit);
+    const copy = await open(muxer.finalize());
+    expect(copy.video.decoderConfig.colorSpace).toEqual(colorSpace);
+  });
+
   it('sorts the tracks by time and starts a cluster at every key frame', async () => {
     const muxer = new WebmMuxer({ video, audio });
     for (const ms of [0, 100, 200, 300]) muxer.addVideo(frame(ms, ms === 0 || ms === 200));

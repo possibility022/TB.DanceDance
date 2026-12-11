@@ -1,3 +1,4 @@
+import { colourElement } from './color-space';
 import {
   EbmlId,
   concat,
@@ -67,6 +68,7 @@ export class WebmMuxer {
   private writtenSize = 0;
   /** Microseconds. */
   private duration = 0;
+  private colorSpace: VideoColorSpaceInit = {};
 
   constructor(private readonly options: WebmMuxerOptions) {
     this.audioEnded = !options.audio;
@@ -86,6 +88,14 @@ export class WebmMuxer {
     if (this.audioEnded) throw new Error('There is no audio track or it has ended');
     this.audioQueue.push(packet);
     this.writeReady();
+  }
+
+  /**
+   * The `decoderConfig.colorSpace` of VideoEncoder. It comes with the first packet, so it can be set
+   * at any time before `finalize`. Without it players have to guess the colours.
+   */
+  setVideoColorSpace(colorSpace: VideoColorSpaceInit): void {
+    this.colorSpace = colorSpace;
   }
 
   /** Lets the sound continue without waiting for more video. */
@@ -244,6 +254,7 @@ export class WebmMuxer {
           EbmlId.Video,
           uintElement(EbmlId.PixelWidth, video.width),
           uintElement(EbmlId.PixelHeight, video.height),
+          colourElement(this.colorSpace),
         ),
       ),
     ];

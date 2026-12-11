@@ -96,7 +96,17 @@ describe('WebmDemuxer with a file from the converter', () => {
       kind: 'video',
       width: 64,
       height: 48,
-      decoderConfig: { codec: 'vp09.00.40.08', codedWidth: 64, codedHeight: 48 },
+      decoderConfig: {
+        codec: 'vp09.00.40.08',
+        codedWidth: 64,
+        codedHeight: 48,
+        colorSpace: {
+          matrix: 'smpte170m',
+          primaries: 'smpte170m',
+          transfer: 'smpte170m',
+          fullRange: false,
+        },
+      },
     });
     expect(demuxer.audio).toMatchObject({ sampleRate: 48000, channels: 1 });
     expect(demuxer.audio?.decoderConfig.codec).toBe('opus');
