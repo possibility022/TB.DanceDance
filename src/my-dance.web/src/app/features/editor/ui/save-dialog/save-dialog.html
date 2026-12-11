@@ -38,9 +38,9 @@
             </div>
             <p class="help" id="save-dialog-name-help" aria-live="polite">
               @if (form.controls.name.touched && form.controls.name.hasError('tooShort')) {
-                <span class="has-text-danger">Enter a name of at least 5 characters.</span>
+                <span class="error">Enter a name of at least 5 characters.</span>
               } @else if (form.controls.name.hasError('tooLong')) {
-                <span class="has-text-danger">
+                <span class="error">
                   Use at most 100 characters. This name has
                   {{ form.controls.name.value.trim().length }}.
                 </span>

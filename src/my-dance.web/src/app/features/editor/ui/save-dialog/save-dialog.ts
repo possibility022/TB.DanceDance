@@ -63,6 +63,9 @@ const ANNOUNCE_EVERY = 25;
       justify-content: flex-end;
       gap: 0.5rem;
     }
+    .error {
+      color: var(--bulma-danger-on-scheme);
+    }
     .text {
       overflow-wrap: anywhere;
     }
