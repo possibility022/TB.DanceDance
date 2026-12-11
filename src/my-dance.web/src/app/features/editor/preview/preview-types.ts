@@ -1,0 +1,51 @@
+import { Signal } from '@angular/core';
+
+import { EditorProject } from '../model/project';
+
+export type PreviewState = 'empty' | 'loading' | 'ready' | 'error';
+
+/** Why a source cannot be shown. `unauthorized` means the session has expired. */
+export type SourceProblem =
+  | 'network'
+  | 'unauthorized'
+  | 'not-found'
+  | 'unsupported'
+  | 'blocked-autoplay';
+
+/** Plays the edit in a canvas. All times are timeline seconds. */
+export interface PreviewPlayer {
+  readonly time: Signal<number>;
+  readonly duration: Signal<number>;
+  readonly playing: Signal<boolean>;
+  /** True while playback or a seek waits for data. */
+  readonly buffering: Signal<boolean>;
+  readonly state: Signal<PreviewState>;
+  /** Problems by source id. */
+  readonly problems: Signal<ReadonlyMap<string, SourceProblem>>;
+
+  /** The canvas is resized by the player to its CSS size and device pixel ratio. */
+  attach(canvas: HTMLCanvasElement): void;
+  /** Call on every change. Keeps the playhead on the same time, limited to the new duration. */
+  setProject(project: EditorProject): void;
+  play(): Promise<void>;
+  pause(): void;
+  /** Safe to call many times per second; only the latest wanted time is shown. */
+  seek(time: number): void;
+  /**
+   * While an edge is dragged: show this moment of a source instead of the playhead, without moving the playhead.
+   * Null returns to the playhead.
+   */
+  showSourceMoment(moment: { clipId: string; sourceTime: number } | null): void;
+  retry(sourceId: string): void;
+  destroy(): void;
+}
+
+/** Small pictures for the clips in the timeline. */
+export interface ThumbnailProvider {
+  /**
+   * Draws the source picture nearest to `sourceTime` when it is available. Nearby times share a picture.
+   * Resolves to null when it cannot be made; never rejects. Requests that are no longer wanted should be aborted.
+   */
+  get(sourceId: string, sourceTime: number, signal: AbortSignal): Promise<ImageBitmap | null>;
+  destroy(): void;
+}
