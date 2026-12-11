@@ -14,6 +14,7 @@ import { ExportError, ExportErrorCode } from '../../export/messages';
 import { ExportSupport } from '../../export/support';
 import { addClip, addSource, createClip, createProject } from '../../model/edits';
 import { EditorProject } from '../../model/project';
+import { stubBrowser } from '../testing/editor-fixture';
 import { EXPORT_SUPPORT_CHECK, SaveDialog } from './save-dialog';
 
 const source = {
@@ -141,10 +142,7 @@ describe('SaveDialog', () => {
 
   beforeEach(() => {
     downloads = [];
-    // jsdom has no modal dialogs.
-    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-      this.open = true;
-    };
+    stubBrowser();
     vi.stubGlobal(
       'URL',
       Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }),
