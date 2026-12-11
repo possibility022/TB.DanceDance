@@ -203,18 +203,21 @@ export function updateClip(
   clipId: string,
   patch: ClipPatch,
 ): EditorProject {
-  return changeClip(project, clipId, (clip) =>
-    withChanges(clip, {
+  return changeClip(project, clipId, (clip) => {
+    const mirrorChanges = patch.mirrored !== undefined && patch.mirrored !== clip.mirrored;
+    // Pan is in output space, so it has to flip too, or mirroring would show another part of the picture.
+    const panX = patch.panX ?? (mirrorChanges && clip.panX !== 0 ? -clip.panX : undefined);
+    return withChanges(clip, {
       speed: clampSetting('speed', patch.speed),
       volume: clampSetting('volume', patch.volume),
       zoom: clampSetting('zoom', patch.zoom),
-      panX: clampSetting('panX', patch.panX),
+      panX: clampSetting('panX', panX),
       panY: clampSetting('panY', patch.panY),
       rotation: toRotation(patch.rotation),
       muted: patch.muted,
       mirrored: patch.mirrored,
-    }),
-  );
+    });
+  });
 }
 
 /** Turns the picture a quarter clockwise. */

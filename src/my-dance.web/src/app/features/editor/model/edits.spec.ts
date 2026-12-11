@@ -350,6 +350,15 @@ describe('updateClip', () => {
     expect(updateClip(project, 'c-a', patch).clips[0]).toMatchObject(expected);
   });
 
+  it('keeps the same part of the picture in view when mirroring', () => {
+    const panned = updateClip(project, 'c-a', { zoom: 2, panX: 0.5 });
+    const mirrored = updateClip(panned, 'c-a', { mirrored: true });
+    expect(mirrored.clips[0].panX).toBe(-0.5);
+    expect(updateClip(mirrored, 'c-a', { mirrored: true })).toBe(mirrored);
+    expect(updateClip(mirrored, 'c-a', { mirrored: false }).clips[0].panX).toBe(0.5);
+    expect(updateClip(project, 'c-a', { mirrored: true }).clips[0].panX).toBe(0);
+  });
+
   it('ignores NaN and unchanged values', () => {
     const patch = { speed: NaN, volume: NaN, zoom: NaN, panX: NaN, panY: NaN };
     expect(updateClip(project, 'c-a', patch)).toBe(project);
