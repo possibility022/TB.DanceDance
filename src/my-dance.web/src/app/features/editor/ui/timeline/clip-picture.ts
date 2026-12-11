@@ -1,4 +1,4 @@
-import { Directive, ElementRef, effect, inject, input } from '@angular/core';
+import { Directive, ElementRef, effect, inject, input, untracked } from '@angular/core';
 
 import { EditorSession } from '../editor-session';
 
@@ -13,6 +13,8 @@ export class ClipPicture {
   /** CSS pixels. */
   readonly width = input.required<number>();
   readonly height = input.required<number>();
+  /** Lower ones are loaded first. */
+  readonly rank = input.required<number>();
 
   private readonly session = inject(EditorSession);
   private readonly canvas: HTMLCanvasElement = inject(ElementRef).nativeElement;
@@ -24,10 +26,17 @@ export class ClipPicture {
       const time = this.sourceTime();
       const width = this.width();
       const height = this.height();
+      const { thumbnails } = this.session;
       const controller = new AbortController();
+      const { signal } = controller;
+      const show = (picture: ImageBitmap | null) => {
+        if (picture && !signal.aborted) this.draw(picture, width, height);
+      };
+      // A neighbouring picture looks better than a gap, and is mostly right.
+      show(thumbnails.nearest(sourceId, time));
       const timer = setTimeout(async () => {
-        const picture = await this.session.thumbnails.get(sourceId, time, controller.signal);
-        if (picture && !controller.signal.aborted) this.draw(picture, width, height);
+        const rank = untracked(this.rank);
+        show(await thumbnails.get(sourceId, time, { signal, rank, onNearer: show }));
       }, PATIENCE_MS);
       onCleanup(() => {
         clearTimeout(timer);
@@ -36,7 +45,7 @@ export class ClipPicture {
     });
   }
 
-  /** Covers the canvas. The old picture stays until now, which looks calmer than an empty place. */
+  /** Covers the canvas. */
   private draw(picture: ImageBitmap, width: number, height: number): void {
     const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
     this.canvas.width = Math.round(width * ratio);

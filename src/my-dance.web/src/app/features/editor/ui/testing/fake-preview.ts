@@ -6,6 +6,7 @@ import {
   PreviewPlayer,
   PreviewState,
   SourceProblem,
+  ThumbnailOptions,
   ThumbnailProvider,
 } from '../../preview/preview-types';
 
@@ -55,11 +56,20 @@ export class FakePlayer implements PreviewPlayer {
 }
 
 export class FakeThumbnails implements ThumbnailProvider {
-  readonly requests: { sourceId: string; time: number; signal: AbortSignal }[] = [];
+  readonly requests: { sourceId: string; time: number; options: ThumbnailOptions }[] = [];
+  /** Given as a stand-in for every picture. */
+  standIn: ImageBitmap | null = null;
 
-  async get(sourceId: string, time: number, signal: AbortSignal): Promise<ImageBitmap | null> {
-    this.requests.push({ sourceId, time, signal });
+  async get(
+    sourceId: string,
+    time: number,
+    options: ThumbnailOptions,
+  ): Promise<ImageBitmap | null> {
+    this.requests.push({ sourceId, time, options });
     return null;
+  }
+  nearest(): ImageBitmap | null {
+    return this.standIn;
   }
   destroy(): void {
     // Nothing to free.

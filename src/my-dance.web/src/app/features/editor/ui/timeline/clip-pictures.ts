@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { Clip, ProjectSource } from '../../model/project';
 import { ClipPicture } from './clip-picture';
-import { visibleTiles } from './timeline-math';
+import { loadingRank, visibleTiles } from './timeline-math';
 
 /** Height of a clip in pixels. */
 export const CLIP_HEIGHT = 64;
@@ -21,6 +21,7 @@ export const CLIP_HEIGHT = 64;
         [sourceTime]="tile.sourceTime"
         [width]="tileWidth()"
         [height]="height"
+        [rank]="loadingRank($index, $count)"
         [style.left.px]="tile.left"
         [style.width.px]="tileWidth()"
       ></canvas>
@@ -50,6 +51,7 @@ export class ClipPictures {
   readonly to = input.required<number>();
 
   readonly height = CLIP_HEIGHT;
+  readonly loadingRank = loadingRank;
   readonly tileWidth = computed(() => {
     const { width, height } = this.source();
     const natural = height > 0 ? (CLIP_HEIGHT * width) / height : CLIP_HEIGHT;

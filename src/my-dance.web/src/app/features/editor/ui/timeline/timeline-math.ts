@@ -85,3 +85,11 @@ export function visibleTiles(
   }
   return tiles;
 }
+
+/** Which thumbnails of a clip are loaded first: the first one, the middle, the quarters, the rest. */
+export function loadingRank(index: number, count: number): number {
+  if (index === 0) return 0;
+  if (index === Math.floor(count / 2)) return 1;
+  if (index === Math.floor(count / 4) || index === Math.floor((count * 3) / 4)) return 2;
+  return 3;
+}

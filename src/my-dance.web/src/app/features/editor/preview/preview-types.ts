@@ -46,12 +46,22 @@ export interface PreviewPlayer {
   destroy(): void;
 }
 
+export interface ThumbnailOptions {
+  readonly signal: AbortSignal;
+  /** Lower ones come first; equal ones in the order of asking. */
+  readonly rank: number;
+  /** Called while waiting, each time a picture arrives that is nearer than those before. */
+  readonly onNearer: (picture: ImageBitmap) => void;
+}
+
 /** Small pictures for the clips in the timeline. */
 export interface ThumbnailProvider {
   /**
    * Draws the source picture nearest to `sourceTime` when it is available. Nearby times share a picture.
    * Resolves to null when it cannot be made; never rejects. Requests that are no longer wanted should be aborted.
    */
-  get(sourceId: string, sourceTime: number, signal: AbortSignal): Promise<ImageBitmap | null>;
+  get(sourceId: string, sourceTime: number, options: ThumbnailOptions): Promise<ImageBitmap | null>;
+  /** The nearest picture of the source that is already there. */
+  nearest(sourceId: string, sourceTime: number): ImageBitmap | null;
   destroy(): void;
 }

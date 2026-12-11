@@ -7,6 +7,7 @@ import {
   dropMarker,
   fitScale,
   levelToScale,
+  loadingRank,
   rulerStep,
   scaleToLevel,
   visibleTiles,
@@ -80,4 +81,11 @@ describe('visibleTiles', () => {
     expect(tiles).toHaveLength(1);
     expect(tiles[0].sourceTime).toBe(1.2);
   });
+});
+
+it('loadingRank spreads the first pictures over the clip', () => {
+  const ranks = (count: number) => Array.from({ length: count }, (_, i) => loadingRank(i, count));
+  expect(ranks(9)).toEqual([0, 3, 2, 3, 1, 3, 2, 3, 3]);
+  expect(ranks(2)).toEqual([0, 1]);
+  expect(ranks(1)).toEqual([0]);
 });

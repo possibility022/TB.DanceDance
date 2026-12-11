@@ -171,11 +171,25 @@ describe('Timeline', () => {
     const pictures = el.querySelectorAll('canvas').length;
     expect(pictures).toBeGreaterThan(0);
     expect(pictures).toBeLessThan(20);
-    expect(requests.filter((r) => !r.signal.aborted)).toHaveLength(pictures);
-    const first = requests.find((r) => !r.signal.aborted)!;
+    expect(requests.filter((r) => !r.options.signal.aborted)).toHaveLength(pictures);
+    const first = requests.find((r) => !r.options.signal.aborted)!;
     opened.session.exporting.set(true);
     render();
-    expect(first.signal.aborted).toBe(true);
+    expect(first.options.signal.aborted).toBe(true);
+  });
+
+  it('shows the nearest picture at once and asks for the first one of each clip first', () => {
+    vi.useFakeTimers();
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as never);
+    opened.thumbnails.standIn = { width: 128, height: 72 } as ImageBitmap;
+    click(el, 'Zoom in');
+    render();
+    expect(drawImage).toHaveBeenCalled();
+    vi.advanceTimersByTime(100);
+    const wanted = opened.thumbnails.requests.filter((r) => !r.options.signal.aborted);
+    const count = clips().filter((_, i) => el.querySelectorAll('li')[i].querySelector('canvas'));
+    expect(wanted.filter((r) => r.options.rank === 0)).toHaveLength(count.length);
   });
 
   it('deselects when the place beside the clips is pressed', () => {

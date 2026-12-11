@@ -132,6 +132,7 @@ export class VideoSlot {
   destroy(): void {
     this.listening.abort();
     this.release();
+    this.element.remove();
   }
 
   private get reportsPictures(): boolean {

@@ -101,6 +101,10 @@ export class FakeVideo extends EventTarget {
     this.time = 0;
   }
 
+  remove(): void {
+    // It is in no page.
+  }
+
   removeAttribute(name: string): void {
     if (name === 'src') this.source = '';
   }
