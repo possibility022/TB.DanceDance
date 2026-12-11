@@ -43,6 +43,16 @@
         >
           Rename
         </button>
+        @if (video.isOwner && video.converted && video.blobId) {
+          <a
+            class="button is-small is-text ml-1"
+            aria-label="Edit recording"
+            routerLink="/editor/new"
+            [queryParams]="{ from: video.blobId }"
+          >
+            Edit
+          </a>
+        }
         @if (video.isOwner) {
           <button
             type="button"

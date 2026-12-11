@@ -68,6 +68,15 @@ import { LongDatePipe } from '../../format/long-date.pipe';
               Watch
             </a>
           }
+          @if (editable() && watchable() && video().isOwner) {
+            <a
+              class="button is-light video-card__edit"
+              routerLink="/editor/new"
+              [queryParams]="{ from: video().blobId }"
+            >
+              Edit
+            </a>
+          }
           @if (shareable()) {
             <button
               type="button"
@@ -290,6 +299,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
       color: currentColor;
     }
 
+    .video-card__edit,
     .video-card__share,
     .video-card__transfer,
     .video-card__delete,
@@ -301,6 +311,8 @@ import { LongDatePipe } from '../../format/long-date.pipe';
 })
 export class VideoCard {
   readonly video = input.required<VideoInformation>();
+  /** Show the Edit action (owner-only, processed recordings). */
+  readonly editable = input(false);
   /** Show the Share action (e.g. in the user's own library). */
   readonly shareable = input(false);
   /** Show the Transfer action (owner-only). */
