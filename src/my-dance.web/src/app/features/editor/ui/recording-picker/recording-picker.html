@@ -1,0 +1,105 @@
+<app-editor-dialog heading="Add recording" (closed)="closed.emit()">
+  <div class="filters">
+    <app-choice
+      legend="Where to look"
+      [legendHidden]="true"
+      [options]="places"
+      [value]="place()"
+      (chosen)="show($event)"
+    />
+    <div class="search">
+      <app-editor-icon name="search" />
+      <input
+        class="input"
+        type="search"
+        aria-label="Search by name"
+        placeholder="Search by name"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  @if (problems().length > 0) {
+    <div class="notification is-danger is-light" role="alert">
+      @for (problem of problems(); track problem) {
+        <p>{{ problem }}</p>
+      }
+    </div>
+  }
+
+  <ul class="recordings" aria-label="Recordings">
+    @for (video of found(); track video.blobId) {
+      <li>
+        <label [class.is-chosen]="orderOf(video) > 0">
+          <input
+            type="checkbox"
+            [checked]="orderOf(video) > 0"
+            [disabled]="progress() !== null"
+            (change)="toggle(video)"
+          />
+          <span class="picture">
+            @if (video.thumbnailUrl) {
+              <img
+                alt=""
+                loading="lazy"
+                [src]="video.thumbnailUrl"
+                (error)="$any($event.target).hidden = true"
+              />
+            }
+          </span>
+          <span class="about">
+            <span class="name">{{
+              nameWithoutExtension(video.name ?? '') || 'Untitled recording'
+            }}</span>
+            <span class="date">{{ video.recordedDateTime | longDate }}</span>
+          </span>
+          @if (chosen().length > 1 && orderOf(video); as order) {
+            <span class="order"><span class="is-sr-only">Place </span>{{ order }}</span>
+          }
+        </label>
+      </li>
+    }
+  </ul>
+
+  @if (list().loading()) {
+    <progress class="progress is-small" max="100" aria-label="Loading recordings"></progress>
+  } @else if (list().failed()) {
+    <div class="notification is-danger is-light" role="alert">
+      <p class="mb-3">We couldn’t load your recordings.</p>
+      <button type="button" class="button is-small" (click)="list().loadMore()">Try again</button>
+    </div>
+  } @else {
+    @if (found().length === 0) {
+      <p class="empty">
+        @if (search().trim()) {
+          No recording with this name{{ list().hasMore() ? ' among those loaded so far' : '' }}.
+        } @else if (place() === 'private') {
+          You have no recordings here yet. Upload one first, or look in your groups.
+        } @else {
+          You haven’t shared any recordings with a group.
+        }
+      </p>
+    }
+    @if (list().hasMore()) {
+      <button type="button" class="button is-small more" (click)="list().loadMore()">
+        Load more
+      </button>
+    }
+  }
+
+  <button footer type="button" class="button" (click)="closed.emit()">Cancel</button>
+  <button
+    footer
+    type="button"
+    class="button is-primary"
+    [disabled]="chosen().length === 0 || progress() !== null"
+    (click)="add()"
+  >
+    @if (progress() !== null) {
+      Reading {{ progress()! + 1 }} of {{ chosen().length }}…
+    } @else {
+      {{ addLabel() }}
+    }
+  </button>
+</app-editor-dialog>
