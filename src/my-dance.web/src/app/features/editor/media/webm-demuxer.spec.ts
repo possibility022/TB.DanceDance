@@ -103,6 +103,8 @@ describe('WebmDemuxer with a file from the converter', () => {
     const description = demuxer.audio?.decoderConfig.description as Uint8Array;
     expect(new TextDecoder().decode(description.subarray(0, 8))).toBe('OpusHead');
     expect(description.length).toBe(19);
+    const preSkip = new DataView(description.buffer).getUint16(10, true);
+    expect(preSkip, 'timestamps already account for it').toBe(0);
   });
 
   it('returns the packets that ffprobe sees', async () => {
@@ -341,6 +343,28 @@ describe('WebmDemuxer with hand-made files', () => {
     expect(demuxer.duration).toBe(1_234_550);
     expect(await times(demuxer.packets('video', 0, 1_000_000))).toEqual([0.5]);
     expect(await times(demuxer.packets('audio', 0, 1_000_000))).toEqual([-5.9]);
+  });
+
+  it('starts Vorbis early, because the first packet gives no sound', async () => {
+    const sounds = Array.from({ length: 50 }, (_, i) => simple(AUDIO, i * 20, Uint8Array.of(i)));
+    const demuxer = await open(
+      webm(
+        element(EbmlId.Tracks, videoTrack(), audioTrack('A_VORBIS')),
+        cluster(0, simple(VIDEO, 0, keyFrame), ...sounds),
+      ),
+    );
+    expect(demuxer.audio).toMatchObject({ sampleRate: 44100, channels: 2 });
+    const packets = await collect(demuxer.packets('audio', 500_000, 540_000));
+    expect(packets.map((p) => [p.data[0], p.timestamp / 1000])).toEqual([
+      [20, 420],
+      [21, 420],
+      [22, 440],
+      [23, 460],
+      [24, 480],
+      [25, 500],
+      [26, 520],
+      [27, 540],
+    ]);
   });
 
   describe('lacing', () => {

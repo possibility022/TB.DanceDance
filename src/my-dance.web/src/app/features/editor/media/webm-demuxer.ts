@@ -28,6 +28,9 @@ const MAX_ELEMENT_SIZE = 64 * 1024 * 1024;
 /** How far tracks may be apart in the file. Further away a track is taken to have a hole or to have ended. */
 const MAX_INTERLEAVE = 10_000_000;
 
+/** Microseconds; 4096 samples at 44.1 kHz. */
+const MAX_VORBIS_PACKET = 93_000;
+
 /** Elements that can follow a cluster. They end a cluster of unknown size. */
 const TOP_LEVEL_IDS: ReadonlySet<number> = new Set([
   EbmlId.SeekHead,
@@ -97,7 +100,19 @@ export class WebmDemuxer implements MediaDemuxer {
     return new WebmDemuxer(duration, video, audio, clusters, index);
   }
 
-  async *packets(
+  packets(
+    kind: 'video' | 'audio',
+    from: number,
+    to: number,
+    signal?: AbortSignal,
+  ): AsyncGenerator<EncodedPacket> {
+    if (kind === 'audio' && this.audio?.decoderConfig.codec === 'vorbis') {
+      return relabelFirst(this.rawPackets(kind, from - MAX_VORBIS_PACKET, to, signal));
+    }
+    return this.rawPackets(kind, from, to, signal);
+  }
+
+  private async *rawPackets(
     kind: 'video' | 'audio',
     from: number,
     to: number,
@@ -145,6 +160,26 @@ export class WebmDemuxer implements MediaDemuxer {
       cluster = previous;
     }
   }
+}
+
+/**
+ * The first packet only prepares a Vorbis decoder: the first sound comes from the second one. Chromium
+ * still stamps it with the time of the first, which would make everything after a seek one packet early.
+ */
+async function* relabelFirst(packets: AsyncIterable<EncodedPacket>): AsyncGenerator<EncodedPacket> {
+  let first: EncodedPacket | null = null;
+  let isFirst = true;
+  for await (const packet of packets) {
+    if (isFirst) {
+      isFirst = false;
+      first = packet;
+      continue;
+    }
+    if (first) yield { ...first, timestamp: packet.timestamp };
+    first = null;
+    yield packet;
+  }
+  if (first) yield first;
 }
 
 /** Reads elements through a window, so that small elements do not each cost a read. */
@@ -619,6 +654,9 @@ function audioInfo({ codecId, codecPrivate, settings }: Track): AudioTrackInfo {
   if (!(sampleRate > 0) || channels < 1) throw corrupt('Invalid sound settings');
   // Matroska keeps the three Vorbis headers in the same laced form that WebCodecs expects.
   const description = codecPrivate.slice();
+  // The pre-skip in the OpusHead: packet timestamps already account for it through the codec delay,
+  // and a decoder would drop those samples again after every seek.
+  if (codec === 'opus') description.fill(0, 10, 12);
   return {
     kind: 'audio',
     sampleRate,
