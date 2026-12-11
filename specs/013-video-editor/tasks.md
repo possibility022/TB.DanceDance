@@ -2,7 +2,7 @@
 
 - [x] T01 Research, requirements, plan, contracts
 - [x] T02 Model: edit operations, time mapping, undo history
-- [ ] T03 Media: byte source, WebM reader, WebM writer
+- [x] T03 Media: byte source, WebM reader, WebM writer
 - [x] T04 Media: MP4 reader
 - [x] T05 Audio: resampling, time stretch, mixing
 - [x] T06 Render: frame drawing and captions
