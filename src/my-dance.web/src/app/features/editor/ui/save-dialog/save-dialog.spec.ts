@@ -43,7 +43,7 @@ async function setUp(options: Options = {}) {
   const exporter = {
     start: vi.fn((_: EditorProject): ExportJob => {
       const result = new Promise<Blob>((resolve, reject) => {
-        finish = { resolve, fail: (code) => reject(new ExportError(code, 'x')) };
+        finish = { resolve, fail: (code) => reject(new ExportError(code, 'x', {}, source.id)) };
       });
       const cancel = () => finish.fail('cancelled');
       return { state: signal('running'), progress, secondsLeft, result, cancel };
@@ -340,6 +340,18 @@ describe('SaveDialog', () => {
     await t.click('Sign in again');
     expect(t.flush).toHaveBeenCalledTimes(2);
     expect(t.auth.login).toHaveBeenCalled();
+  });
+
+  it('names a recording that is gone and can remove its clips', async () => {
+    const t = await setUp();
+    await t.open();
+    await t.click('Download only');
+    await t.finish('not-found');
+    expect(t.text()).toContain('“Lesson” is no longer available. Remove its clips');
+    expect(t.button('Try again')).toBeUndefined();
+    await t.click('Remove its clips');
+    expect(t.changes.at(-1)).toMatchObject({ sources: [], clips: [] });
+    expect(t.text()).toContain('There is nothing to save yet');
   });
 
   it('announces progress in steps', async () => {

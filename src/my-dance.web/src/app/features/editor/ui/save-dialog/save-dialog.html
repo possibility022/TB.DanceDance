@@ -179,6 +179,10 @@
             <button type="button" class="button is-primary" (click)="signIn()">
               Sign in again
             </button>
+          } @else if (problem()?.missingSourceId; as sourceId) {
+            <button type="button" class="button is-primary" (click)="removeClipsOf(sourceId)">
+              Remove its clips
+            </button>
           } @else {
             <button type="button" class="button is-primary" (click)="retry()">Try again</button>
           }

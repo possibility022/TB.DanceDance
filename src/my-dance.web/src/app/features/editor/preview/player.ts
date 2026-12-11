@@ -10,9 +10,9 @@ import {
   TimelineEntry,
 } from '../model/timeline';
 import { drawFrame } from '../render/compositor';
-import { PreviewPlayer, PreviewState, SourceProblem } from './preview-types';
+import { PreviewPlayer, PreviewState, SourceProblem, SourceStreams } from './preview-types';
 import { continues, isPastClip, pickSlot, seekTarget, upcomingJumps } from './schedule';
-import { StreamUrl, VideoSlot, VideoSlotEvents } from './video-slot';
+import { VideoSlot, VideoSlotEvents } from './video-slot';
 
 /** The playing one, and two that wait at the next cuts. */
 const SLOTS = 3;
@@ -72,7 +72,7 @@ export class VideoPreviewPlayer implements PreviewPlayer {
   private readonly listening = new AbortController();
 
   constructor(
-    streamUrl: StreamUrl,
+    streams: SourceStreams,
     createVideo: () => HTMLVideoElement,
     private readonly observer: PlayerObserver | null = null,
   ) {
@@ -86,7 +86,7 @@ export class VideoPreviewPlayer implements PreviewPlayer {
     this.slots = Array.from({ length: SLOTS }, () => {
       const video = createVideo();
       video.preload = 'auto';
-      return new VideoSlot(video, streamUrl, events);
+      return new VideoSlot(video, streams, events);
     });
     document.addEventListener(
       'visibilitychange',

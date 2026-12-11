@@ -1,6 +1,6 @@
-import { ThumbnailProvider } from './preview-types';
+import { SourceStreams, ThumbnailProvider } from './preview-types';
 import { pickSlot } from './schedule';
-import { StreamUrl, VideoSlot } from './video-slot';
+import { VideoSlot } from './video-slot';
 
 const MAX_VIDEOS = 2;
 const MAX_CACHED = 300;
@@ -30,11 +30,11 @@ export class VideoThumbnails implements ThumbnailProvider {
   private destroyed = false;
   private releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(streamUrl: StreamUrl, createVideo: () => HTMLVideoElement) {
+  constructor(streams: SourceStreams, createVideo: () => HTMLVideoElement) {
     this.slots = Array.from({ length: MAX_VIDEOS }, () => {
       const video = createVideo();
       video.preload = 'metadata';
-      return new VideoSlot(video, streamUrl, {
+      return new VideoSlot(video, streams, {
         changed: (slot) => void this.takePicture(slot),
         failed: (slot, sourceId) => {
           this.failedSources.add(sourceId);

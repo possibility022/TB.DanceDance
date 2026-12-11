@@ -27,7 +27,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { FileSizePipe } from '../../../../shared/format/file-size.pipe';
 import { PRIVATE_TARGET, UploadTarget, loadUploadTargets } from '../../../upload/upload-targets';
 import { ExportSupport, checkExportSupport, estimateSize } from '../../export/support';
-import { renameProject, updateOutput } from '../../model/edits';
+import { removeSourceAndClips, renameProject, updateOutput } from '../../model/edits';
 import { AspectRatio, EditorProject, OutputSettings } from '../../model/project';
 import { formatTime, projectDuration } from '../../model/timeline';
 import { EditorDialog } from '../shared/dialog';
@@ -237,6 +237,11 @@ export class SaveDialog {
 
   protected cancel(): void {
     this.flow.cancel();
+  }
+
+  protected removeClipsOf(sourceId: string): void {
+    this.projectChange.emit(removeSourceAndClips(this.project(), sourceId));
+    this.flow.reset();
   }
 
   protected changeSettings(): void {

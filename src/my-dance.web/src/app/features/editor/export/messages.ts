@@ -8,6 +8,8 @@ export class ExportError extends Error {
     readonly code: ExportErrorCode,
     message: string,
     options?: ErrorOptions,
+    /** The recording that caused it, when that is known. */
+    readonly sourceId?: string,
   ) {
     super(message, options);
     this.name = 'ExportError';

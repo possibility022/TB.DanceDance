@@ -1,5 +1,6 @@
 import { Clip } from '../model/project';
 import { VideoPreviewPlayer } from './player';
+import { RefusalReason } from './preview-types';
 import { FakeVideo, settle, testClip, testProject } from './test-video';
 
 const BLOCKED = new DOMException('Blocked', 'NotAllowedError');
@@ -8,6 +9,7 @@ describe('VideoPreviewPlayer', () => {
   let videos: FakeVideo[];
   let urls: string[];
   let streamUrl: (id: string) => Promise<string>;
+  let reason: RefusalReason;
   let frames: Map<number, () => void>;
   let player: VideoPreviewPlayer;
   let drawn: unknown[];
@@ -34,9 +36,12 @@ describe('VideoPreviewPlayer', () => {
       },
     );
     player = new VideoPreviewPlayer(
-      (id) => {
-        urls.push(id);
-        return streamUrl(id);
+      {
+        streamUrl: (id) => {
+          urls.push(id);
+          return streamUrl(id);
+        },
+        whyRefused: async () => reason,
       },
       () => {
         const video = new FakeVideo();
@@ -251,8 +256,6 @@ describe('VideoPreviewPlayer', () => {
   });
 
   it.each([
-    [401, 4, 'unauthorized'],
-    [403, 4, 'unauthorized'],
     [404, 4, 'not-found'],
     [500, 4, 'network'],
     [206, 4, 'unsupported'],
@@ -274,6 +277,21 @@ describe('VideoPreviewPlayer', () => {
     await respond();
     expect(player.state()).toBe('ready');
   });
+
+  it.each<RefusalReason>(['unauthorized', 'not-found', 'network'])(
+    'asks why when the new URL is refused: %s',
+    async (answer) => {
+      reason = answer;
+      vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }));
+      player.setProject(testProject([testClip('a', 0, 4)]));
+      for (let i = 0; i < 2; i++) {
+        await settle();
+        using('a').fail(4);
+      }
+      await settle();
+      expect(player.problems().get('a')).toBe(answer);
+    },
+  );
 
   it('reports an expired session when there is no URL', async () => {
     streamUrl = () => Promise.reject(new Error('signed out'));

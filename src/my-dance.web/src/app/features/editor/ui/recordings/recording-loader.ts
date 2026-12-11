@@ -1,14 +1,11 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { VideoInformation } from '../../../../core/api/api-models';
-import { VideosService } from '../../../../core/api/videos.service';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpByteSource } from '../../media/byte-source';
 import { MediaDemuxer, MediaError, MediaErrorCode } from '../../media/media-types';
 import { openMedia } from '../../media/open-media';
 import { MIN_CLIP_SECONDS, ProjectSource } from '../../model/project';
+import { RecordingAccess } from '../../recording-access';
 
 export type RecordingProblem = MediaErrorCode | 'not-owner' | 'not-ready';
 
@@ -31,24 +28,12 @@ export interface LoadedRecording {
 /** Finds out what the editor needs to know about a recording. Rejects with RecordingError. */
 @Injectable({ providedIn: 'root' })
 export class RecordingLoader {
-  private readonly videos = inject(VideosService);
-  private readonly auth = inject(AuthService);
-
-  /** Asks for a token each time, because it expires while somebody edits. Rejects without one. */
-  async streamUrl(blobId: string): Promise<string> {
-    const token = await firstValueFrom(this.auth.getAccessToken());
-    if (!token) throw new MediaError('unauthorized', 'There is no access token');
-    return this.videos.streamUrl(blobId, token);
-  }
+  private readonly access = inject(RecordingAccess);
 
   async loadById(blobId: string, signal?: AbortSignal): Promise<LoadedRecording> {
-    let video: VideoInformation | undefined;
-    try {
-      video = (await firstValueFrom(this.videos.getVideo(blobId))).videoInformation;
-    } catch (error) {
-      throw new RecordingError(problemOfResponse(error), { cause: error });
-    }
-    if (!video) throw new RecordingError('not-found');
+    const video = await this.access.getVideo(blobId).catch((cause: unknown) => {
+      throw new RecordingError(problemOf(cause), { cause });
+    });
     return this.load({ ...video, blobId }, signal);
   }
 
@@ -57,7 +42,7 @@ export class RecordingLoader {
     const blobId = video.blobId;
     if (!video.converted || !blobId) throw new RecordingError('not-ready');
     try {
-      const file = await HttpByteSource.open({ url: () => this.streamUrl(blobId), signal });
+      const file = await HttpByteSource.open({ url: () => this.access.streamUrl(blobId), signal });
       const media = await openMedia(file, signal);
       const duration = media.duration / 1e6;
       if (!(duration >= MIN_CLIP_SECONDS)) throw new RecordingError('corrupt');
@@ -75,7 +60,8 @@ export class RecordingLoader {
       };
     } catch (error) {
       if (error instanceof RecordingError || signal?.aborted) throw error;
-      const problem = error instanceof MediaError ? error.code : 'network';
+      let problem = problemOf(error);
+      if (problem === 'unauthorized') problem = await this.access.whyRefused(blobId);
       throw new RecordingError(problem, { cause: error });
     }
   }
@@ -123,8 +109,6 @@ function toIsoDate(value: Date | string | undefined): string | null {
   return time && !Number.isNaN(time.getTime()) ? time.toISOString() : null;
 }
 
-function problemOfResponse(error: unknown): RecordingProblem {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
-  if (status === 401) return 'unauthorized';
-  return status === 403 || status === 404 ? 'not-found' : 'network';
+function problemOf(error: unknown): RecordingProblem {
+  return error instanceof MediaError ? error.code : 'network';
 }

@@ -79,9 +79,9 @@ export class SaveFlow {
     this.currentProblem.set(null);
     const { signal } = controller;
 
-    let describe: (error: unknown) => SaveProblem = creatingProblem;
+    const { project, target } = request;
+    let describe = (error: unknown): SaveProblem => creatingProblem(error, project);
     try {
-      const { project, target } = request;
       const blob = this.fileFor(project) ?? (await this.createFile(project, signal));
       if (target) {
         describe = (error) => uploadProblem(error, target);

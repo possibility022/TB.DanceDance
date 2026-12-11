@@ -1,12 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { ExportError, ExportErrorCode } from '../../export/messages';
+import { EditorProject } from '../../model/project';
 import { UploadTarget } from '../../../upload/upload-targets';
 
 /** What went wrong, in words for the user: what happened and what to do next. */
 export interface SaveProblem {
   readonly message: string;
   readonly signedOut: boolean;
+  /** The recording that is gone, so that its clips can be removed. */
+  readonly missingSourceId?: string;
 }
 
 const EXPORT_MESSAGES: Record<ExportErrorCode, string> = {
@@ -27,8 +30,19 @@ const EXPORT_MESSAGES: Record<ExportErrorCode, string> = {
     'The video couldn’t be created. It may be too big for this browser’s memory. Close other tabs, choose 720p or make the edit shorter.',
 };
 
-export function creatingProblem(error: unknown): SaveProblem {
+export function creatingProblem(error: unknown, project: EditorProject): SaveProblem {
   const code = error instanceof ExportError ? error.code : 'unknown';
+  if (error instanceof ExportError && code === 'not-found') {
+    const source = project.sources.find(({ id }) => id === error.sourceId);
+    if (source) {
+      const name = source.name || 'Untitled recording';
+      return {
+        message: `“${name}” is no longer available. Remove its clips from this edit, then save again.`,
+        signedOut: false,
+        missingSourceId: source.id,
+      };
+    }
+  }
   return { message: EXPORT_MESSAGES[code], signedOut: code === 'unauthorized' };
 }
 

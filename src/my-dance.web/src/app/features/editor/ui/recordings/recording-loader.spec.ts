@@ -74,13 +74,13 @@ describe('RecordingLoader', () => {
     expect(fps).toBeGreaterThan(5);
   });
 
-  it('uses a new token for each URL, and none when the session has expired', async () => {
-    getAccessToken.mockReturnValueOnce(of('t1')).mockReturnValueOnce(of('t2'));
-    expect(await loader.streamUrl('b1')).toBe('/b1?token=t1');
-    expect(await loader.streamUrl('b1')).toBe('/b1?token=t2');
-    getAccessToken.mockReturnValue(of(''));
-    await expect(loader.streamUrl('b1')).rejects.toMatchObject({ code: 'unauthorized' });
-    await expect(loader.load(VIDEO)).rejects.toMatchObject({ problem: 'unauthorized' });
+  it.each([
+    [401, 'unauthorized'],
+    [404, 'not-found'],
+  ])('asks for the recording when the stream is refused: %s', async (status, problem) => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }));
+    getVideo.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+    await expect(loader.load(VIDEO)).rejects.toMatchObject({ problem });
   });
 });
 

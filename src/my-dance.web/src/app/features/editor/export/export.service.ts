@@ -1,8 +1,6 @@
 import { inject, Injectable, Signal, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { VideosService } from '../../../core/api/videos.service';
-import { AuthService } from '../../../core/auth/auth.service';
 import { EditorProject } from '../model/project';
+import { RecordingAccess } from '../recording-access';
 import { ExportError, FromWorker, ToWorker } from './messages';
 import { TimeLeft } from './time-left';
 
@@ -22,8 +20,7 @@ export interface ExportJob {
 /** Renders projects in a worker, so that the page stays usable. */
 @Injectable({ providedIn: 'root' })
 export class ExportService {
-  private readonly auth = inject(AuthService);
-  private readonly videos = inject(VideosService);
+  private readonly access = inject(RecordingAccess);
 
   start(project: EditorProject): ExportJob {
     const worker = this.createWorker();
@@ -57,7 +54,8 @@ export class ExportService {
       if (state() !== 'running') return;
       switch (data.type) {
         case 'url-request': {
-          const url = await this.streamUrl(data.sourceId);
+          // Null when the user is no longer signed in.
+          const url = await this.access.streamUrl(data.sourceId).catch(() => null);
           if (state() === 'running') send({ type: 'url', requestId: data.requestId, url });
           break;
         }
@@ -69,7 +67,11 @@ export class ExportService {
           finish(data.file);
           break;
         case 'failed':
-          finish(new ExportError(data.code, data.message));
+          finish(
+            data.code === 'unauthorized'
+              ? await this.whyRefused(project)
+              : new ExportError(data.code, data.message),
+          );
           break;
       }
     };
@@ -85,13 +87,14 @@ export class ExportService {
     return new Worker(new URL('./export.worker', import.meta.url), { type: 'module' });
   }
 
-  /** Null when the user is no longer signed in. */
-  private async streamUrl(sourceId: string): Promise<string | null> {
-    try {
-      const token = await firstValueFrom(this.auth.getAccessToken());
-      return token ? this.videos.streamUrl(sourceId, token) : null;
-    } catch {
-      return null;
+  /** The worker does not tell which recording was refused, so this asks about each of them. */
+  private async whyRefused({ clips }: EditorProject): Promise<ExportError> {
+    for (const sourceId of new Set(clips.map((clip) => clip.sourceId))) {
+      const reason = await this.access.whyRefused(sourceId);
+      if (reason !== 'network') {
+        return new ExportError(reason, 'A recording was refused', undefined, sourceId);
+      }
     }
+    return new ExportError('network', 'A recording was refused for no known reason');
   }
 }

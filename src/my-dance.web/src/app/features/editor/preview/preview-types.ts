@@ -4,9 +4,19 @@ import { EditorProject } from '../model/project';
 
 export type PreviewState = 'empty' | 'loading' | 'ready' | 'error';
 
-/** Why a source cannot be shown. `unauthorized` means the session has expired. */
-export type SourceProblem =
-  'network' | 'unauthorized' | 'not-found' | 'unsupported' | 'blocked-autoplay';
+/** `unauthorized` means the session has expired, `not-found` that the recording is gone. */
+export type RefusalReason = 'network' | 'unauthorized' | 'not-found';
+
+/** Why a source cannot be shown. */
+export type SourceProblem = RefusalReason | 'unsupported' | 'blocked-autoplay';
+
+/** Where the files of the sources are. */
+export interface SourceStreams {
+  /** A new URL with a valid access token. Rejects when the session has expired. */
+  streamUrl(sourceId: string): Promise<string>;
+  /** Finds out why the server refused such a URL. Never rejects. */
+  whyRefused(sourceId: string): Promise<RefusalReason>;
+}
 
 /** Plays the edit in a canvas. All times are timeline seconds. */
 export interface PreviewPlayer {

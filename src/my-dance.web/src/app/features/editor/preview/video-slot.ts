@@ -1,6 +1,4 @@
-import { SourceProblem } from './preview-types';
-
-export type StreamUrl = (sourceId: string) => Promise<string>;
+import { SourceProblem, SourceStreams } from './preview-types';
 
 export interface VideoSlotEvents {
   /** A picture arrived, or loading went on or stopped. */
@@ -42,7 +40,7 @@ export class VideoSlot {
 
   constructor(
     readonly element: HTMLVideoElement,
-    private readonly streamUrl: StreamUrl,
+    private readonly streams: SourceStreams,
     private readonly events: VideoSlotEvents,
   ) {
     element.playsInline = true;
@@ -155,7 +153,7 @@ export class VideoSlot {
     this.unload();
     const load = this.loads;
     try {
-      const url = await this.streamUrl(this.sourceId!);
+      const url = await this.streams.streamUrl(this.sourceId!);
       if (load === this.loads) this.element.src = url;
     } catch {
       if (load === this.loads) this.fail(navigator.onLine === false ? 'network' : 'unauthorized');
@@ -214,26 +212,27 @@ export class VideoSlot {
       return this.load();
     }
     const load = this.loads;
-    const problem = await diagnose(url, code);
+    const problem = await this.diagnose(url, code);
     if (load === this.loads) this.fail(problem);
+  }
+
+  /** A <video> does not tell why loading failed, so the server is asked again. */
+  private async diagnose(url: string, code: number): Promise<SourceProblem> {
+    const sourceId = this.sourceId!;
+    try {
+      const response = await fetch(url, { headers: { Range: 'bytes=0-0' } });
+      void response.body?.cancel();
+      if (response.status === 401) return await this.streams.whyRefused(sourceId);
+      if (response.status === 404) return 'not-found';
+      return response.ok && code !== NETWORK_FAILED ? 'unsupported' : 'network';
+    } catch {
+      return 'network';
+    }
   }
 
   private fail(problem: SourceProblem): void {
     const sourceId = this.sourceId!;
     this.release();
     this.events.failed(this, sourceId, problem);
-  }
-}
-
-/** A <video> does not tell why loading failed, so the server is asked again. */
-async function diagnose(url: string, code: number): Promise<SourceProblem> {
-  try {
-    const response = await fetch(url, { headers: { Range: 'bytes=0-0' } });
-    void response.body?.cancel();
-    if (response.status === 401 || response.status === 403) return 'unauthorized';
-    if (response.status === 404) return 'not-found';
-    return response.ok && code !== NETWORK_FAILED ? 'unsupported' : 'network';
-  } catch {
-    return 'network';
   }
 }

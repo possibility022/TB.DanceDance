@@ -12,7 +12,7 @@ describe('VideoThumbnails', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
     vi.stubGlobal('createImageBitmap', async () => ({}));
     thumbnails = new VideoThumbnails(
-      async (id) => id,
+      { streamUrl: async (id) => id, whyRefused: async () => 'network' },
       () => {
         const video = new FakeVideo();
         videos.push(video);

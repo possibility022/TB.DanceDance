@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
-import { VideosService } from '../../../core/api/videos.service';
-import { AuthService } from '../../../core/auth/auth.service';
+import { Clip } from '../model/project';
+import { RefusalReason } from '../preview/preview-types';
+import { RecordingAccess } from '../recording-access';
 import { ExportService } from './export.service';
 import { FromWorker, ToWorker } from './messages';
 import { projectOf } from './test-projects';
@@ -33,21 +33,18 @@ class TestExportService extends ExportService {
 }
 
 describe('ExportService', () => {
-  let token: () => Observable<string>;
+  const streamUrl = vi.fn();
+  const whyRefused = vi.fn<(id: string) => Promise<RefusalReason>>();
 
-  const start = () => {
+  const start = (clips: Partial<Clip>[] = [{}]) => {
     worker.current = new FakeWorker();
     TestBed.configureTestingModule({
       providers: [
         { provide: ExportService, useClass: TestExportService },
-        { provide: AuthService, useValue: { getAccessToken: () => token() } },
-        {
-          provide: VideosService,
-          useValue: { streamUrl: (id: string, t: string) => `${id}?${t}` },
-        },
+        { provide: RecordingAccess, useValue: { streamUrl, whyRefused } },
       ],
     });
-    const project = projectOf([{}]);
+    const project = projectOf(clips);
     return { project, job: TestBed.inject(ExportService).start(project) };
   };
 
@@ -66,9 +63,9 @@ describe('ExportService', () => {
     expect(worker.current.isTerminated).toBe(true);
   });
 
-  it('asks for a fresh token every time', async () => {
+  it('asks for a fresh URL every time', async () => {
     let calls = 0;
-    token = () => of(`token${++calls}`);
+    streamUrl.mockImplementation(async (id) => `${id}?token${++calls}`);
     start();
     worker.current.send({ type: 'url-request', requestId: 1, sourceId: 'a' });
     worker.current.send({ type: 'url-request', requestId: 2, sourceId: 'a' });
@@ -79,11 +76,8 @@ describe('ExportService', () => {
     ]);
   });
 
-  it.each([
-    ['no token', () => of('')],
-    ['an error', () => throwError(() => new Error('signed out'))],
-  ])('tells the worker when there is %s', async (_, result) => {
-    token = result;
+  it('tells the worker when there is no URL', async () => {
+    streamUrl.mockRejectedValue(new Error('signed out'));
     start();
     worker.current.send({ type: 'url-request', requestId: 7, sourceId: 'a' });
     await vi.waitFor(() =>
@@ -108,6 +102,18 @@ describe('ExportService', () => {
     expect(job.state()).toBe('failed');
     await expect(job.result).rejects.toMatchObject({ code: 'network', message: 'offline' });
     job.cancel();
+    expect(job.state()).toBe('failed');
+  });
+
+  it.each<[RefusalReason, string | undefined]>([
+    ['not-found', 'b'],
+    ['unauthorized', 'b'],
+    ['network', undefined],
+  ])('finds out which recording was refused, and why: %s', async (reason, sourceId) => {
+    whyRefused.mockImplementation(async (id) => (id === 'b' ? reason : 'network'));
+    const { job } = start([{}, { sourceId: 'b' }]);
+    worker.current.send({ type: 'failed', code: 'unauthorized', message: '401' });
+    await expect(job.result).rejects.toMatchObject({ code: reason, sourceId });
     expect(job.state()).toBe('failed');
   });
 
