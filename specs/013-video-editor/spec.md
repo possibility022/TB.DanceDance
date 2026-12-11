@@ -1,6 +1,6 @@
 # Feature Specification: Video Editor
 
-**Branch**: `feature/video-editor` | **Created**: 2026-12-11 | **Status**: In progress
+**Branch**: `feature/video-editor` | **Created**: 2026-12-11 | **Status**: Implemented
 
 **Input**: "A video editor, for now only in the web browser (Angular)."
 
