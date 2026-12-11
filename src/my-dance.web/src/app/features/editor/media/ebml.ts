@@ -39,6 +39,7 @@ export const EbmlId = {
   TrackType: 0x83,
   FlagLacing: 0x9c,
   DefaultDuration: 0x23e383,
+  Language: 0x22b59c,
   CodecId: 0x86,
   CodecPrivate: 0x63a2,
   CodecDelay: 0x56aa,

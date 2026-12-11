@@ -232,6 +232,7 @@ export class WebmMuxer {
       uintElement(EbmlId.TrackUid, number),
       uintElement(EbmlId.TrackType, type),
       uintElement(EbmlId.FlagLacing, 0),
+      stringElement(EbmlId.Language, 'und'),
     ];
     const tracks = [
       element(
