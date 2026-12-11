@@ -27,10 +27,17 @@ let nextId = 0;
       (cancel)="onCancel($event)"
       (click)="onClick($event)"
     >
-      <div class="content">
+      <div class="window">
         <header>
           <h2 class="title is-5 mb-0" tabindex="-1" autofocus [id]="titleId">{{ heading() }}</h2>
-          <button type="button" class="delete" aria-label="Close dialog" (click)="close()"></button>
+          @if (closable()) {
+            <button
+              type="button"
+              class="delete"
+              aria-label="Close dialog"
+              (click)="close()"
+            ></button>
+          }
         </header>
         <div class="body"><ng-content /></div>
         <footer><ng-content select="[footer]" /></footer>
@@ -53,7 +60,7 @@ let nextId = 0;
     dialog::backdrop {
       background: hsl(221 14% 4% / 0.6);
     }
-    .content {
+    .window {
       display: flex;
       flex-direction: column;
       max-height: inherit;
@@ -112,7 +119,7 @@ export class EditorDialog {
     this.close();
   }
 
-  /** Everything visible is inside `.content`, so a click on the dialog itself is on the backdrop. */
+  /** Everything visible is inside `.window`, so a click on the dialog itself is on the backdrop. */
   onClick(event: Event): void {
     if (event.target === this.dialog().nativeElement) this.close();
   }
