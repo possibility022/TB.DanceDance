@@ -1,0 +1,127 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+
+import { SourceProblem } from '../preview/preview-types';
+import { EditorSession } from './editor-session';
+import { Notice } from './shared/notice';
+
+/** What stands in the way of this edit, each with a next step. */
+@Component({
+  selector: 'app-editor-notices',
+  imports: [Notice],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (session.exportSupport()?.supported === false) {
+      <app-notice>
+        Your browser can’t create videos. Use a current Chrome, Edge, Firefox or Safari 26 on a
+        computer.
+      </app-notice>
+    }
+    @if (session.saveFailure(); as failure) {
+      <app-notice tone="danger">
+        @switch (failure) {
+          @case ('full') {
+            Your latest changes are not stored: this browser has no space left for them. You can
+            keep working, but don’t close this page. Deleting old edits makes room.
+          }
+          @case ('signed-out') {
+            You’re signed out, so your latest changes are not stored. Sign in again to keep them.
+          }
+          @default {
+            Your latest changes are not stored, because the browser blocks storage for this site.
+            You can keep working, but don’t close this page.
+          }
+        }
+        @if (failure === 'signed-out') {
+          <button action type="button" class="button is-small" (click)="session.signIn()">
+            Sign in
+          </button>
+        } @else {
+          <button action type="button" class="button is-small" (click)="session.flush()">
+            Try again
+          </button>
+        }
+      </app-notice>
+    }
+    @if (expired()) {
+      <app-notice tone="danger">
+        Your session has expired, so we can’t load your recordings. Sign in again to continue. Your
+        edit is kept.
+        <button action type="button" class="button is-small" (click)="session.signIn()">
+          Sign in
+        </button>
+      </app-notice>
+    }
+    @for (item of sourceProblems(); track item.id) {
+      <app-notice tone="danger">
+        {{ item.text }}
+        <button
+          action
+          type="button"
+          class="button is-small"
+          (click)="session.player.retry(item.id)"
+        >
+          Try again
+        </button>
+        <button
+          action
+          type="button"
+          class="button is-small"
+          (click)="session.removeSource(item.id)"
+        >
+          {{ item.clipCount === 1 ? 'Remove its clip' : 'Remove its ' + item.clipCount + ' clips' }}
+        </button>
+      </app-notice>
+    }
+    @if (autoplayBlocked()) {
+      <app-notice>Your browser stopped the playback. Press Play to start it.</app-notice>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      max-height: 40dvh;
+      overflow-y: auto;
+    }
+    app-notice + app-notice {
+      border-top: 1px solid var(--bulma-scheme-main);
+    }
+  `,
+})
+export class EditorNotices {
+  readonly session = inject(EditorSession);
+
+  private readonly problems = computed(() => [...this.session.player.problems()]);
+  readonly expired = computed(() => this.problems().some(([, p]) => p === 'unauthorized'));
+  readonly autoplayBlocked = computed(() =>
+    this.problems().some(([, p]) => p === 'blocked-autoplay'),
+  );
+
+  readonly sourceProblems = computed(() => {
+    const { sources, clips } = this.session.project();
+    return this.problems().flatMap(([id, problem]) => {
+      const source = sources.find((s) => s.id === id);
+      const message = messageFor(problem);
+      if (!source || !message) return [];
+      return [
+        {
+          id,
+          text: `“${source.name || 'Untitled recording'}” ${message}`,
+          clipCount: clips.filter((clip) => clip.sourceId === id).length,
+        },
+      ];
+    });
+  });
+}
+
+function messageFor(problem: SourceProblem): string | null {
+  switch (problem) {
+    case 'network':
+      return 'can’t be loaded. Check your connection and try again.';
+    case 'not-found':
+      return 'is no longer available. Remove it to continue with the rest.';
+    case 'unsupported':
+      return 'can’t be played in this browser.';
+    default:
+      return null;
+  }
+}
