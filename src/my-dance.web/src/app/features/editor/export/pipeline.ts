@@ -1,4 +1,5 @@
 import { OUTPUT_SAMPLE_RATE } from '../audio/clip-audio';
+import { StereoChunk } from '../audio/stereo-buffer';
 import { MediaDemuxer } from '../media/media-types';
 import { WebmMuxer } from '../media/webm-muxer';
 import { Clip, EditorProject } from '../model/project';
@@ -7,7 +8,14 @@ import { drawFrame } from '../render/compositor';
 import { clipSound } from './clip-sound';
 import { Encoder } from './encoder';
 import { ExportError } from './messages';
-import { audioTrackOptions, OPUS_CONFIG, toAudioData } from './opus';
+import {
+  audioTrackOptions,
+  endPadding,
+  OPUS_CONFIG,
+  OpusTrackOptions,
+  packetClock,
+  toAudioData,
+} from './opus';
 import { Pace } from './pace';
 import { frameCount, schedule, sourceTimeOf } from './schedule';
 import { checkExportSupport, VideoCodec, videoEncoderConfig } from './support';
@@ -69,7 +77,10 @@ export async function exportProject(
     signal: anySignal,
   };
 
-  const work = [writeVideo(context, codec, onProgress), ...(audio ? [writeAudio(context)] : [])];
+  const work = [
+    writeVideo(context, codec, onProgress),
+    ...(audio ? [writeAudio(context, audio)] : []),
+  ];
   try {
     await Promise.all(work);
   } catch (error) {
@@ -155,31 +166,42 @@ async function writeVideo(
   }
 }
 
-async function writeAudio({ project, openSource, muxer, pace, signal }: Context): Promise<void> {
+async function writeAudio(
+  { project, openSource, muxer, pace, signal }: Context,
+  options: OpusTrackOptions,
+): Promise<void> {
+  const slots = schedule(project, OUTPUT_SAMPLE_RATE);
+  const toFileTime = packetClock(slots[slots.length - 1].to, options);
   const encoder = new Encoder(
     (output, error) => new AudioEncoder({ output, error }),
-    (packet) => muxer.addAudio(packet),
+    (packet) => {
+      const timed = toFileTime(packet);
+      if (timed) muxer.addAudio(timed);
+    },
     MAX_QUEUED_SOUNDS,
   );
+  let written = 0;
+  const write = async (sound: StereoChunk) => {
+    const data = toAudioData(sound, written);
+    written += sound[0].length;
+    try {
+      encoder.use((e) => e.encode(data));
+    } finally {
+      data.close();
+    }
+    await encoder.room();
+    await pace.advance('audio', written / OUTPUT_SAMPLE_RATE, signal);
+  };
   try {
     encoder.use((e) => e.configure(OPUS_CONFIG));
-    let written = 0;
-    for (const { clip, from, to } of schedule(project, OUTPUT_SAMPLE_RATE)) {
+    for (const { clip, from, to } of slots) {
       const demuxer = isAudible(project, clip) ? await openSource(clip.sourceId) : null;
       for await (const sound of clipSound(demuxer, clip, to - from, signal)) {
         signal.throwIfAborted();
-        if (sound[0].length === 0) continue;
-        const data = toAudioData(sound, written);
-        written += sound[0].length;
-        try {
-          encoder.use((e) => e.encode(data));
-        } finally {
-          data.close();
-        }
-        await encoder.room();
-        await pace.advance('audio', written / OUTPUT_SAMPLE_RATE, signal);
+        if (sound[0].length > 0) await write(sound);
       }
     }
+    await write(endPadding());
     await encoder.finish();
     muxer.endAudio();
     pace.end('audio');

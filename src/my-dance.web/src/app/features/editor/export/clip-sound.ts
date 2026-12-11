@@ -44,8 +44,9 @@ export async function* clipSound(
     let sampleRate = 0;
     let channelCount = 0;
     const from = start - RUN_UP;
-    for await (const data of decodeSound(demuxer, from, clip.out * 1e6 + RUN_UP, signal)) {
-      const { timestamp, numberOfFrames } = data;
+    const to = clip.out * 1e6 + RUN_UP;
+    for await (const { data, timestamp } of decodeSound(demuxer, from, to, signal)) {
+      const { numberOfFrames } = data;
       sampleRate ||= data.sampleRate;
       channelCount ||= data.numberOfChannels;
       const isSameRate = data.sampleRate === sampleRate;
@@ -81,19 +82,29 @@ export async function* clipSound(
   yield* renderer.flush();
 }
 
+interface DecodedSound {
+  readonly data: AudioData;
+  /** Microseconds in the source. Use this one: the decoder may have been given shifted times. */
+  readonly timestamp: number;
+}
+
 /** The receiver closes the data. */
 async function* decodeSound(
   demuxer: MediaDemuxer,
   from: number,
   to: number,
   signal: AbortSignal,
-): AsyncGenerator<AudioData> {
+): AsyncGenerator<DecodedSound> {
   if (!demuxer.audio) return;
   const decoded: AudioData[] = [];
   const wake = new Wake();
   let failure: unknown = null;
   const decoder = new AudioDecoder({
-    output: (data) => decoded.push(data),
+    output: (data) => {
+      // Firefox answers the first Vorbis packet with nothing, at a meaningless time.
+      if (data.numberOfFrames > 0) decoded.push(data);
+      else data.close();
+    },
     error: (error) => {
       failure = error;
       wake.notify();
@@ -108,8 +119,13 @@ async function* decodeSound(
       throw decoderError(failure ?? error);
     }
   };
+  // WebKit returns sound backwards and at wrong times when the first packet is before zero, as it is
+  // at the start of most files. So the decoder gets times that start at zero then.
+  let shift: number | null = null;
   function* ready() {
-    for (let data = decoded.shift(); data; data = decoded.shift()) yield data;
+    for (let data = decoded.shift(); data; data = decoded.shift()) {
+      yield { data, timestamp: data.timestamp - (shift ?? 0) };
+    }
   }
 
   try {
@@ -120,7 +136,9 @@ async function* decodeSound(
       if (!isContinuous(packet)) await flush();
       await wake.until(() => failure !== null || decoder.decodeQueueSize < MAX_QUEUED_PACKETS);
       if (failure !== null) throw decoderError(failure);
-      const { data, timestamp, duration } = packet;
+      const { data, duration } = packet;
+      shift ??= Math.max(0, -packet.timestamp);
+      const timestamp = packet.timestamp + shift;
       const init = { type: 'key', timestamp, data, duration: duration ?? undefined };
       decoder.decode(new EncodedAudioChunk(init as EncodedAudioChunkInit));
       yield* ready();

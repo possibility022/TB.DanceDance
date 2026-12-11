@@ -31,14 +31,24 @@ describe('clipSound', () => {
     decodeQueueSize = 0;
     /** Like the real one, it counts time from the first packet after a flush. */
     private time: number | null = null;
+    static firstTimes: number[] = [];
+    static startsWithNothing = false;
     constructor(private readonly init: AudioDecoderInit) {
       super();
     }
     configure() {
       this.state = 'configured';
     }
-    decode({ timestamp }: EncodedAudioChunk) {
-      const first = timestamp / 1e6;
+    decode({ timestamp, data }: EncodedAudioChunk & { data: Uint8Array }) {
+      const first = new DataView(data.buffer).getFloat64(0) / 1e6;
+      if (this.time === null) {
+        FakeDecoder.firstTimes.push(timestamp);
+        if (FakeDecoder.startsWithNothing) {
+          open++;
+          const close = () => open--;
+          this.init.output({ timestamp: 0, numberOfFrames: 0, close } as unknown as AudioData);
+        }
+      }
       this.time ??= timestamp;
       open++;
       this.init.output({
@@ -67,7 +77,10 @@ describe('clipSound', () => {
       async *packets(_: string, from: number, to: number) {
         for (const timestamp of times) {
           if (timestamp < from - PACKET || timestamp > to) continue;
-          yield { data: new Uint8Array(1), timestamp, duration: PACKET, isKey: true };
+          // The packet knows its real time, whatever time the decoder is told.
+          const data = new Uint8Array(8);
+          new DataView(data.buffer).setFloat64(0, timestamp);
+          yield { data, timestamp, duration: PACKET, isKey: true };
         }
       },
     }) as unknown as MediaDemuxer;
@@ -91,6 +104,8 @@ describe('clipSound', () => {
 
   beforeEach(() => {
     open = 0;
+    FakeDecoder.firstTimes = [];
+    FakeDecoder.startsWithNothing = false;
     vi.stubGlobal('AudioDecoder', FakeDecoder);
     vi.stubGlobal(
       'EncodedAudioChunk',
@@ -117,6 +132,31 @@ describe('clipSound', () => {
     const sound = await render(demuxer, { in: 0.5, out: 2.5 }, 2 * RATE);
     expect(sound[0.75 * RATE]).toBe(0);
     expect(sound[1.5 * RATE] * 100).toBeCloseTo(2, 4);
+  });
+
+  it.each([0, 0.0065, 0.02, 1])(
+    'never gives the decoder a time before zero (in: %f)',
+    async (from) => {
+      const demuxer = demuxerOf(...every(-6500, 3e6));
+      const sound = await render(demuxer, { in: from, out: from + 1 }, RATE);
+      expect(sound[0.5 * RATE] * 100).toBeCloseTo(from + 0.5, 4);
+      expect(FakeDecoder.firstTimes[0]).toBeGreaterThanOrEqual(0);
+      // Later times are kept, as the decoder does not mind them.
+      if (from === 1) expect(FakeDecoder.firstTimes[0]).toBeGreaterThan(800_000);
+    },
+  );
+
+  it('keeps shifting after a hole', async () => {
+    const demuxer = demuxerOf(...every(-6500, 1e6 - 6500), ...every(1.5e6, 3e6));
+    const sound = await render(demuxer, { in: 0, out: 2.5 }, 2.5 * RATE);
+    expect(sound[1.25 * RATE]).toBe(0);
+    expect(sound[2 * RATE] * 100).toBeCloseTo(2, 4);
+  });
+
+  it('ignores empty output', async () => {
+    FakeDecoder.startsWithNothing = true;
+    const sound = await render(demuxerOf(...every(0, 4e6)), { in: 2, out: 3 }, RATE);
+    expect(sound[0.5 * RATE] * 100).toBeCloseTo(2.5, 4);
   });
 
   it('is silent without sound', async () => {

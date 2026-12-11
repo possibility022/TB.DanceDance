@@ -1,7 +1,14 @@
 import { OUTPUT_SAMPLE_RATE } from '../audio/clip-audio';
 import { StereoChunk } from '../audio/stereo-buffer';
+import { EncodedPacket } from '../media/media-types';
 import { WebmMuxerOptions } from '../media/webm-muxer';
 import { encoderFailure } from './encoder';
+
+/** 20 ms, what encoders make unless told otherwise. */
+const PACKET_FRAMES = 960;
+const PACKET_DURATION = 20_000;
+
+export type OpusTrackOptions = NonNullable<WebmMuxerOptions['audio']>;
 
 export const OPUS_CONFIG: AudioEncoderConfig = {
   codec: 'opus',
@@ -11,9 +18,8 @@ export const OPUS_CONFIG: AudioEncoderConfig = {
 };
 
 /** The file's header needs the encoder's settings, which come with its first packet. */
-export async function audioTrackOptions(): Promise<NonNullable<WebmMuxerOptions['audio']>> {
-  const frames = OUTPUT_SAMPLE_RATE / 50;
-  const silence = toAudioData([new Float32Array(frames), new Float32Array(frames)], 0);
+export async function audioTrackOptions(): Promise<OpusTrackOptions> {
+  const silence = toAudioData(silentSound(PACKET_FRAMES), 0);
   let header: Uint8Array | null = null;
   const encoder = new AudioEncoder({
     output: (_, metadata) => {
@@ -52,6 +58,36 @@ function copyBytes(data: AllowSharedBufferSource): Uint8Array {
   return ArrayBuffer.isView(data)
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice()
     : new Uint8Array(data).slice();
+}
+
+/**
+ * WebKit does not give the last packet, so this much silence goes after the sound to push it out:
+ * the end of the sound, up to one packet, and the codec delay.
+ */
+export function endPadding(): StereoChunk {
+  return silentSound(2 * PACKET_FRAMES);
+}
+
+/**
+ * Gives the packets the times they need in the file, and null for those after the end of the sound.
+ * Browsers differ: Firefox starts before zero by the codec delay, and in WebKit the times depend on
+ * how the sound was cut into pieces. The packets themselves follow each other without gaps.
+ */
+export function packetClock(
+  frames: number,
+  { codecDelay }: Pick<OpusTrackOptions, 'codecDelay'>,
+): (packet: EncodedPacket) => EncodedPacket | null {
+  const delayFrames = Math.round((codecDelay * OUTPUT_SAMPLE_RATE) / 1e6);
+  const needed = Math.ceil((frames + delayFrames) / PACKET_FRAMES);
+  let count = 0;
+  return (packet) =>
+    count < needed
+      ? { ...packet, timestamp: count++ * PACKET_DURATION, duration: PACKET_DURATION }
+      : null;
+}
+
+function silentSound(frames: number): StereoChunk {
+  return [new Float32Array(frames), new Float32Array(frames)];
 }
 
 /** `position` counts samples from the start of the result. */
