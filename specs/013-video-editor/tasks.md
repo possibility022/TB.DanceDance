@@ -7,7 +7,7 @@
 - [x] T05 Audio: resampling, time stretch, mixing
 - [x] T06 Render: frame drawing and captions
 - [ ] T07 Export: worker, pipeline, service
-- [ ] T08 Preview engine and thumbnails
+- [x] T08 Preview engine and thumbnails
 - [x] T09 Draft storage and drafts page
 - [ ] T10 Editor page, timeline, inspector, shortcuts
 - [ ] T11 Save/export dialog and upload
