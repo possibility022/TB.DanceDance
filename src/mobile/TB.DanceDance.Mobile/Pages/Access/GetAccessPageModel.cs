@@ -93,7 +93,8 @@ public partial class GetAccessPageModel : ObservableObject, IAppearingAware, ILe
                     Events = toRequest.Where(r => r.Type == SharingWithType.Event)
                         .Select(r => r.Id).ToArray(),
                     Groups = toRequest.Where(r => r.Type == SharingWithType.Group)
-                        .Select(group => new RequestAccessGroupModel() { Id = group.Id, JoinedDate = DateTime.Now })
+                        // JoinedDate is left unset on purpose: the API then uses the group's season start.
+                        .Select(group => new RequestAccessGroupModel() { Id = group.Id })
                         .ToArray()
                 };
 

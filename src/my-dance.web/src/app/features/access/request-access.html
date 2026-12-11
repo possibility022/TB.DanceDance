@@ -43,7 +43,7 @@
                       [id]="'joined-' + group.id"
                       class="input is-small"
                       type="date"
-                      [max]="today"
+                      [max]="maxJoinDate(group)"
                       [value]="groupDates()[group.id ?? ''] ?? seasonStartDate(group)"
                       (change)="setGroupDate(group.id ?? '', $any($event.target).value)"
                     />

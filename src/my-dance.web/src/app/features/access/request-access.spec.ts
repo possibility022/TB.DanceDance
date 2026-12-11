@@ -77,6 +77,24 @@ describe('RequestAccess', () => {
       expect(component.groupDates()['g1']).toBe('2025-09-01');
     });
 
+    it('sends the season start when the join date was cleared', () => {
+      const { component, access } = createFixture({});
+      component.toggleGroup(salsa());
+      component.setGroupDate('g1', '');
+      component.submit();
+      expect(access.requestAccess).toHaveBeenCalledWith({
+        events: [],
+        groups: [{ id: 'g1', joinedDate: new Date('2025-09-01') }],
+      });
+    });
+
+    it('allows the season start of a season that has not begun', () => {
+      const { component } = createFixture({});
+      const group = { id: 'g9', seasonStart: '2999-09-01T00:00:00' as unknown as Date };
+      expect(component.maxJoinDate(group)).toBe('2999-09-01');
+      expect(component.maxJoinDate(salsa())).toBe(component.today);
+    });
+
     it('lets a group join date be overridden', () => {
       const { component } = createFixture({});
       component.toggleGroup(salsa());

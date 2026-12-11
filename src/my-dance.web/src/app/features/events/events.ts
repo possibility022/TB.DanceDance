@@ -227,7 +227,11 @@ export class Events {
   load(): void {
     this.loading.set(true);
     this.failed.set(false);
+    this.fetch();
+  }
 
+  /** Re-reads the events without swapping the list for the progress bar, so the page doesn't jump. */
+  private fetch(): void {
     this.access
       .getMyAccess()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -370,7 +374,7 @@ export class Events {
           this.creating.set(false);
           this.createModalOpen.set(false);
           this.form.reset({ name: '', date: '' });
-          this.load();
+          this.fetch();
         },
         error: () => {
           this.createFailed.set(true);

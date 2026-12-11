@@ -230,6 +230,12 @@ export interface CreateGroupRequest {
     seasonEnd: Date;
 }
 
+export interface UpdateGroupRequest {
+    name: string;
+    seasonStart: Date;
+    seasonEnd: Date;
+}
+
 export interface ListMyGroupsResponse {
     groups?: GroupModel[];
 }

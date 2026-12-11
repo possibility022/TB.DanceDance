@@ -52,7 +52,11 @@ export class EventManagement implements OnInit {
   load(): void {
     this.loading.set(true);
     this.failed.set(false);
+    this.fetch();
+  }
 
+  /** Re-reads the data without swapping it for the progress bar, so the page doesn't jump. */
+  private fetch(): void {
     forkJoin({
       links: this.inviteLinks.listForEvent(this.eventId()),
       access: this.access.getAllEventsAndGroups(),
@@ -92,7 +96,7 @@ export class EventManagement implements OnInit {
         next: (link) => {
           this.generating.set(false);
           this.newLinkUrl.set(link.url ?? null);
-          this.load();
+          this.fetch();
         },
         error: () => this.generating.set(false),
       });
@@ -112,7 +116,7 @@ export class EventManagement implements OnInit {
       .subscribe({
         next: () => {
           this.processingLinkId.set(null);
-          this.load();
+          this.fetch();
         },
         error: () => this.processingLinkId.set(null),
       });

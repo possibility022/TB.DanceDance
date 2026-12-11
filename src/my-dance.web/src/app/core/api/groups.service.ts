@@ -11,6 +11,7 @@ import {
   ListMyGroupsResponse,
   PagedResponseOfVideoFromGroupInformation,
   UpdateGroupMemberRequest,
+  UpdateGroupRequest,
 } from './api-models';
 
 /** Recordings from the user's regular-lesson groups, plus group lifecycle management. */
@@ -43,6 +44,11 @@ export class GroupsService {
   /** Create a group; the caller becomes its first admin. */
   createGroup(request: CreateGroupRequest): Observable<CreateGroupResponse> {
     return this.api.post<CreateGroupResponse>('/api/groups', request);
+  }
+
+  /** Admin: rename a group or change its season. */
+  updateGroup(groupId: string, request: UpdateGroupRequest): Observable<void> {
+    return this.api.put<void>(`/api/groups/${encodeURIComponent(groupId)}`, request);
   }
 
   /** Groups the current user administers. */
