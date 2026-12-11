@@ -59,7 +59,8 @@ A draft is stored in the browser as they work. Reloading or returning later cont
 - **FR-033** Name 5–100 characters (API rule). The new recording keeps the recorded date of its first clip's source.
 - **FR-034** Leaving the page during export or upload asks for confirmation.
 - **FR-035** If upload fails, the rendered file is kept and the upload can be retried or the file downloaded.
-- **FR-036** Audio and video stay in sync to within 40 ms over the whole result.
+- **FR-036** Audio and video stay in sync over the whole result: within 40 ms at speeds of 0.5x and faster, within 60 ms at 0.25x
+  (about 15 ms of the original footage). Holding slow sound tighter than that would make low notes waver.
 
 **Drafts**
 - **FR-040** Changes are saved automatically in this browser, per signed-in user, within 2 s. Drafts can be listed, resumed and deleted.
