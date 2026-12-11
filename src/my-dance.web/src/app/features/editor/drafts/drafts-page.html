@@ -1,0 +1,65 @@
+<header
+  class="block is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center"
+>
+  <h1 #heading class="title mb-0" tabindex="-1">Edits</h1>
+  <a class="button is-primary" routerLink="/editor/new">New edit</a>
+</header>
+
+@if (deleteFailed()) {
+  <div class="notification is-danger is-light" role="alert">
+    We couldn’t delete this edit. Please try again.
+  </div>
+}
+
+@if (loading()) {
+  <progress class="progress is-primary" max="100" aria-label="Loading edits">Loading…</progress>
+} @else if (failed()) {
+  <div class="notification is-danger is-light" role="alert">
+    <p class="block">
+      We couldn’t load your edits. Your browser may be blocking storage for this site, for example
+      in a private window.
+    </p>
+    <button type="button" class="button is-danger" (click)="load()">Try again</button>
+  </div>
+} @else if (drafts().length === 0) {
+  <p class="block">
+    Cut, slow down, mirror and caption your recordings, then save the result as a new recording.
+  </p>
+} @else {
+  <ul class="block">
+    @for (draft of drafts(); track draft.id) {
+      <li
+        class="box is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center"
+      >
+        <div class="mr-4 mb-2" style="min-width: 0; overflow-wrap: anywhere">
+          <h2 class="title is-6 mb-1">{{ draft.name || 'Untitled edit' }}</h2>
+          <p class="is-size-7">
+            {{ draft.clipCount }} clip{{ draft.clipCount === 1 ? '' : 's' }} ·
+            {{ formatTime(draft.duration) }} · Last changed
+            {{ draft.updatedAt | date: 'dd MMMM yyyy, HH:mm' }}
+          </p>
+        </div>
+        <div class="buttons are-small mb-0">
+          <a
+            class="button is-primary"
+            [routerLink]="['/editor', draft.id]"
+            [attr.aria-label]="'Open ' + (draft.name || 'Untitled edit')"
+          >
+            Open
+          </a>
+          <button
+            type="button"
+            class="button is-danger is-light"
+            [attr.aria-label]="'Delete ' + (draft.name || 'Untitled edit')"
+            [disabled]="deletingId() === draft.id"
+            (click)="onDelete(draft)"
+          >
+            Delete
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+}
+
+<p class="is-size-7">Edits are stored in this browser only.</p>

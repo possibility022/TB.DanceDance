@@ -38,6 +38,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/upload/upload').then((m) => m.Upload),
   },
   {
+    path: 'editor',
+    title: 'Edits · Dance Dance',
+    canActivate: [autoLoginPartialRoutesGuard],
+    loadComponent: () => import('./features/editor/drafts/drafts-page').then((m) => m.DraftsPage),
+  },
+  {
     path: 'transfers',
     title: 'My transfers · Dance Dance',
     canActivate: [autoLoginPartialRoutesGuard],
