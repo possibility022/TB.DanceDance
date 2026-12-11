@@ -10,6 +10,6 @@
 - [x] T08 Preview engine and thumbnails
 - [x] T09 Draft storage and drafts page
 - [ ] T10 Editor page, timeline, inspector, shortcuts
-- [ ] T11 Save/export dialog and upload
+- [x] T11 Save/export dialog and upload
 - [x] T12 Entry points: player, cards, navigation
 - [ ] T13 End-to-end check on the full local stack, accessibility, phone layout
