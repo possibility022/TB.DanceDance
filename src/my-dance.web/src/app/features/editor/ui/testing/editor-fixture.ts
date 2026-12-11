@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { DraftStore } from '../../drafts/draft-store';
