@@ -1,4 +1,4 @@
-import { Caption } from '../model/project';
+import { Caption, Clip } from '../model/project';
 import { drawFrame, FrameOptions } from './compositor';
 
 /** Writes down every call and assignment, for example `fillRect(0,0,1920,1080)`. */
@@ -26,6 +26,22 @@ const caption: Caption = {
   size: 'medium',
 };
 
+const clip: Clip = {
+  id: 'clip',
+  sourceId: 's',
+  in: 4,
+  out: 8,
+  speed: 1,
+  volume: 1,
+  muted: false,
+  mirrored: true,
+  rotation: 0,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  captions: [caption],
+};
+
 function draw(options: Partial<FrameOptions> = {}): string[] {
   const { log, ctx } = recordingContext();
   drawFrame(ctx, {
@@ -33,7 +49,7 @@ function draw(options: Partial<FrameOptions> = {}): string[] {
     image: 'image' as unknown as CanvasImageSource,
     sourceWidth: 960,
     sourceHeight: 540,
-    clip: { rotation: 0, mirrored: true, zoom: 1, panX: 0, panY: 0, captions: [caption] },
+    clip,
     sourceTime: 6,
     ...options,
   });
@@ -74,6 +90,10 @@ describe('drawFrame', () => {
     [7, 0],
   ])('at %f s draws %i captions', (sourceTime, count) => {
     expect(texts(draw({ sourceTime }))).toHaveLength(count);
+  });
+
+  it('keeps a caption on the last frame when it ends with the clip', () => {
+    expect(texts(draw({ clip: { ...clip, out: 7 }, sourceTime: 7 }))).toHaveLength(1);
   });
 
   it('draws captions without a picture', () => {

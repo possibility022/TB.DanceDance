@@ -1,6 +1,7 @@
 import { Clip } from '../model/project';
+import { visibleCaptions } from '../model/timeline';
 import { layoutCaptions } from './captions';
-import { Framing, placePicture, Size } from './geometry';
+import { placePicture, Size } from './geometry';
 
 export interface FrameOptions {
   /** In the units of the context: canvas pixels, or CSS pixels when it is already scaled. */
@@ -10,7 +11,7 @@ export interface FrameOptions {
   /** Display size of the image, before the clip's own rotation. */
   readonly sourceWidth: number;
   readonly sourceHeight: number;
-  readonly clip: Framing & Pick<Clip, 'captions'>;
+  readonly clip: Clip;
   /** Seconds in the source. Decides which captions are visible. */
   readonly sourceTime: number;
 }
@@ -33,7 +34,7 @@ export function drawFrame(
     ctx.restore();
   }
 
-  const visible = clip.captions.filter(({ start, end }) => start <= sourceTime && sourceTime < end);
+  const visible = visibleCaptions(clip, sourceTime);
   if (visible.length > 0) {
     const { scale, offsetX, offsetY, boxes } = layoutCaptions(visible, output, ctx);
     ctx.translate(offsetX, offsetY);
