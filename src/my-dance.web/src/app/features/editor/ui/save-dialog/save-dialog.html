@@ -1,0 +1,192 @@
+@if (open()) {
+  <app-editor-dialog
+    [heading]="title()"
+    [closable]="!busy()"
+    (closed)="closed.emit()"
+    (keydown.escape)="onEscape($event)"
+  >
+    @switch (step()) {
+      @case ('form') {
+        <form id="save-dialog-form" [formGroup]="form" (ngSubmit)="save()">
+          @if (isEmpty()) {
+            <p class="notification is-warning is-light">
+              There is nothing to save yet. Add a recording to the edit first.
+            </p>
+          } @else if (unsupportedMessage(); as message) {
+            <p class="notification is-warning is-light" role="alert">{{ message }}</p>
+          } @else if (losesSound()) {
+            <p class="notification is-warning is-light" role="alert">
+              Your browser can’t save sound, so the video will be silent. Use a current Chrome or
+              Edge to keep the sound.
+            </p>
+          }
+
+          <div class="field">
+            <label class="label" for="save-dialog-name">Name</label>
+            <div class="control">
+              <input
+                #nameField
+                id="save-dialog-name"
+                class="input"
+                type="text"
+                autocomplete="off"
+                formControlName="name"
+                aria-describedby="save-dialog-name-help"
+                [class.is-danger]="form.controls.name.invalid && form.controls.name.touched"
+                [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched"
+              />
+            </div>
+            <p class="help" id="save-dialog-name-help" aria-live="polite">
+              @if (form.controls.name.touched && form.controls.name.hasError('tooShort')) {
+                <span class="has-text-danger">Enter a name of at least 5 characters.</span>
+              } @else if (form.controls.name.hasError('tooLong')) {
+                <span class="has-text-danger">
+                  Use at most 100 characters. This name has
+                  {{ form.controls.name.value.trim().length }}.
+                </span>
+              } @else {
+                5 to 100 characters
+              }
+            </p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="save-dialog-target">Save to</label>
+            <div class="select is-fullwidth">
+              <select id="save-dialog-target" formControlName="targetKey">
+                @for (target of targets(); track target.key) {
+                  <option [value]="target.key">{{ target.label }}</option>
+                }
+              </select>
+            </div>
+            @if (targetsFailed()) {
+              <p class="help">Your groups and events couldn’t be loaded.</p>
+            }
+          </div>
+
+          <div class="columns is-variable is-2">
+            <div class="column">
+              <label class="label" for="save-dialog-aspect">Format</label>
+              <div class="select is-fullwidth">
+                <select id="save-dialog-aspect" formControlName="aspect">
+                  <option value="16:9">16:9 wide</option>
+                  <option value="9:16">9:16 tall</option>
+                  <option value="1:1">1:1 square</option>
+                  <option value="4:3">4:3 classic</option>
+                </select>
+              </div>
+            </div>
+            <div class="column">
+              <label class="label" for="save-dialog-quality">Quality</label>
+              <div class="select is-fullwidth">
+                <select id="save-dialog-quality" formControlName="quality">
+                  <option [ngValue]="720">720p</option>
+                  <option [ngValue]="1080">1080p</option>
+                </select>
+              </div>
+            </div>
+            <div class="column">
+              <label class="label" for="save-dialog-fps">Frame rate</label>
+              <div class="select is-fullwidth">
+                <select id="save-dialog-fps" formControlName="fps">
+                  <option [ngValue]="30">30 per second</option>
+                  <option [ngValue]="60">60 per second</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <p>Length {{ length() }}, about {{ size() | fileSize }}</p>
+        </form>
+      }
+      @case ('done') {
+        @if (destination(); as destination) {
+          <p class="text">
+            Saved. It is processed first and then appears in {{ destination.place }}.
+          </p>
+        } @else {
+          <p>The download has started. If nothing happens, download the video again.</p>
+        }
+      }
+      @case ('failed') {
+        <div class="notification is-danger is-light text" role="alert">
+          <p>{{ problem()?.message }}</p>
+          @if (!draftStored()) {
+            <p class="mt-3">
+              This edit could not be stored in this browser. Keep this page open so you don’t lose
+              it.
+            </p>
+          } @else if (problem()?.signedOut) {
+            <p class="mt-3">Your edit is stored in this browser.</p>
+          }
+        </div>
+      }
+      @default {
+        <p class="mb-2">
+          @if (step() === 'creating') {
+            Creating video {{ percent() }}%{{ timeLeft() }}
+          } @else {
+            Uploading {{ percent() }}%
+          }
+        </p>
+        <progress
+          class="progress is-primary"
+          max="100"
+          [value]="percent()"
+          [attr.aria-label]="title()"
+        ></progress>
+        <p>Keep this tab open.</p>
+      }
+    }
+    <p class="is-sr-only" role="status">{{ announcement() }}</p>
+
+    <div footer class="actions">
+      @switch (step()) {
+        @case ('form') {
+          <button type="button" class="button" (click)="closed.emit()">Cancel</button>
+          <button
+            type="button"
+            class="button"
+            [disabled]="isEmpty() || !!unsupportedMessage()"
+            (click)="downloadOnly()"
+          >
+            Download only
+          </button>
+          <button
+            type="submit"
+            form="save-dialog-form"
+            class="button is-primary"
+            [disabled]="isEmpty() || !!unsupportedMessage()"
+          >
+            Save to Dance Dance
+          </button>
+        }
+        @case ('done') {
+          <button type="button" class="button" (click)="closed.emit()">Keep editing</button>
+          <button type="button" class="button" (click)="download()">
+            {{ destination() ? 'Download a copy' : 'Download again' }}
+          </button>
+          @if (destination(); as destination) {
+            <a class="button is-primary" [routerLink]="destination.link">{{ destination.text }}</a>
+          }
+        }
+        @case ('failed') {
+          <button type="button" class="button" (click)="changeSettings()">Change settings</button>
+          @if (finishedFile()) {
+            <button type="button" class="button" (click)="download()">Download</button>
+          }
+          @if (problem()?.signedOut) {
+            <button type="button" class="button is-primary" (click)="signIn()">
+              Sign in again
+            </button>
+          } @else {
+            <button type="button" class="button is-primary" (click)="retry()">Try again</button>
+          }
+        }
+        @default {
+          <button type="button" class="button" (click)="cancel()">Cancel</button>
+        }
+      }
+    </div>
+  </app-editor-dialog>
+}
