@@ -6,11 +6,7 @@ export type PreviewState = 'empty' | 'loading' | 'ready' | 'error';
 
 /** Why a source cannot be shown. `unauthorized` means the session has expired. */
 export type SourceProblem =
-  | 'network'
-  | 'unauthorized'
-  | 'not-found'
-  | 'unsupported'
-  | 'blocked-autoplay';
+  'network' | 'unauthorized' | 'not-found' | 'unsupported' | 'blocked-autoplay';
 
 /** Plays the edit in a canvas. All times are timeline seconds. */
 export interface PreviewPlayer {
