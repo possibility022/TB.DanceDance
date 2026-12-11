@@ -102,8 +102,8 @@ describe('locate', () => {
   });
 
   it('puts a frame on a boundary in the next clip', () => {
-    // 5.1 - 5 is slightly less than 0.1, so the clip boundaries drift away from the frame times.
-    const short = projectOf(...Array.from({ length: 12 }, () => ({ in: 5, out: 5.1 })));
+    // 1.1 - 1 is slightly more than 0.1, so the computed boundaries come just after the frame times.
+    const short = projectOf(...Array.from({ length: 12 }, () => ({ in: 1, out: 1.1 })));
     for (let frame = 0; frame < 36; frame++) {
       expect(locate(short, frame * frameDuration(short.output))?.entry.index).toBe(
         Math.floor(frame / 3),
