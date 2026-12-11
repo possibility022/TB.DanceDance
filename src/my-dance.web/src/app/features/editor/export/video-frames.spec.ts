@@ -240,7 +240,7 @@ describe('VideoFrameReader', () => {
     };
     const reader = readerOf(demuxer);
     await expect(reader.frameAt(0, STEP)).rejects.toBe(failure);
-    expect(FakeDecoder.created).toHaveLength(0);
+    expect(FakeDecoder.created).toHaveLength(1);
     reader.close();
   });
 

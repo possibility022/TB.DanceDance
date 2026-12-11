@@ -1,5 +1,4 @@
 import { EncodedPacket, MediaDemuxer, MediaError } from '../media/media-types';
-import { vp9ColorSpace } from './vp9-color';
 import { Wake } from './wake';
 
 /** Microseconds. WebM rounds times to milliseconds, so a frame may seem to start slightly late. */
@@ -47,7 +46,7 @@ class DecodeRun {
   constructor(
     private readonly demuxer: MediaDemuxer,
     private wanted: number,
-    private readonly hardwareAcceleration: HardwareAcceleration,
+    hardwareAcceleration: HardwareAcceleration,
     private readonly signal: AbortSignal,
   ) {
     const abort = () => this.fail(signal.reason, false);
@@ -57,6 +56,7 @@ class DecodeRun {
       error: (error) => this.fail(error, true),
     });
     this.decoder.addEventListener('dequeue', this.wake.notify);
+    this.decoder.configure({ ...demuxer.video.decoderConfig, hardwareAcceleration });
     void this.decode(wanted);
   }
 
@@ -92,9 +92,7 @@ class DecodeRun {
         this.reached = Math.max(this.reached, packet.timestamp);
         this.feed(packet);
       }
-      if (this.decoder.state === 'configured') {
-        await this.decoder.flush().catch((error: unknown) => this.fail(error, true));
-      }
+      await this.decoder.flush().catch((error: unknown) => this.fail(error, true));
       this.ended = true;
     } catch (error) {
       this.fail(error, false);
@@ -108,27 +106,14 @@ class DecodeRun {
     );
   }
 
-  private feed(packet: EncodedPacket): void {
-    const { data, timestamp, duration, isKey } = packet;
+  private feed({ data, timestamp, duration, isKey }: EncodedPacket): void {
     try {
-      if (this.decoder.state === 'unconfigured') this.configure(packet);
       const type = isKey ? 'key' : 'delta';
       const init = { type, timestamp, data, duration: duration ?? undefined } as const;
       this.decoder.decode(new EncodedVideoChunk(init as EncodedVideoChunkInit));
     } catch (error) {
       this.fail(error, true);
     }
-  }
-
-  private configure(firstPacket: EncodedPacket): void {
-    const { decoderConfig } = this.demuxer.video;
-    const isVp9 = decoderConfig.codec.startsWith('vp09');
-    const colorSpace = decoderConfig.colorSpace ?? (isVp9 ? vp9ColorSpace(firstPacket) : undefined);
-    this.decoder.configure({
-      ...decoderConfig,
-      ...(colorSpace && { colorSpace }),
-      hardwareAcceleration: this.hardwareAcceleration,
-    });
   }
 
   private receive(frame: VideoFrame): void {

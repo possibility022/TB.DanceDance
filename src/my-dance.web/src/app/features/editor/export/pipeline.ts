@@ -95,7 +95,15 @@ async function writeVideo(
 
   let written = 0;
   const encoder = new Encoder(
-    (output, error) => new VideoEncoder({ output, error }),
+    (output, error) =>
+      new VideoEncoder({
+        output: (chunk, metadata) => {
+          const colorSpace = metadata?.decoderConfig?.colorSpace;
+          if (colorSpace) muxer.setVideoColorSpace(colorSpace);
+          output(chunk);
+        },
+        error,
+      }),
     (packet) => {
       muxer.addVideo(packet);
       onProgress?.(++written / total);
