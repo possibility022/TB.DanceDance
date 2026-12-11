@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
+import { AccessService } from '../../../../core/api/access.service';
 import { VideoInformation } from '../../../../core/api/api-models';
+import { EventsService } from '../../../../core/api/events.service';
 import { GroupsService } from '../../../../core/api/groups.service';
 import { VideosService } from '../../../../core/api/videos.service';
 import { LoadedRecording, RecordingError, RecordingLoader } from '../recordings/recording-loader';
@@ -23,7 +25,9 @@ const loaded = ({ blobId, name }: VideoInformation): LoadedRecording => ({
 
 describe('RecordingPicker', () => {
   const getMyVideos = vi.fn();
-  const getGroupVideos = vi.fn();
+  const getVideosForGroup = vi.fn();
+  const getEventVideos = vi.fn();
+  const getMyAccess = vi.fn();
   const load = vi.fn();
   let fixture: ComponentFixture<RecordingPicker>;
   let el: HTMLElement;
@@ -37,12 +41,21 @@ describe('RecordingPicker', () => {
     const mine = [video('One'), video('Two'), video('Later', { converted: false }), video('Three')];
     getMyVideos.mockReset().mockReturnValue(of({ items: mine, totalCount: 4 }));
     const group = [video('Ours'), video('Theirs', { isOwner: false })];
-    getGroupVideos.mockReset().mockReturnValue(of({ items: group, totalCount: 2 }));
+    getVideosForGroup.mockReset().mockReturnValue(of({ items: group, totalCount: 2 }));
+    const event = [video('Someone’s', { isOwner: false })];
+    getEventVideos.mockReset().mockReturnValue(of({ items: event, totalCount: 1 }));
+    const assigned = {
+      groups: [{ id: 'g1', name: 'Salsa' }],
+      events: [{ id: 'e1', name: 'Gala' }],
+    };
+    getMyAccess.mockReset().mockReturnValue(of({ assigned }));
     load.mockReset().mockImplementation(async (v: VideoInformation) => loaded(v));
     TestBed.configureTestingModule({
       providers: [
         { provide: VideosService, useValue: { getMyVideos } },
-        { provide: GroupsService, useValue: { getGroupVideos } },
+        { provide: GroupsService, useValue: { getVideosForGroup } },
+        { provide: EventsService, useValue: { getEventVideos } },
+        { provide: AccessService, useValue: { getMyAccess } },
         { provide: RecordingLoader, useValue: { load } },
       ],
     });
@@ -72,11 +85,39 @@ describe('RecordingPicker', () => {
     fixture.detectChanges();
   };
 
-  it('lists only recordings that can be edited', async () => {
-    expect(names()).toEqual(['One', 'Two', 'Three']);
-    el.querySelectorAll<HTMLInputElement>('[type=radio]')[1].click();
+  const show = async (label: string) => {
+    const select = el.querySelector('select')!;
+    select.selectedIndex = [...select.options].findIndex((o) => o.text === label);
+    select.dispatchEvent(new Event('change'));
     await settle(fixture);
+  };
+
+  it('lists only recordings that can be edited, from each place', async () => {
+    expect(names()).toEqual(['One', 'Two', 'Three']);
+    await show('Group: Salsa');
     expect(names()).toEqual(['Ours']);
+    expect(getVideosForGroup).toHaveBeenCalledWith('g1', 1, expect.any(Number));
+    getEventVideos.mockReturnValue(of({ items: [video('Show')], totalCount: 1 }));
+    await show('Event: Gala');
+    expect(names()).toEqual(['Show']);
+    expect(getEventVideos).toHaveBeenCalledWith('e1', 1, expect.any(Number));
+    await show('Private library');
+    expect(names()).toEqual(['One', 'Two', 'Three']);
+    expect(getMyVideos).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when nothing in a place belongs to the user', async () => {
+    await show('Event: Gala');
+    expect(names()).toEqual([]);
+    expect(el.querySelector('.empty')?.textContent).toContain('nothing to edit in “Event: Gala”');
+  });
+
+  it('offers the private library when the places cannot be loaded', async () => {
+    getMyAccess.mockReturnValue(throwError(() => new Error('boom')));
+    fixture.destroy();
+    await create();
+    expect(el.textContent).toContain('Your groups and events couldn’t be loaded.');
+    expect(names()).toHaveLength(3);
   });
 
   it('adds them in the order in which they were chosen', async () => {

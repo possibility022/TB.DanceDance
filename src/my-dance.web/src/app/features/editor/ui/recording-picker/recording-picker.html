@@ -1,12 +1,18 @@
 <app-editor-dialog heading="Add recording" (closed)="closed.emit()">
   <div class="filters">
-    <app-choice
-      legend="Where to look"
-      [legendHidden]="true"
-      [options]="places"
-      [value]="place()"
-      (chosen)="show($event)"
-    />
+    <div>
+      <label class="label" for="recording-picker-place">Show</label>
+      <div class="select is-fullwidth">
+        <select id="recording-picker-place" (change)="show($any($event.target).value)">
+          @for (option of places(); track option.key) {
+            <option [value]="option.key">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      @if (placesFailed()) {
+        <p class="help">Your groups and events couldn’t be loaded.</p>
+      }
+    </div>
     <div class="search">
       <app-editor-icon name="search" />
       <input
@@ -74,10 +80,12 @@
       <p class="empty">
         @if (search().trim()) {
           No recording with this name{{ list().hasMore() ? ' among those loaded so far' : '' }}.
-        } @else if (place() === 'private') {
-          You have no recordings here yet. Upload one first, or look in your groups.
+        } @else if (isPrivate()) {
+          There is nothing to edit in your private library. Upload a recording first, or choose a
+          group or an event above.
         } @else {
-          You haven’t shared any recordings with a group.
+          There is nothing to edit in “{{ place().label }}”. Only recordings that you uploaded
+          yourself appear here, once they are processed.
         }
       </p>
     }

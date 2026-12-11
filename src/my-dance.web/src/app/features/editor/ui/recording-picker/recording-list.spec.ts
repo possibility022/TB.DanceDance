@@ -34,11 +34,25 @@ describe('RecordingList', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('reads on while a page has nothing of the user, but not without end', async () => {
-    const { list, fetch } = listOf(PAGE_SIZE * 20, (i) => i === PAGE_SIZE * 2);
+  it('reads on until a page has something of the user', async () => {
+    const { list, fetch } = listOf(PAGE_SIZE * 20, (i) => i === PAGE_SIZE * 7);
     await list.loadMore();
-    expect(list.items().map((v) => v.blobId)).toEqual([`b${PAGE_SIZE * 2}`]);
-    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(list.items().map((v) => v.blobId)).toEqual([`b${PAGE_SIZE * 7}`]);
+    expect(fetch).toHaveBeenCalledTimes(8);
     expect(list.hasMore()).toBe(true);
+    await list.loadMore();
+    expect(fetch).toHaveBeenCalledTimes(20);
+    expect(list.hasMore()).toBe(false);
+  });
+
+  it('can be stopped, and goes on from there', async () => {
+    const { list, fetch } = listOf(PAGE_SIZE * 4, () => false);
+    const loading = list.loadMore();
+    list.stop();
+    await loading;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect([list.loading(), list.hasMore()]).toEqual([false, true]);
+    await list.loadMore();
+    expect(fetch.mock.calls.map(([page]) => page)).toEqual([1, 2, 3, 4]);
   });
 });

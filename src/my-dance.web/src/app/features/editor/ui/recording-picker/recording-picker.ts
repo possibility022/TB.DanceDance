@@ -7,11 +7,15 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { VideoInformation } from '../../../../core/api/api-models';
+import { AccessService } from '../../../../core/api/access.service';
+import { SharingWithType, VideoInformation } from '../../../../core/api/api-models';
+import { EventsService } from '../../../../core/api/events.service';
 import { GroupsService } from '../../../../core/api/groups.service';
 import { VideosService } from '../../../../core/api/videos.service';
 import { LongDatePipe } from '../../../../shared/format/long-date.pipe';
+import { PRIVATE_TARGET, UploadTarget, loadUploadTargets } from '../../../upload/upload-targets';
 import {
   LoadedRecording,
   RecordingError,
@@ -19,17 +23,14 @@ import {
   describeProblem,
   nameWithoutExtension,
 } from '../recordings/recording-loader';
-import { Choice } from '../shared/choice';
 import { EditorDialog } from '../shared/dialog';
 import { EditorIcon } from '../shared/icon';
 import { RecordingList } from './recording-list';
 
-type Place = 'private' | 'groups';
-
 /** Lets the user choose own recordings, in the order in which they will be added. */
 @Component({
   selector: 'app-recording-picker',
-  imports: [Choice, EditorDialog, EditorIcon, LongDatePipe],
+  imports: [EditorDialog, EditorIcon, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recording-picker.html',
   styleUrl: './recording-picker.scss',
@@ -39,14 +40,17 @@ export class RecordingPicker {
   readonly closed = output<void>();
 
   private readonly loader = inject(RecordingLoader);
-  private readonly lists: Record<Place, RecordingList>;
+  private readonly videos = inject(VideosService);
+  private readonly groups = inject(GroupsService);
+  private readonly events = inject(EventsService);
+  private readonly lists = new Map<string, RecordingList>();
 
-  readonly places = [
-    { value: 'private' as Place, label: 'My recordings' },
-    { value: 'groups' as Place, label: 'My recordings in groups' },
-  ];
-  readonly place = signal<Place>('private');
-  readonly list = computed(() => this.lists[this.place()]);
+  /** Recordings are found in the same places as they can be uploaded to. */
+  readonly places = signal<readonly UploadTarget[]>([PRIVATE_TARGET]);
+  readonly placesFailed = signal(false);
+  readonly place = signal(PRIVATE_TARGET);
+  readonly list = signal(this.listOf(PRIVATE_TARGET));
+  readonly isPrivate = computed(() => this.place().type === SharingWithType.Private);
   readonly search = signal('');
   readonly found = computed(() => {
     const wanted = this.search().trim().toLocaleLowerCase();
@@ -63,18 +67,23 @@ export class RecordingPicker {
   private readonly reading = new AbortController();
 
   constructor() {
-    const videos = inject(VideosService);
-    const groups = inject(GroupsService);
-    this.lists = {
-      private: new RecordingList((page, size) => videos.getMyVideos(page, size)),
-      groups: new RecordingList((page, size) => groups.getGroupVideos(page, size)),
-    };
-    this.show('private');
-    inject(DestroyRef).onDestroy(() => this.reading.abort());
+    void this.list().loadMore();
+    loadUploadTargets(inject(AccessService))
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (places) => this.places.set(places),
+        error: () => this.placesFailed.set(true),
+      });
+    inject(DestroyRef).onDestroy(() => {
+      this.reading.abort();
+      this.list().stop();
+    });
   }
 
-  show(place: Place): void {
-    this.place.set(place);
+  show(key: string): void {
+    this.list().stop();
+    this.place.set(this.places().find((place) => place.key === key) ?? PRIVATE_TARGET);
+    this.list.set(this.listOf(this.place()));
     if (this.list().items().length === 0) void this.list().loadMore();
   }
 
@@ -119,5 +128,21 @@ export class RecordingPicker {
     this.problems.set(problems);
     if (loaded.length > 0) this.added.emit(loaded);
     if (failed.length === 0) this.closed.emit();
+  }
+
+  private listOf({ key, type, sharedWith = '' }: UploadTarget): RecordingList {
+    let list = this.lists.get(key);
+    if (!list) {
+      list = new RecordingList((page, size) => {
+        if (type === SharingWithType.Group) {
+          return this.groups.getVideosForGroup(sharedWith, page, size);
+        }
+        return type === SharingWithType.Event
+          ? this.events.getEventVideos(sharedWith, page, size)
+          : this.videos.getMyVideos(page, size);
+      });
+      this.lists.set(key, list);
+    }
+    return list;
   }
 }

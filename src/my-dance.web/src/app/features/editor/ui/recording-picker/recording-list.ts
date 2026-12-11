@@ -4,9 +4,6 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { VideoInformation } from '../../../../core/api/api-models';
 
 export const PAGE_SIZE = 50;
-/** Pages read at once when hardly anything on them belongs to the user. */
-const MAX_PAGES_AT_ONCE = 5;
-const ENOUGH_AT_ONCE = 12;
 
 interface Page {
   readonly items?: VideoInformation[];
@@ -21,21 +18,19 @@ export class RecordingList {
   readonly hasMore = signal(true);
   private page = 0;
   private seen = 0;
+  private wanted = false;
 
   constructor(private readonly fetch: (page: number, size: number) => Observable<Page>) {}
 
-  /** Reads on until there is something new to show. */
+  /** Reads on until there is something new to show: many pages may hold only other people's. */
   async loadMore(): Promise<void> {
+    this.wanted = true;
     if (this.loading() || !this.hasMore()) return;
     this.loading.set(true);
     this.failed.set(false);
-    const enough = this.items().length + ENOUGH_AT_ONCE;
+    const before = this.items().length;
     try {
-      for (
-        let i = 0;
-        i < MAX_PAGES_AT_ONCE && this.hasMore() && this.items().length < enough;
-        i++
-      ) {
+      while (this.wanted && this.hasMore() && this.items().length === before) {
         await this.loadPage();
       }
     } catch {
@@ -43,6 +38,11 @@ export class RecordingList {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Ends the search after the current page, when nobody looks at this list any more. */
+  stop(): void {
+    this.wanted = false;
   }
 
   private async loadPage(): Promise<void> {
