@@ -77,9 +77,20 @@ jobs:
         working-directory: ./src/mobile/TB.DanceDance.Mobile
 
       # Installs the SDK platform (API 37) and build tools the project targets into the runner's Android SDK.
+      # Retried because it downloads from Microsoft and Google, and a single network error would fail the PR gate.
       - name: Install Android SDK dependencies
         shell: pwsh
-        run: dotnet build ./src/mobile/TB.DanceDance.Mobile/ -t:InstallAndroidDependencies -f ${{ env.DOTNET_ANDROID_VERSION }} "-p:AndroidSdkDirectory=$env:ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+        run: |
+          $maxAttempts = 3
+          foreach ($attempt in 1..$maxAttempts) {
+            dotnet build ./src/mobile/TB.DanceDance.Mobile/ -t:InstallAndroidDependencies -f ${{ env.DOTNET_ANDROID_VERSION }} "-p:AndroidSdkDirectory=$env:ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($attempt -lt $maxAttempts) {
+              Write-Host "::warning::Installing Android SDK dependencies failed (attempt $attempt of $maxAttempts). Retrying in 30 seconds."
+              Start-Sleep -Seconds 30
+            }
+          }
+          exit 1
 
       - name: Build MAUI Android
         shell: pwsh
