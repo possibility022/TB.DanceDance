@@ -91,13 +91,10 @@ export class WebmDemuxer implements MediaDemuxer {
     const segment = await readSegment(source, signal);
     const clusters = new ClusterReader(source, segment);
     const index = new ClusterIndex(clusters, segment);
-    return new WebmDemuxer(
-      segment.duration ?? (await measureDuration(segment, clusters, index, signal)),
-      await videoInfo(segment, clusters, signal),
-      segment.audio && audioInfo(segment.audio),
-      clusters,
-      index,
-    );
+    const audio = segment.audio && audioInfo(segment.audio);
+    const video = await videoInfo(segment, clusters, signal);
+    const duration = segment.duration ?? (await measureDuration(segment, clusters, index, signal));
+    return new WebmDemuxer(duration, video, audio, clusters, index);
   }
 
   async *packets(
