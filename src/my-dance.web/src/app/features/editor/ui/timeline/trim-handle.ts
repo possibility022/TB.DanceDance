@@ -117,9 +117,8 @@ export class TrimHandle {
 
   cancel(): void {
     if (!this.drag) return;
-    const changed = this.time() !== this.drag.startTime;
+    this.session.cancelGroup();
     this.finish();
-    if (changed) this.session.undo();
   }
 
   onKeydown(event: KeyboardEvent): void {

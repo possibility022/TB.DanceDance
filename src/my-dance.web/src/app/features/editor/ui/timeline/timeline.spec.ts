@@ -96,12 +96,17 @@ describe('Timeline', () => {
   });
 
   it('puts the edge back when the drag is cancelled', () => {
+    opened.session.trimClip('c2', { out: 5 });
+    opened.session.undo();
     point(handle('out'), 'pointerdown', 128);
     point(handle('out'), 'pointermove', 88);
     opened.session.activeDrag()!.cancel();
     expect(opened.session.project().clips[0].out).toBe(10);
     expect(opened.session.canUndo()).toBe(false);
     expect(opened.session.activeDrag()).toBeNull();
+    opened.session.redo();
+    expect(opened.session.project().clips[0].out).toBe(10);
+    expect(opened.session.project().clips[1].out).toBe(5);
     point(handle('out'), 'pointermove', 68);
     expect(opened.session.project().clips[0].out).toBe(10);
   });

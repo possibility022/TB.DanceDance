@@ -74,6 +74,28 @@ describe('ProjectHistory', () => {
     expect(undoAll()).toEqual(['d', 'c', 'b', 'a', 'start']);
   });
 
+  it('cancels an open group without a trace', () => {
+    history.apply(named('a'));
+    history.apply(named('b'));
+    history.undo();
+    for (const step of ['1', '2']) history.apply(named(step), { group: 'trim' });
+    history.cancelGroup();
+    expect(name()).toBe('a');
+    history.redo();
+    expect(name()).toBe('b');
+    expect(history.canRedo()).toBe(false);
+    expect(undoAll()).toEqual(['a', 'start']);
+  });
+
+  it('cancels nothing when no group is open', () => {
+    history.apply(named('a'), { group: 'x' });
+    history.endGroup();
+    history.cancelGroup();
+    history.apply(named('b'));
+    history.cancelGroup();
+    expect(undoAll()).toEqual(['a', 'start']);
+  });
+
   it('does not continue a group after undo or redo', () => {
     history.apply(named('a'), { group: 'x' });
     history.undo();

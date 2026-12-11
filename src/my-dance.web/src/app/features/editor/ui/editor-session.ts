@@ -118,6 +118,15 @@ export class EditorSession {
     this.history.endGroup();
   }
 
+  /** For a drag that is given up: takes back everything since it began. */
+  cancelGroup(): void {
+    const before = this.project();
+    this.history.cancelGroup();
+    if (this.project() === before) return;
+    this.showProject();
+    this.announce('Change cancelled');
+  }
+
   undo(): void {
     if (!this.canUndo()) return;
     this.history.undo();

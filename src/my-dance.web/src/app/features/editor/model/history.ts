@@ -15,6 +15,7 @@ interface HistoryState {
 export class ProjectHistory {
   private readonly state;
   private openGroup: string | null = null;
+  private beforeGroup: HistoryState | null = null;
 
   readonly project: Signal<EditorProject>;
   readonly canUndo: Signal<boolean>;
@@ -30,11 +31,13 @@ export class ProjectHistory {
 
   /** Consecutive calls with the same group (a drag, typing) become one undo step. */
   apply(next: EditorProject, options?: { group?: string }): void {
-    const { past, present } = this.state();
+    const before = this.state();
+    const { past, present } = before;
     if (next === present) return;
     const group = options?.group ?? null;
     const continues = group !== null && group === this.openGroup;
     this.openGroup = group;
+    if (!continues) this.beforeGroup = group === null ? null : before;
     this.state.set({
       past: continues ? past : [...past, present].slice(-HISTORY_LIMIT),
       present: next,
@@ -45,6 +48,13 @@ export class ProjectHistory {
   /** The next `apply` starts a new undo step, even with the same group. */
   endGroup(): void {
     this.openGroup = null;
+    this.beforeGroup = null;
+  }
+
+  /** Takes back the open group as if it had never happened. Undo would leave it as a redo step. */
+  cancelGroup(): void {
+    if (this.beforeGroup) this.state.set(this.beforeGroup);
+    this.endGroup();
   }
 
   undo(): void {
