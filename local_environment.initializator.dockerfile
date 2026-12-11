@@ -1,13 +1,13 @@
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS base
+FROM mcr.microsoft.com/dotnet/runtime:11.0 AS base
 
 USER app
 WORKDIR /app
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 ENV PATH=$PATH:/root/.dotnet/tools
-RUN dotnet tool install --global dotnet-ef
+RUN dotnet tool install --global dotnet-ef --version 11.0.1
 
 COPY ["src/backend", "backend/"]
 COPY ["src/authserver", "authserver/"]
@@ -36,7 +36,7 @@ RUN dotnet-ef migrations script \
     --idempotent \
     --output /artifacts/auth-openiddict-migrations.sql
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS blobloader
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS blobloader
 WORKDIR /src/BlobLoader
 COPY ["tools/localsetup/BlobLoader", "."]
 RUN dotnet build -c Release
@@ -49,7 +49,7 @@ RUN apt-get update && apt-get install -y postgresql-client && rm -rf /var/lib/ap
 USER app
 WORKDIR /app
 
-COPY --from=blobloader "/src/BlobLoader/bin/Release/net10.0/*" .
+COPY --from=blobloader "/src/BlobLoader/bin/Release/net11.0/*" .
 COPY --from=build /artifacts/*.sql .
 COPY --chmod=755 tools/localsetup/InitializeEnvironment.sh .
 COPY --chmod=744 tools/localsetup/identity-data-seed.sql .

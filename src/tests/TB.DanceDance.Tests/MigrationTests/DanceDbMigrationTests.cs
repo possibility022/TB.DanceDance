@@ -3,7 +3,7 @@ using TB.DanceDance.Tests.TestsFixture;
 
 namespace TB.DanceDance.Tests.MigrationTests;
 
-[TestCaseOrderer(typeof(PriorityOrderer))]
+[TestMethodOrderer(typeof(PriorityOrderer))]
 public class DanceDbMigrationTests : IAsyncLifetime
 {
     private readonly DanceDbFixture dbFixture = new();

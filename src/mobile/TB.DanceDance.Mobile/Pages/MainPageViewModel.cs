@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using TB.DanceDance.Mobile.Library.Services.Auth;
 using TB.DanceDance.Mobile.Library.Services.DanceApi;
 using TB.DanceDance.Mobile.Pages.Events;
@@ -86,5 +86,5 @@ public partial class MainPageViewModel : ObservableObject, IAppearingAware
     }
 
     private Task GoToHomeTab()
-        => navigationService.GoToAsync(Navigation.Absolute().Root<EventsPageModel>());
+        => navigationService.GoToRootAsync<EventsPageModel>();
 }

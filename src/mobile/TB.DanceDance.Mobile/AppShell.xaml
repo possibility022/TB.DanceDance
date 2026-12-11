@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<nalu:NaluShell
+<Shell
     x:Class="TB.DanceDance.Mobile.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:local="clr-namespace:TB.DanceDance.Mobile"
     xmlns:pages="clr-namespace:TB.DanceDance.Mobile.Pages"
-    xmlns:nalu="https://nalu-development.github.com/nalu/navigation"
+    xmlns:nav="clr-namespace:TB.DanceDance.Mobile.Navigation"
+    xmlns:fonts="clr-namespace:TB.DanceDance.Mobile.Resources.Fonts"
     xmlns:events="clr-namespace:TB.DanceDance.Mobile.Pages.Events"
     xmlns:groups="clr-namespace:TB.DanceDance.Mobile.Pages.Groups"
     xmlns:account="clr-namespace:TB.DanceDance.Mobile.Pages.Account"
@@ -13,31 +13,57 @@
     FlyoutBehavior="Flyout"
     Title="TB.DanceDance.Mobile">
 
+    <Shell.Resources>
+        <!-- Tab icons are for the tab bar only; the flyout keeps showing titles without icons. -->
+        <FontImageSource x:Key="NoFlyoutIcon" Glyph="{x:Static fonts:MaterialIcons.Event}" FontFamily="MaterialRound" Size="24" Color="Transparent" />
+    </Shell.Resources>
+
     <ShellContent
         Title="Logowanie"
         Shell.FlyoutBehavior="Disabled"
-        nalu:Navigation.PageType="pages:MainPage" />
+        nav:ShellNavigation.PageType="{x:Type pages:MainPage}" />
 
+    <!-- Bottom tab bar: icons only (labels hidden on Android by AppShellHandler), colours come from the
+         Shell style in Styles.xaml (teal active icon, grey inactive icon, light / off-black bar). -->
     <FlyoutItem
         Title="Aplikacja"
-        FlyoutDisplayOptions="AsMultipleItems"
-        nalu:NaluShell.TabBarView="{local:AppShellTabBar}">
+        FlyoutDisplayOptions="AsMultipleItems">
 
         <ShellContent Title="Wydarzenia"
-                      nalu:Navigation.PageType="events:EventsPage" />
+                      FlyoutIcon="{StaticResource NoFlyoutIcon}"
+                      nav:ShellNavigation.PageType="{x:Type events:EventsPage}">
+            <ShellContent.Icon>
+                <FontImageSource Glyph="{x:Static fonts:MaterialIcons.Event}" FontFamily="MaterialRound" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
 
         <ShellContent Title="Lekcje Reg."
-                      nalu:Navigation.PageType="groups:GroupVideosPage" />
+                      FlyoutIcon="{StaticResource NoFlyoutIcon}"
+                      nav:ShellNavigation.PageType="{x:Type groups:GroupVideosPage}">
+            <ShellContent.Icon>
+                <FontImageSource Glyph="{x:Static fonts:MaterialIcons.Group}" FontFamily="MaterialRound" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
 
         <ShellContent Title="Osobiste"
-                      nalu:Navigation.PageType="pages:MyVideosPage" />
+                      FlyoutIcon="{StaticResource NoFlyoutIcon}"
+                      nav:ShellNavigation.PageType="{x:Type pages:MyVideosPage}">
+            <ShellContent.Icon>
+                <FontImageSource Glyph="{x:Static fonts:MaterialIcons.VideoLibrary}" FontFamily="MaterialRound" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
 
         <ShellContent Title="Konto"
-                      nalu:Navigation.PageType="account:AccountPage" />
+                      FlyoutIcon="{StaticResource NoFlyoutIcon}"
+                      nav:ShellNavigation.PageType="{x:Type account:AccountPage}">
+            <ShellContent.Icon>
+                <FontImageSource Glyph="{x:Static fonts:MaterialIcons.AccountCircle}" FontFamily="MaterialRound" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
     </FlyoutItem>
 
     <ShellContent
         Title="Status wysyłania plików"
-        nalu:Navigation.PageType="upload:UploadManagerPage" />
+        nav:ShellNavigation.PageType="{x:Type upload:UploadManagerPage}" />
 
-</nalu:NaluShell>
+</Shell>

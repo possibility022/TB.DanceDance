@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using Serilog;
 using System.Collections.ObjectModel;
 using TB.DanceDance.Mobile.Library.Data;
@@ -34,10 +34,7 @@ public partial class EventDetailsPageModel : ObservableObject,
 
     [RelayCommand]
     private Task NavigateToWatchVideo(Video video)
-        => navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<WatchVideoPageModel>()
-                .WithIntent(new WatchVideoIntent(video.BlobId)));
+        => navigationService.PushAsync<WatchVideoPageModel, WatchVideoIntent>(new WatchVideoIntent(video.BlobId));
 
 
     [RelayCommand]
@@ -100,10 +97,7 @@ public partial class EventDetailsPageModel : ObservableObject,
 
     [RelayCommand]
     private Task NavigateToUploadToEvent()
-        => navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<UploadVideoPageModel>()
-                .WithIntent(new UploadToEventIntent(EventId)));
+        => navigationService.PushAsync<UploadVideoPageModel, UploadToEventIntent>(new UploadToEventIntent(EventId));
 
     [ObservableProperty] Guid eventId;
 

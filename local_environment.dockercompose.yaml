@@ -76,7 +76,7 @@ services:
       - postgresDance:/var/lib/postgresql
 
   azuriteStorage:
-    image: mcr.microsoft.com/azure-storage/azurite
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
     volumes:
       - azuriteStorageDance:/data
     ports:

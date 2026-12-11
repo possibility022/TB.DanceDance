@@ -3,7 +3,7 @@ using TB.DanceDance.Tests.TestsFixture;
 
 namespace TB.DanceDance.Tests.MigrationTests;
 
-[TestCaseOrderer(typeof(PriorityOrderer))]
+[TestMethodOrderer(typeof(PriorityOrderer))]
 public class IdentityStoreMigrationTests: BaseMigrationTests, IClassFixture<IdentityStoreFixture>
 {
     private readonly IdentityStoreFixture dbFixture;

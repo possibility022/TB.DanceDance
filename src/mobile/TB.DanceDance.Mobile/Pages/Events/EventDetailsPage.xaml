@@ -28,7 +28,13 @@
                                         <VerticalStackLayout Spacing="0">
                                             <controls:VideoThumbnail
                                                 ThumbnailUrl="{Binding ThumbnailUrl}"
-                                                HorizontalOptions="Fill" />
+                                                HorizontalOptions="Fill">
+                                                <controls:VideoThumbnail.GestureRecognizers>
+                                                    <TapGestureRecognizer
+                                                        Command="{Binding NavigateToWatchVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}}"
+                                                        CommandParameter="{Binding .}" />
+                                                </controls:VideoThumbnail.GestureRecognizers>
+                                            </controls:VideoThumbnail>
 
                                             <Grid Padding="{StaticResource CardPadding}"
                                                   ColumnSpacing="{StaticResource SpaceSmall}">
@@ -40,7 +46,7 @@
                                                     <Label Text="{Binding Name}" Style="{StaticResource CardTitle}">
                                                         <Label.GestureRecognizers>
                                                             <TapGestureRecognizer
-                                                                Command="{Binding NavigateToWatchVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}, x:DataType=events:EventDetailsPageModel}"
+                                                                Command="{Binding NavigateToWatchVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}}"
                                                                 CommandParameter="{Binding .}" />
                                                         </Label.GestureRecognizers>
                                                     </Label>
@@ -54,11 +60,11 @@
 
                                                 <HorizontalStackLayout Grid.Column="1" HorizontalOptions="End" VerticalOptions="Center" Spacing="{StaticResource SpaceSmall}">
                                                     <controls:EditButton
-                                                                     Command="{Binding RenameVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}, x:DataType=events:EventDetailsPageModel}"
+                                                                     Command="{Binding RenameVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}}"
                                                                      CommandParameter="{Binding Id}" />
                                                     <controls:DeleteButton
                                                                      IsVisible="{Binding IsOwner}"
-                                                                     Command="{Binding DeleteVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}, x:DataType=events:EventDetailsPageModel}"
+                                                                     Command="{Binding DeleteVideoCommand, Source={RelativeSource AncestorType={x:Type events:EventDetailsPageModel}}}"
                                                                      CommandParameter="{Binding Id}" />
                                                 </HorizontalStackLayout>
                                             </Grid>

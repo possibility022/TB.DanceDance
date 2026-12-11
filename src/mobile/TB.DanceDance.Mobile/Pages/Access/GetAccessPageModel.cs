@@ -1,11 +1,12 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using Serilog;
 using TB.DanceDance.API.Contracts.Features.AccessManagement;
 using TB.DanceDance.API.Contracts.Features.AccessManagement.Models;
 using TB.DanceDance.API.Contracts.Features.Events.Models;
 using TB.DanceDance.API.Contracts.Features.Groups.Model;
+using TB.DanceDance.Mobile.Library.Data.Models;
 using TB.DanceDance.API.Contracts.Features.Videos;
 using TB.DanceDance.Mobile.Library.Services.DanceApi;
 
@@ -162,7 +163,7 @@ public partial class GetAccessPageModel : ObservableObject, IAppearingAware, ILe
             DateTime = null,
             Name = groupModel.Name,
             Type = SharingWithType.Group,
-            Season = $"{groupModel.SeasonStart.Year} - {groupModel.SeasonEnd.Year}",
+            Season = GroupOption.FormatSeason(groupModel) ?? string.Empty,
         };
     }
 }

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-TB.DanceDance is a multi-platform video management and sharing application focused on dance instruction/practice videos. It consists of a .NET 10 backend API, an OpenIddict-based auth server, an Angular SPA (`src/my-dance.web`, replacing the legacy React SPA in `src/frontend`), a video converter daemon, a .NET MAUI mobile app, and a PostgreSQL database.
+TB.DanceDance is a multi-platform video management and sharing application focused on dance instruction/practice videos. It consists of a .NET 11 backend API, an OpenIddict-based auth server, an Angular SPA (`src/my-dance.web`, replacing the legacy React SPA in `src/frontend`), a video converter daemon, a .NET MAUI mobile app, and a PostgreSQL database.
 
 ## Commands
 
@@ -44,7 +44,7 @@ full local-dev guide. The legacy React app under `src/frontend` is being retired
 
 ### Mobile (MAUI)
 ```bash
-dotnet build ./src/mobile/TB.DanceDance.Mobile/ -c Release -f net10.0-android --no-restore
+dotnet build ./src/mobile/TB.DanceDance.Mobile/ -c Release -f net11.0-android --no-restore   # needs JDK 21+ and Android API 37
 ```
 
 ### Certificates (local HTTPS)
@@ -64,7 +64,7 @@ Browser/Mobile
 Auth Server (src/authserver)          OpenIddict-based OIDC/OAuth2 server
     │  JWT tokens
     ▼
-API (src/backend/TB.DanceDance.API)   ASP.NET Core 10, validates JWT, exposes REST
+API (src/backend/TB.DanceDance.API)   ASP.NET Core 11, validates JWT, exposes REST
     │  EF Core / Npgsql
     ▼
 PostgreSQL                            4 schemas: access, video, comments, default(users)

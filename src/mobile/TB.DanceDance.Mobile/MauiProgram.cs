@@ -1,9 +1,9 @@
-﻿using CommunityToolkit.Maui;
+using CommunityToolkit.Maui;
 using Duende.IdentityModel.OidcClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
-using Nalu;
+using TB.DanceDance.Mobile.Navigation;
 using Serilog;
 using Serilog.Events;
 using TB.DanceDance.Mobile.Library.Data;
@@ -44,21 +44,9 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .UseMauiCommunityToolkitMediaElement(false)
             .UseMauiCommunityToolkit()
-            .UseNaluLayouts()
-            .UseNaluTabBar()
-            .UseNaluNavigation<App>(nav => nav
-                .AddPage<MainPageViewModel, MainPage>()
-                .AddPage<EventsPageModel, EventsPage>()
-                .AddPage<GroupVideosPageModel, GroupVideosPage>()
-                .AddPage<MyVideosPageModel, MyVideosPage>()
-                .AddPage<UploadManagerPageModel, UploadManagerPage>()
-                .AddPage<EventDetailsPageModel, EventDetailsPage>()
-                .AddPage<AddEventPageModel, AddEventPage>()
-                .AddPage<GetAccessPageModel, GetAccessPage>()
-                .AddPage<WatchVideoPageModel, WatchVideo>()
-                .AddPage<UploadVideoPageModel, UploadVideoPage>()
-                .AddPage<AccountPageModel, AccountPage>()
-                .WithLeakDetectorState(NavigationLeakDetectorState.EnabledWithDebugger))
+#if ANDROID
+            .ConfigureMauiHandlers(handlers => handlers.AddHandler<Shell, AppShellHandler>())
+#endif
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -75,9 +63,7 @@ public static class MauiProgram
         serilogConfig.WriteTo.Debug();
         serilogConfig.WriteTo.File(Path.Combine(FileSystem.Current.AppDataDirectory, "log.txt"), rollingInterval: RollingInterval.Day, restrictedToMinimumLevel: LogEventLevel.Debug);
 #if ANDROID
-        serilogConfig
-            .WriteTo.AndroidLog()
-            .Enrich.WithProperty(Serilog.Core.Constants.SourceContextPropertyName, "tb.dancedance.mobile");
+        serilogConfig.WriteTo.Sink(new AndroidLogSink("tb.dancedance.mobile"));
 #endif
 #else
         serilogConfig.WriteTo.File(Path.Combine(FileSystem.Current.AppDataDirectory, "log.txt"), rollingInterval: RollingInterval.Day, restrictedToMinimumLevel: LogEventLevel.Information);
@@ -85,6 +71,20 @@ public static class MauiProgram
 
         Log.Logger = serilogConfig.CreateLogger();
         builder.Services.AddSerilog(Log.Logger);
+
+        builder.Services
+            .AddShellNavigation()
+            .AddPage<MainPageViewModel, MainPage>()
+            .AddPage<EventsPageModel, EventsPage>()
+            .AddPage<GroupVideosPageModel, GroupVideosPage>()
+            .AddPage<MyVideosPageModel, MyVideosPage>()
+            .AddPage<UploadManagerPageModel, UploadManagerPage>()
+            .AddPage<EventDetailsPageModel, EventDetailsPage>()
+            .AddPage<AddEventPageModel, AddEventPage>()
+            .AddPage<GetAccessPageModel, GetAccessPage>()
+            .AddPage<WatchVideoPageModel, WatchVideo>()
+            .AddPage<UploadVideoPageModel, UploadVideoPage>()
+            .AddPage<AccountPageModel, AccountPage>();
 
         builder.Services.AddScoped<UploadWorker>();
         builder.Services.AddSingleton<UploadExecutionGate>();

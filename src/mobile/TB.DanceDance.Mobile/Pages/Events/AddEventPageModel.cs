@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using TB.DanceDance.Mobile.Library.Services.DanceApi;
 
 namespace TB.DanceDance.Mobile.Pages.Events;
@@ -32,8 +32,7 @@ public partial class AddEventPageModel : ObservableObject
 
         await apiClient.CreateEvent(EventName, EventDate);
 
-        await navigationService.GoToAsync(
-            Navigation.Relative().Pop().WithIntent(new RefreshEventsIntent()));
+        await navigationService.PopAsync(new RefreshEventsIntent());
     }
 
     private string? Validate()

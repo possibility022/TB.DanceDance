@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using System.Text;
 using System.Text.Json;
 using TB.DanceDance.Mobile.Library.Services.Auth;
@@ -39,14 +39,14 @@ public partial class AccountPageModel : ObservableObject, IAppearingAware
 
     [RelayCommand]
     private Task NavigateToGetAccess()
-        => navigationService.GoToAsync(Navigation.Relative().Push<GetAccessPageModel>());
+        => navigationService.PushAsync<GetAccessPageModel>();
 
     [RelayCommand]
     private async Task Logout()
     {
         await uploadScheduler.CancelAsync();
         primaryTokenStorage.ClearToken();
-        await navigationService.GoToAsync(Navigation.Absolute().Root<MainPageViewModel>());
+        await navigationService.GoToRootAsync<MainPageViewModel>();
     }
 
     private static string ExtractUserDisplay(string? identityToken)

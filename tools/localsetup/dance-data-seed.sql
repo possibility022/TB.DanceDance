@@ -72,3 +72,10 @@ DO $$
 
     END $$;
 
+
+-- Databases seeded before the groups had season dates keep the column default (-infinity) and the
+-- insert above never runs again for them, so fill the dates in here. Safe to run repeatedly.
+UPDATE access."Groups" SET "SeasonStart" = '2023-09-01', "SeasonEnd" = '2024-08-31'
+    WHERE "Id" = '2a7554e4-0dc3-4f92-be4c-e4463adf1cee' AND "SeasonStart" < '0002-01-01';
+UPDATE access."Groups" SET "SeasonStart" = '2023-10-01', "SeasonEnd" = '2024-09-30'
+    WHERE "Id" = '7c30e3cc-e6d8-4cf7-8b64-eba68efa5366' AND "SeasonStart" < '0002-01-01';

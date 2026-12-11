@@ -5,6 +5,7 @@
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              xmlns:storage="clr-namespace:Microsoft.Maui.Storage;assembly=Microsoft.Maui.Essentials"
              xmlns:upload="clr-namespace:TB.DanceDance.Mobile.Pages.Upload"
+             xmlns:models="clr-namespace:TB.DanceDance.Mobile.Library.Data.Models;assembly=TB.DanceDance.Mobile.Library"
              x:DataType="upload:UploadVideoPageModel"
              x:Name="UploadVideoPageView"
              x:Class="TB.DanceDance.Mobile.Pages.Upload.UploadVideoPage">
@@ -14,7 +15,7 @@
                 <Picker
                     IsVisible="{Binding GroupSelectorAvailable}"
                     ItemsSource="{Binding Groups}"
-                    ItemDisplayBinding="{Binding Name}"
+                    ItemDisplayBinding="{Binding Label, x:DataType=models:GroupOption}"
                     SelectedIndex="{Binding SelectedGroupIndex}"
                     Title="Wybierz Grupę">
                     <Picker.Behaviors>

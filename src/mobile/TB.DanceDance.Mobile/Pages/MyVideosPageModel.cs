@@ -1,7 +1,7 @@
 using CommunityToolkit.Maui;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using Serilog;
 using System.Collections.ObjectModel;
 using TB.DanceDance.Mobile.Library.Data;
@@ -39,10 +39,7 @@ public partial class MyVideosPageModel : ObservableObject, IAppearingAware, ILea
 
     [RelayCommand]
     private Task NavigateToWatchVideo(Video video)
-        => navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<WatchVideoPageModel>()
-                .WithIntent(new WatchVideoIntent(video.BlobId)));
+        => navigationService.PushAsync<WatchVideoPageModel, WatchVideoIntent>(new WatchVideoIntent(video.BlobId));
 
     public async ValueTask OnAppearingAsync()
     {
@@ -134,10 +131,7 @@ public partial class MyVideosPageModel : ObservableObject, IAppearingAware, ILea
 
     [RelayCommand]
     private Task NavigateToUpload()
-        => navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<UploadVideoPageModel>()
-                .WithIntent(new UploadToPrivateIntent()));
+        => navigationService.PushAsync<UploadVideoPageModel, UploadToPrivateIntent>(new UploadToPrivateIntent());
 
     [RelayCommand]
     private async Task Refresh()

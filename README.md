@@ -65,4 +65,25 @@ The response JSON contains `access_token`. Send it to the API as a bearer token:
 
 The mobile app is not included in the docker-compose environment. To run it, you need to open the solution in an IDE (like Rider or Visual Studio) and run the `TB.DanceDance.Mobile` project targeting your desired platform (Android, iOS, etc.).
 
+Android builds need the .NET 11 SDK with the `maui` workload, JDK 21+ and the Android API 37 platform. To install missing Android SDK parts:
+
+```powershell
+dotnet build ./src/mobile/TB.DanceDance.Mobile/ -t:InstallAndroidDependencies -f net11.0-android -p:AcceptAndroidSDKLicenses=True
+```
+
 Ensure the docker environment is running so the mobile app can connect to the API.
+
+## Publishing Docker images
+
+Images are not published from GitHub Actions. To publish them to the homelab registry, log in once
+and run the script from the repository root:
+
+```powershell
+docker login registry.home.tomb.my.id
+.	ools\publishImages.ps1
+```
+
+It pushes `tbdancedance/{api,authserver,converter,web}`. A release tag on HEAD (`v1.2.0`) gives
+`1.2.0`, `1.2` and `latest` (a pre-release only its full version), an open pull request gives
+`alpha-pr-<number>-<sha>`, anything else `alpha-<sha>`.
+Use `-Services`, `-Tag` or `-SkipPush` to narrow what it does.

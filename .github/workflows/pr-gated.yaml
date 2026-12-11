@@ -7,13 +7,15 @@ on:
       - master
 
 env:
-  DOTNET_VERSION: '10.0.x'
-  DOTNET_ANDROID_VERSION: 'net10.0-android'
+  DOTNET_VERSION: '11.0.x'
+  DOTNET_ANDROID_VERSION: 'net11.0-android'
 
 jobs:
   gated-build-api:
     runs-on: ubuntu-latest
-    
+    env:
+      VSTEST_ARTIFACTS_BASE_DIRECTORY: /tmp
+
     steps:
       - uses: actions/checkout@v5
       - name: Setup .NET Core SDK ${{ env.DOTNET_VERSION }}
@@ -59,7 +61,13 @@ jobs:
         uses: actions/setup-dotnet@v3
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-          
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'microsoft'
+          java-version: '21'
+
       - name: Install Workflows
         run: dotnet workload install maui
         working-directory: ./src/mobile/TB.DanceDance.Mobile
@@ -68,8 +76,25 @@ jobs:
         run: dotnet restore
         working-directory: ./src/mobile/TB.DanceDance.Mobile
 
+      # Installs the SDK platform (API 37) and build tools the project targets into the runner's Android SDK.
+      # Retried because it downloads from Microsoft and Google, and a single network error would fail the PR gate.
+      - name: Install Android SDK dependencies
+        shell: pwsh
+        run: |
+          $maxAttempts = 3
+          foreach ($attempt in 1..$maxAttempts) {
+            dotnet build ./src/mobile/TB.DanceDance.Mobile/ -t:InstallAndroidDependencies -f ${{ env.DOTNET_ANDROID_VERSION }} "-p:AndroidSdkDirectory=$env:ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($attempt -lt $maxAttempts) {
+              Write-Host "::warning::Installing Android SDK dependencies failed (attempt $attempt of $maxAttempts). Retrying in 30 seconds."
+              Start-Sleep -Seconds 30
+            }
+          }
+          exit 1
+
       - name: Build MAUI Android
-        run: dotnet build ./src/mobile/TB.DanceDance.Mobile/ -c Release -f ${{ env.DOTNET_ANDROID_VERSION }} --no-restore
+        shell: pwsh
+        run: dotnet build ./src/mobile/TB.DanceDance.Mobile/ -c Release -f ${{ env.DOTNET_ANDROID_VERSION }} "-p:AndroidSdkDirectory=$env:ANDROID_HOME" --no-restore
 
       - run: npm install -g azurite
       - shell: bash
@@ -134,6 +159,19 @@ jobs:
           context: src
           push: false
           file: src/backend/TB.DanceDance.API/Dockerfile
+
+  gated-docker-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build Web Image
+        id: push
+        uses: docker/build-push-action@3b5e8027fcad23fda98b2e3ac259d8d67585f671
+        with:
+          context: src/my-dance.web
+          push: false
+          file: src/my-dance.web/Dockerfile
 
   gated-docker-authserver:
     runs-on: ubuntu-latest

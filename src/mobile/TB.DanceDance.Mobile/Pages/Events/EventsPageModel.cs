@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using TB.DanceDance.Mobile.Library.Data.Models;
 using TB.DanceDance.Mobile.Library.Services.DanceApi;
 
@@ -46,15 +46,11 @@ public partial class EventsPageModel : ObservableObject,
 
     [RelayCommand]
     private Task NavigateToEventDetails(Event @event)
-        => _navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<Pages.Events.EventDetailsPageModel>()
-                .WithIntent(new EventDetailsIntent(@event.Id)));
+        => _navigationService.PushAsync<EventDetailsPageModel, EventDetailsIntent>(new EventDetailsIntent(@event.Id));
 
     [RelayCommand]
     private Task NavigateToAddEvent()
-        => _navigationService.GoToAsync(
-            Navigation.Relative().Push<Pages.Events.AddEventPageModel>());
+        => _navigationService.PushAsync<AddEventPageModel>();
 
     [RelayCommand]
     private async Task Refresh()

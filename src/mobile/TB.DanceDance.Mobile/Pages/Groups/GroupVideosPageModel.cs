@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nalu;
+using TB.DanceDance.Mobile.Library.Navigation;
 using Serilog;
 using System.Collections.ObjectModel;
 using TB.DanceDance.Mobile.Library.Data;
@@ -132,17 +132,11 @@ public partial class GroupVideosPageModel : ObservableObject, IAppearingAware, I
 
     [RelayCommand]
     private Task NavigateToWatchVideo(Video video)
-        => navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<WatchVideoPageModel>()
-                .WithIntent(new WatchVideoIntent(video.BlobId)));
+        => navigationService.PushAsync<WatchVideoPageModel, WatchVideoIntent>(new WatchVideoIntent(video.BlobId));
 
     [RelayCommand]
     private Task NavigateToUploadGroupVideo()
-        => navigationService.GoToAsync(
-            Navigation.Relative()
-                .Push<UploadVideoPageModel>()
-                .WithIntent(new UploadToGroupIntent()));
+        => navigationService.PushAsync<UploadVideoPageModel, UploadToGroupIntent>(new UploadToGroupIntent());
 
     [RelayCommand]
     private async Task LoadMore()

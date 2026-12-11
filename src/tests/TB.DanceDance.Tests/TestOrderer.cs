@@ -15,44 +15,23 @@ public class TestPriorityAttribute : Attribute
     public int Priority { get; private set; }
 }
 
-public class PriorityOrderer : ITestCaseOrderer
+/// <summary>
+/// Runs the test methods of a class in ascending <see cref="TestPriorityAttribute"/> order
+/// (methods without the attribute get priority 0), then by method name.
+/// Apply with <c>[TestMethodOrderer(typeof(PriorityOrderer))]</c>. Since xunit v4 a test case orderer
+/// only sees the cases of a single method, so ordering across methods needs a method orderer.
+/// </summary>
+public class PriorityOrderer : ITestMethodOrderer
 {
-    static TValue GetOrCreate<TKey, TValue>(IDictionary<TKey, TValue> dictionary, TKey key)
-        where TValue : new()
-    {
-        if (dictionary.TryGetValue(key, out var result))
-            return result;
+    public IReadOnlyCollection<TTestMethod?> OrderTestMethods<TTestMethod>(IReadOnlyCollection<TTestMethod?> testMethods)
+        where TTestMethod : notnull, ITestMethod =>
+        testMethods
+            .OrderBy(m => GetPriority(m))
+            .ThenBy(m => m?.MethodName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        result = new TValue();
-        dictionary[key] = result;
-
-        return result;
-    }
-
-    public IReadOnlyCollection<TTestCase> OrderTestCases<TTestCase>(IReadOnlyCollection<TTestCase> testCases)
-        where TTestCase : notnull, ITestCase
-    {
-        var result = new List<TTestCase>();
-        var sortedMethods = new SortedDictionary<int, List<IXunitTestCase>>();
-
-        foreach (IXunitTestCase testCase in testCases)
-        {
-            var priority = 0;
-            var attr = testCase.TestMethod.Method.GetCustomAttributes<TestPriorityAttribute>().FirstOrDefault();
-            if (attr is not null)
-                priority = attr.Priority;
-
-            GetOrCreate(sortedMethods, priority).Add(testCase);
-        }
-
-        foreach (var list in sortedMethods.Keys.Select(priority => sortedMethods[priority]))
-        {
-            list.Sort((x, y) => StringComparer.OrdinalIgnoreCase.Compare(x.TestMethod.Method.Name, y.TestMethod.Method.Name));
-            for (var i = 0; i < list.Count; i++)
-                if (list[i] is TTestCase tTestCase)
-                    result.Add(tTestCase);
-        }
-
-        return result;
-    }
+    private static int GetPriority(ITestMethod? testMethod) =>
+        testMethod is IXunitTestMethod xunitTestMethod
+            ? xunitTestMethod.Method.GetCustomAttribute<TestPriorityAttribute>()?.Priority ?? 0
+            : 0;
 }
