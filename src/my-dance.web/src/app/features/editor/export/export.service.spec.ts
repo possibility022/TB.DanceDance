@@ -1,0 +1,120 @@
+import { Injectable } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
+import { VideosService } from '../../../core/api/videos.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ExportService } from './export.service';
+import { FromWorker, ToWorker } from './messages';
+import { projectOf } from './test-projects';
+
+class FakeWorker {
+  onmessage: ((event: { data: FromWorker }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  readonly received: ToWorker[] = [];
+  isTerminated = false;
+  postMessage(message: ToWorker) {
+    this.received.push(message);
+  }
+  terminate() {
+    this.isTerminated = true;
+  }
+  send(data: FromWorker) {
+    this.onmessage?.({ data });
+  }
+}
+
+const worker = { current: new FakeWorker() };
+
+@Injectable()
+class TestExportService extends ExportService {
+  protected override createWorker(): Worker {
+    return worker.current as unknown as Worker;
+  }
+}
+
+describe('ExportService', () => {
+  let token: () => Observable<string>;
+
+  const start = () => {
+    worker.current = new FakeWorker();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ExportService, useClass: TestExportService },
+        { provide: AuthService, useValue: { getAccessToken: () => token() } },
+        {
+          provide: VideosService,
+          useValue: { streamUrl: (id: string, t: string) => `${id}?${t}` },
+        },
+      ],
+    });
+    const project = projectOf([{}]);
+    return { project, job: TestBed.inject(ExportService).start(project) };
+  };
+
+  it('sends the project and returns the file', async () => {
+    const { project, job } = start();
+    expect(worker.current.received).toEqual([{ type: 'start', project }]);
+    expect([job.state(), job.progress(), job.secondsLeft()]).toEqual(['running', 0, null]);
+
+    worker.current.send({ type: 'progress', value: 0.4 });
+    expect(job.progress()).toBe(0.4);
+    const file = new Blob(['x']);
+    worker.current.send({ type: 'done', file });
+
+    expect(await job.result).toBe(file);
+    expect([job.state(), job.progress()]).toEqual(['done', 1]);
+    expect(worker.current.isTerminated).toBe(true);
+  });
+
+  it('asks for a fresh token every time', async () => {
+    let calls = 0;
+    token = () => of(`token${++calls}`);
+    start();
+    worker.current.send({ type: 'url-request', requestId: 1, sourceId: 'a' });
+    worker.current.send({ type: 'url-request', requestId: 2, sourceId: 'a' });
+    await vi.waitFor(() => expect(worker.current.received).toHaveLength(3));
+    expect(worker.current.received.slice(1)).toEqual([
+      { type: 'url', requestId: 1, url: 'a?token1' },
+      { type: 'url', requestId: 2, url: 'a?token2' },
+    ]);
+  });
+
+  it.each([
+    ['no token', () => of('')],
+    ['an error', () => throwError(() => new Error('signed out'))],
+  ])('tells the worker when there is %s', async (_, result) => {
+    token = result;
+    start();
+    worker.current.send({ type: 'url-request', requestId: 7, sourceId: 'a' });
+    await vi.waitFor(() =>
+      expect(worker.current.received.at(-1)).toEqual({ type: 'url', requestId: 7, url: null }),
+    );
+  });
+
+  it('stops the worker when cancelled', async () => {
+    const { job } = start();
+    job.cancel();
+    expect(worker.current.isTerminated).toBe(true);
+    expect(job.state()).toBe('cancelled');
+    await expect(job.result).rejects.toMatchObject({ code: 'cancelled' });
+
+    worker.current.send({ type: 'progress', value: 0.9 });
+    expect(job.progress()).toBe(0);
+  });
+
+  it('passes on the kind of error', async () => {
+    const { job } = start();
+    worker.current.send({ type: 'failed', code: 'network', message: 'offline' });
+    expect(job.state()).toBe('failed');
+    await expect(job.result).rejects.toMatchObject({ code: 'network', message: 'offline' });
+    job.cancel();
+    expect(job.state()).toBe('failed');
+  });
+
+  it('notices a worker that breaks', async () => {
+    const { job } = start();
+    worker.current.onerror?.();
+    await expect(job.result).rejects.toMatchObject({ code: 'unknown' });
+    expect(worker.current.isTerminated).toBe(true);
+  });
+});
