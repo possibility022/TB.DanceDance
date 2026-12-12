@@ -30,4 +30,25 @@ describe('packetClock', () => {
     expect(count(9600)).toBe(11);
     expect(count(1920 - 312 + 1)).toBe(3);
   });
+
+  it('shortens the last packet to the end of the sound', () => {
+    const clock = packetClock(48_000, { codecDelay: CODEC_DELAY });
+    const packets = Array.from({ length: 60 }, () => clock(packetAt(0))).filter((p) => p !== null);
+    // 48 000 + 312 frames need 51 packets; 648 frames of the last one are padding.
+    expect(packets).toHaveLength(51);
+    expect(packets.at(-2)).toMatchObject({ duration: 20_000 });
+    expect(packets.at(-2)?.discardPadding).toBeUndefined();
+    expect(packets.at(-1)).toMatchObject({
+      timestamp: 1_000_000,
+      duration: 6500,
+      discardPadding: 13_500,
+    });
+    const end = packets.at(-1)!.timestamp + packets.at(-1)!.duration! - CODEC_DELAY;
+    expect(end).toBe(1_000_000);
+  });
+
+  it('adds no padding when the sound fills the last packet', () => {
+    const clock = packetClock(960 - 312, { codecDelay: CODEC_DELAY });
+    expect(clock(packetAt(0))).toEqual({ ...packetAt(0), timestamp: 0, duration: 20_000 });
+  });
 });

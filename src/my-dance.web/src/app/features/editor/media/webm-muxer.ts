@@ -36,6 +36,11 @@ const MAX_CLUSTER_DURATION = 5000;
 const FOLD_SIZE = 8 * 1024 * 1024;
 const APP_NAME = 'DanceDance';
 
+export interface AudioPacket extends EncodedPacket {
+  /** Microseconds at the end of the packet that players drop: the sound ended earlier. */
+  readonly discardPadding?: number;
+}
+
 interface Cue {
   readonly time: number;
   /** Relative to the first cluster. */
@@ -55,7 +60,7 @@ interface Cluster {
  */
 export class WebmMuxer {
   private readonly videoQueue: EncodedPacket[] = [];
-  private readonly audioQueue: EncodedPacket[] = [];
+  private readonly audioQueue: AudioPacket[] = [];
   private videoEnded = false;
   private audioEnded: boolean;
 
@@ -84,7 +89,7 @@ export class WebmMuxer {
    * Timestamps are the ones AudioEncoder gives: the first packet is at 0 although it starts with the
    * codec delay. The demuxer, like a player, returns them with the delay subtracted.
    */
-  addAudio(packet: EncodedPacket): void {
+  addAudio(packet: AudioPacket): void {
     if (this.audioEnded) throw new Error('There is no audio track or it has ended');
     this.audioQueue.push(packet);
     this.writeReady();
@@ -146,7 +151,7 @@ export class WebmMuxer {
     }
   }
 
-  private write(track: number, packet: EncodedPacket): void {
+  private write(track: number, packet: AudioPacket): void {
     const { video, audio } = this.options;
     const isVideo = track === VIDEO_TRACK;
     const isVideoKey = isVideo && packet.isKey;
@@ -160,18 +165,20 @@ export class WebmMuxer {
 
     const relativeTime = time - this.cluster.time;
     if (relativeTime < -0x8000) throw new Error('Packets are out of order');
-    const blockHeader = concat([
-      encodeUint(EbmlId.SimpleBlock),
-      encodeSize(packet.data.length + 4),
-      Uint8Array.of(
-        0x80 | track,
-        (relativeTime >> 8) & 0xff,
-        relativeTime & 0xff,
-        packet.isKey ? 0x80 : 0,
-      ),
-    ]);
-    this.cluster.parts.push(blockHeader, packet.data);
-    this.cluster.size += blockHeader.length + packet.data.length;
+    const blockStart = Uint8Array.of(0x80 | track, (relativeTime >> 8) & 0xff, relativeTime & 0xff);
+    const padding = packet.discardPadding ?? 0;
+    const parts =
+      padding > 0
+        ? blockGroup(blockStart, packet, padding)
+        : [
+            encodeUint(EbmlId.SimpleBlock),
+            encodeSize(packet.data.length + 4),
+            blockStart,
+            Uint8Array.of(packet.isKey ? 0x80 : 0),
+            packet.data,
+          ];
+    this.cluster.parts.push(...parts);
+    this.cluster.size += parts.reduce((size, part) => size + part.length, 0);
 
     const usualDuration = isVideo ? 1_000_000 / video.frameRate : 0;
     const delay = isVideo ? 0 : (audio?.codecDelay ?? 0);
@@ -336,4 +343,19 @@ function dateElement(date: Date): Uint8Array {
   const milliseconds = date.getTime() - Date.UTC(2001, 0, 1);
   new DataView(data.buffer).setBigInt64(0, BigInt(milliseconds) * 1_000_000n);
   return element(EbmlId.DateUtc, data);
+}
+
+/** A block with a duration and padding to drop; a SimpleBlock cannot have them. */
+function blockGroup(blockStart: Uint8Array, packet: AudioPacket, padding: number): Uint8Array[] {
+  const block = element(EbmlId.Block, blockStart, Uint8Array.of(0), packet.data);
+  const duration = Math.round((packet.duration ?? 0) / 1000);
+  return [
+    element(
+      EbmlId.BlockGroup,
+      block,
+      uintElement(EbmlId.BlockDuration, duration),
+      // A signed integer in nanoseconds; 4 bytes keep the sign bit clear for anything under 2 s.
+      uintElement(EbmlId.DiscardPadding, Math.round(padding * 1000), 4),
+    ),
+  ];
 }

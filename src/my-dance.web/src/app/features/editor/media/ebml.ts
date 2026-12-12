@@ -72,6 +72,7 @@ export const EbmlId = {
   Block: 0xa1,
   BlockDuration: 0x9b,
   ReferenceBlock: 0xfb,
+  DiscardPadding: 0x75a2,
 
   Cues: 0x1c53bb6b,
   CuePoint: 0xbb,

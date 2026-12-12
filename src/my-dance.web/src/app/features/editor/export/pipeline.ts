@@ -170,7 +170,9 @@ async function writeAudio(
   options: OpusTrackOptions,
 ): Promise<void> {
   const slots = schedule(project, OUTPUT_SAMPLE_RATE);
-  const toFileTime = packetClock(slots[slots.length - 1].to, options);
+  // Rounded to whole frames, the picture can end a little before the timeline.
+  const pictureFrames = Math.round((frameCount(project) * OUTPUT_SAMPLE_RATE) / project.output.fps);
+  const toFileTime = packetClock(Math.min(slots[slots.length - 1].to, pictureFrames), options);
   const encoder = new Encoder(
     (output, error) => new AudioEncoder({ output, error }),
     (packet) => {

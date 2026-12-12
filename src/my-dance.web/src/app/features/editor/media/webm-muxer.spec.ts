@@ -102,6 +102,27 @@ describe('WebmMuxer', () => {
     expect(Math.abs(copy.duration - 2_014_500)).toBeLessThan(1000);
   });
 
+  it('ends the sound early with padding to drop', async () => {
+    const muxer = new WebmMuxer({ video, audio });
+    for (let ms = 0; ms < 1000; ms += 100) muxer.addVideo(frame(ms, ms === 0));
+    for (let ms = 0; ms < 1000; ms += 20) muxer.addAudio(sound(ms));
+    muxer.addAudio({ ...sound(1000), duration: 6500, discardPadding: 13_500 });
+    const file = muxer.finalize();
+
+    const lastCluster = (await layout(file)).filter(({ id }) => id === EbmlId.Cluster).at(-1)!;
+    const group = [...children(lastCluster.data)].find(({ id }) => id === EbmlId.BlockGroup)!;
+    const fields = new Map([...children(group.data)].map(({ id, data }) => [id, data]));
+    expect(readUint(fields.get(EbmlId.DiscardPadding)!)).toBe(13_500_000);
+    expect(readUint(fields.get(EbmlId.BlockDuration)!)).toBe(7);
+
+    const copy = await open(file);
+    const sounds = await collect(copy.packets('audio', 0, Infinity));
+    expect(sounds).toHaveLength(51);
+    expect(sounds.at(-1)).toMatchObject({ timestamp: 993_500, data: Uint8Array.of(0x98, 1) });
+    // Picture and sound both end at 1000 ms: 1000 + 6.5 - 6.5.
+    expect(copy.duration).toBe(1_000_000);
+  });
+
   it('keeps colours that are set while packets come in', async () => {
     const colorSpace = { matrix: 'bt709', primaries: 'bt709', transfer: 'bt709', fullRange: true };
     const muxer = new WebmMuxer({ video });

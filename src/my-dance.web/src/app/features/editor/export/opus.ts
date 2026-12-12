@@ -1,7 +1,7 @@
 import { OUTPUT_SAMPLE_RATE } from '../audio/clip-audio';
 import { StereoChunk } from '../audio/stereo-buffer';
 import { EncodedPacket } from '../media/media-types';
-import { WebmMuxerOptions } from '../media/webm-muxer';
+import { AudioPacket, WebmMuxerOptions } from '../media/webm-muxer';
 import { encoderFailure } from './encoder';
 
 /** 20 ms, what encoders make unless told otherwise. */
@@ -71,19 +71,26 @@ export function endPadding(): StereoChunk {
 /**
  * Gives the packets the times they need in the file, and null for those after the end of the sound.
  * Browsers differ: Firefox starts before zero by the codec delay, and in WebKit the times depend on
- * how the sound was cut into pieces. The packets themselves follow each other without gaps.
+ * how the sound was cut into pieces. The packets themselves follow each other without gaps. The last
+ * one is shortened to end with the sound, so that the sound does not outlast the picture.
  */
 export function packetClock(
   frames: number,
   { codecDelay }: Pick<OpusTrackOptions, 'codecDelay'>,
-): (packet: EncodedPacket) => EncodedPacket | null {
+): (packet: EncodedPacket) => AudioPacket | null {
   const delayFrames = Math.round((codecDelay * OUTPUT_SAMPLE_RATE) / 1e6);
   const needed = Math.ceil((frames + delayFrames) / PACKET_FRAMES);
+  const extraFrames = needed * PACKET_FRAMES - delayFrames - frames;
+  const padding = Math.round((extraFrames * 1e6) / OUTPUT_SAMPLE_RATE);
   let count = 0;
-  return (packet) =>
-    count < needed
-      ? { ...packet, timestamp: count++ * PACKET_DURATION, duration: PACKET_DURATION }
-      : null;
+  return (packet) => {
+    if (count >= needed) return null;
+    const timestamp = count++ * PACKET_DURATION;
+    if (count < needed || padding === 0) {
+      return { ...packet, timestamp, duration: PACKET_DURATION };
+    }
+    return { ...packet, timestamp, duration: PACKET_DURATION - padding, discardPadding: padding };
+  };
 }
 
 function silentSound(frames: number): StereoChunk {
