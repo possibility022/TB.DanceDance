@@ -53,10 +53,12 @@ export class ExportService {
     worker.onmessage = async ({ data }: MessageEvent<FromWorker>) => {
       if (state() !== 'running') return;
       switch (data.type) {
-        case 'url-request': {
+        case 'target-request': {
           // Null when the user is no longer signed in.
-          const url = await this.access.streamUrl(data.sourceId).catch(() => null);
-          if (state() === 'running') send({ type: 'url', requestId: data.requestId, url });
+          const target = await this.access
+            .streamRequest(data.sourceId, data.renew)
+            .catch(() => null);
+          if (state() === 'running') send({ type: 'target', requestId: data.requestId, target });
           break;
         }
         case 'progress':

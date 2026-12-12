@@ -1,4 +1,4 @@
-import { HttpByteSource } from '../media/byte-source';
+import { HttpByteSource, HttpRequestTarget } from '../media/byte-source';
 import { MediaError } from '../media/media-types';
 import { openMedia } from '../media/open-media';
 import { EditorProject } from '../model/project';
@@ -7,15 +7,15 @@ import { exportProject } from './pipeline';
 
 const PROGRESS_INTERVAL_MS = 100;
 
-const urlRequests = new Map<number, (url: string | null) => void>();
+const targetRequests = new Map<number, (target: HttpRequestTarget | null) => void>();
 let lastRequestId = 0;
 
 addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
   if (data.type === 'start') {
     void run(data.project);
   } else {
-    urlRequests.get(data.requestId)?.(data.url);
-    urlRequests.delete(data.requestId);
+    targetRequests.get(data.requestId)?.(data.target);
+    targetRequests.delete(data.requestId);
   }
 });
 
@@ -32,7 +32,10 @@ async function run(project: EditorProject): Promise<void> {
   };
   try {
     const openSource = async (sourceId: string, signal: AbortSignal) =>
-      openMedia(await HttpByteSource.open({ url: () => requestUrl(sourceId), signal }), signal);
+      openMedia(
+        await HttpByteSource.open({ target: (renew) => requestTarget(sourceId, renew), signal }),
+        signal,
+      );
     send({ type: 'done', file: await exportProject(project, { openSource }, { onProgress }) });
   } catch (error) {
     const { code, message } = toExportError(error);
@@ -40,13 +43,13 @@ async function run(project: EditorProject): Promise<void> {
   }
 }
 
-/** Only the page can get a fresh access token, which is part of the address. */
-async function requestUrl(sourceId: string): Promise<string> {
+/** Only the page can get a fresh access token. */
+async function requestTarget(sourceId: string, renew: boolean): Promise<HttpRequestTarget> {
   const requestId = ++lastRequestId;
-  const url = await new Promise<string | null>((resolve) => {
-    urlRequests.set(requestId, resolve);
-    send({ type: 'url-request', requestId, sourceId });
+  const target = await new Promise<HttpRequestTarget | null>((resolve) => {
+    targetRequests.set(requestId, resolve);
+    send({ type: 'target-request', requestId, sourceId, renew });
   });
-  if (url === null) throw new MediaError('unauthorized', 'The session has expired');
-  return url;
+  if (target === null) throw new MediaError('unauthorized', 'The session has expired');
+  return target;
 }

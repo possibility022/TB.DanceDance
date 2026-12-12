@@ -22,9 +22,17 @@ export class BlobByteSource implements ByteSource {
   }
 }
 
+/** Where to send a request. The access token goes in a header, so that it does not end up in server logs. */
+export interface HttpRequestTarget {
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+/** Asked before every request, because the access token expires. `renew` after a 401: get a new token. */
+export type HttpTargetProvider = (renew: boolean) => Promise<HttpRequestTarget>;
+
 export interface HttpByteSourceOptions {
-  /** Asked before every request, because the access token in the URL expires. */
-  readonly url: () => Promise<string>;
+  readonly target: HttpTargetProvider;
   /** Cancels opening only; later reads take their own signal. */
   readonly signal?: AbortSignal;
 }
@@ -45,17 +53,17 @@ export class HttpByteSource implements ByteSource {
   private readonly loads = new Map<number, Load>();
 
   private constructor(
-    private readonly url: () => Promise<string>,
+    private readonly target: HttpTargetProvider,
     readonly size: number,
     firstBlock: Uint8Array,
   ) {
     this.cache.set(0, firstBlock);
   }
 
-  static async open({ url, signal }: HttpByteSourceOptions): Promise<HttpByteSource> {
+  static async open({ target, signal }: HttpByteSourceOptions): Promise<HttpByteSource> {
     // CORS hides Content-Range, so the size comes from the Content-Length of a request without a
     // range. The rest of the body is dropped once the first block is in.
-    return request(url, {}, signal, async (response) => {
+    return request(target, {}, signal, async (response) => {
       const header = response.headers.get('Content-Length');
       const size = Number(header);
       if (header === null || !Number.isSafeInteger(size) || size < 0) {
@@ -63,7 +71,7 @@ export class HttpByteSource implements ByteSource {
         throw new MediaError('network', 'The server did not tell the size of the file');
       }
       const firstBlock = await readBody(response, 0, Math.min(size, BLOCK_SIZE));
-      return new HttpByteSource(url, size, firstBlock);
+      return new HttpByteSource(target, size, firstBlock);
     });
   }
 
@@ -124,7 +132,7 @@ export class HttpByteSource implements ByteSource {
       controller,
       readers: 0,
       data: request(
-        this.url,
+        this.target,
         { Range: `bytes=${start}-${end - 1}` },
         controller.signal,
         // A server without range support answers 200 with the whole file.
@@ -182,23 +190,29 @@ export class HttpByteSource implements ByteSource {
 class TemporaryError extends Error {}
 
 async function request<T>(
-  url: () => Promise<string>,
+  target: HttpTargetProvider,
   headers: Record<string, string>,
   signal: AbortSignal | undefined,
   consume: (response: Response) => Promise<T>,
 ): Promise<T> {
-  let mayRefresh = true;
+  let renew = false;
+  let renewed = false;
   for (let retries = 0; ;) {
     try {
       signal?.throwIfAborted();
-      const address = await url();
-      // The browser cache cannot help: the URL changes with the token.
-      const response = await fetch(address, { headers, signal, cache: 'no-store' });
+      const { url, headers: auth } = await target(renew);
+      renew = false;
+      // The blocks are cached here; the browser would only keep a second copy.
+      const response = await fetch(url, {
+        headers: { ...auth, ...headers },
+        signal,
+        cache: 'no-store',
+      });
       if (response.ok) return await consume(response);
 
       await response.body?.cancel();
-      if (response.status === 401 && mayRefresh) {
-        mayRefresh = false;
+      if (response.status === 401 && !renewed) {
+        renew = renewed = true;
         continue;
       }
       throw statusError(response.status);

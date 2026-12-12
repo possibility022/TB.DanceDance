@@ -42,7 +42,10 @@ export class RecordingLoader {
     const blobId = video.blobId;
     if (!video.converted || !blobId) throw new RecordingError('not-ready');
     try {
-      const file = await HttpByteSource.open({ url: () => this.access.streamUrl(blobId), signal });
+      const file = await HttpByteSource.open({
+        target: (renew) => this.access.streamRequest(blobId, renew),
+        signal,
+      });
       const media = await openMedia(file, signal);
       const duration = media.duration / 1e6;
       if (!(duration >= MIN_CLIP_SECONDS)) throw new RecordingError('corrupt');

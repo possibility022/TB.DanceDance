@@ -13,18 +13,20 @@ const VIDEO: VideoInformation = { blobId: 'b1', name: 'Waltz.mp4', converted: tr
 describe('RecordingLoader', () => {
   const getVideo = vi.fn();
   const getAccessToken = vi.fn();
+  const renewAccessToken = vi.fn();
   let loader: RecordingLoader;
 
   beforeEach(() => {
     getVideo.mockReset();
     getAccessToken.mockReset().mockReturnValue(of('token'));
+    renewAccessToken.mockReset().mockReturnValue(of('renewed'));
     TestBed.configureTestingModule({
       providers: [
         {
           provide: VideosService,
-          useValue: { getVideo, streamUrl: (id: string, token: string) => `/${id}?token=${token}` },
+          useValue: { getVideo, streamUrl: (id: string) => `/${id}` },
         },
-        { provide: AuthService, useValue: { getAccessToken } },
+        { provide: AuthService, useValue: { getAccessToken, renewAccessToken } },
       ],
     });
     loader = TestBed.inject(RecordingLoader);
@@ -78,9 +80,15 @@ describe('RecordingLoader', () => {
     [401, 'unauthorized'],
     [404, 'not-found'],
   ])('asks for the recording when the stream is refused: %s', async (status, problem) => {
-    vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }));
+    const sent: (string | null)[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      expect(url).not.toContain('token');
+      sent.push(new Headers(init.headers).get('Authorization'));
+      return new Response(null, { status: 401 });
+    });
     getVideo.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
     await expect(loader.load(VIDEO)).rejects.toMatchObject({ problem });
+    expect(sent).toEqual(['Bearer token', 'Bearer renewed']);
   });
 });
 

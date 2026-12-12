@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { VideosService } from '../../core/api/videos.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -9,16 +9,18 @@ import { RecordingAccess } from './recording-access';
 describe('RecordingAccess', () => {
   const getVideo = vi.fn();
   const getAccessToken = vi.fn();
+  const renewAccessToken = vi.fn();
   let access: RecordingAccess;
 
   beforeEach(() => {
     getVideo.mockReset();
     getAccessToken.mockReset();
-    const streamUrl = (id: string, token: string) => `/${id}?token=${token}`;
+    renewAccessToken.mockReset();
+    const streamUrl = (id: string, token?: string) => (token ? `/${id}?token=${token}` : `/${id}`);
     TestBed.configureTestingModule({
       providers: [
         { provide: VideosService, useValue: { getVideo, streamUrl } },
-        { provide: AuthService, useValue: { getAccessToken } },
+        { provide: AuthService, useValue: { getAccessToken, renewAccessToken } },
       ],
     });
     access = TestBed.inject(RecordingAccess);
@@ -30,6 +32,31 @@ describe('RecordingAccess', () => {
     expect(await access.streamUrl('b1')).toBe('/b1?token=t2');
     getAccessToken.mockReturnValue(of(''));
     await expect(access.streamUrl('b1')).rejects.toMatchObject({ code: 'unauthorized' });
+  });
+
+  it('puts the token of a stream request in a header', async () => {
+    getAccessToken.mockReturnValue(of('t1'));
+    expect(await access.streamRequest('b1')).toEqual({
+      url: '/b1',
+      headers: { Authorization: 'Bearer t1' },
+    });
+    getAccessToken.mockReturnValue(of(''));
+    await expect(access.streamRequest('b1')).rejects.toMatchObject({ code: 'unauthorized' });
+  });
+
+  it('renews the token once for requests refused together', async () => {
+    const renewed = new Subject<string>();
+    renewAccessToken.mockReturnValue(renewed);
+    const both = Promise.all([access.streamRequest('a', true), access.streamRequest('b', true)]);
+    renewed.next('t2');
+    renewed.complete();
+    const targets = await both;
+    expect(targets.map((t) => t.headers['Authorization'])).toEqual(['Bearer t2', 'Bearer t2']);
+    expect(renewAccessToken).toHaveBeenCalledTimes(1);
+    expect(getAccessToken).not.toHaveBeenCalled();
+
+    renewAccessToken.mockReturnValue(throwError(() => new Error('refresh failed')));
+    await expect(access.streamRequest('a', true)).rejects.toMatchObject({ code: 'unauthorized' });
   });
 
   it.each([

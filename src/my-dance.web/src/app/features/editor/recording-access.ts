@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { VideoInformation } from '../../core/api/api-models';
 import { VideosService } from '../../core/api/videos.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { HttpRequestTarget } from './media/byte-source';
 import { MediaError } from './media/media-types';
 import { RefusalReason, SourceStreams } from './preview/preview-types';
 
@@ -14,11 +15,37 @@ export class RecordingAccess implements SourceStreams {
   private readonly videos = inject(VideosService);
   private readonly auth = inject(AuthService);
 
-  /** Asks for a token each time, because it expires while somebody edits. Rejects without one. */
+  private renewing: Promise<string> | null = null;
+
+  /**
+   * For a `<video>` element, which cannot send headers. Asks for a token each time, because it expires while
+   * somebody edits. Rejects without one.
+   */
   async streamUrl(blobId: string): Promise<string> {
-    const token = await firstValueFrom(this.auth.getAccessToken());
+    return this.videos.streamUrl(blobId, await this.token(false));
+  }
+
+  /** For our own requests: the token goes in a header, so that it stays out of the server's request logs. */
+  async streamRequest(blobId: string, renew = false): Promise<HttpRequestTarget> {
+    const token = await this.token(renew);
+    return { url: this.videos.streamUrl(blobId), headers: { Authorization: `Bearer ${token}` } };
+  }
+
+  /** `renew` after a 401: the stored token was refused, so asking again would give the same one. */
+  private async token(renew: boolean): Promise<string> {
+    const token = renew
+      ? await this.renewedToken()
+      : await firstValueFrom(this.auth.getAccessToken());
     if (!token) throw new MediaError('unauthorized', 'There is no access token');
-    return this.videos.streamUrl(blobId, token);
+    return token;
+  }
+
+  /** Requests that fail together share one renewal. */
+  private renewedToken(): Promise<string> {
+    this.renewing ??= firstValueFrom(this.auth.renewAccessToken())
+      .catch(() => '')
+      .finally(() => (this.renewing = null));
+    return this.renewing;
   }
 
   /**

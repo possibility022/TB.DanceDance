@@ -1,3 +1,4 @@
+import { HttpRequestTarget } from '../media/byte-source';
 import { MediaError, MediaErrorCode } from '../media/media-types';
 import { EditorProject } from '../model/project';
 
@@ -24,13 +25,22 @@ export function toExportError(error: unknown): ExportError {
   return new ExportError(isAbort ? 'cancelled' : 'unknown', message, { cause: error });
 }
 
-/** `url` is null when the user is no longer signed in. */
+/** `target` is null when the user is no longer signed in. */
 export type ToWorker =
   | { readonly type: 'start'; readonly project: EditorProject }
-  | { readonly type: 'url'; readonly requestId: number; readonly url: string | null };
+  | {
+      readonly type: 'target';
+      readonly requestId: number;
+      readonly target: HttpRequestTarget | null;
+    };
 
 export type FromWorker =
-  | { readonly type: 'url-request'; readonly requestId: number; readonly sourceId: string }
+  | {
+      readonly type: 'target-request';
+      readonly requestId: number;
+      readonly sourceId: string;
+      readonly renew: boolean;
+    }
   | { readonly type: 'progress'; readonly value: number }
   | { readonly type: 'done'; readonly file: Blob }
   | { readonly type: 'failed'; readonly code: ExportErrorCode; readonly message: string };

@@ -33,7 +33,7 @@ class TestExportService extends ExportService {
 }
 
 describe('ExportService', () => {
-  const streamUrl = vi.fn();
+  const streamRequest = vi.fn();
   const whyRefused = vi.fn<(id: string) => Promise<RefusalReason>>();
 
   const start = (clips: Partial<Clip>[] = [{}]) => {
@@ -41,7 +41,7 @@ describe('ExportService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ExportService, useClass: TestExportService },
-        { provide: RecordingAccess, useValue: { streamUrl, whyRefused } },
+        { provide: RecordingAccess, useValue: { streamRequest, whyRefused } },
       ],
     });
     const project = projectOf(clips);
@@ -63,25 +63,40 @@ describe('ExportService', () => {
     expect(worker.current.isTerminated).toBe(true);
   });
 
-  it('asks for a fresh URL every time', async () => {
+  it('asks for a fresh request target every time, renewing the token when the worker asks', async () => {
     let calls = 0;
-    streamUrl.mockImplementation(async (id) => `${id}?token${++calls}`);
+    streamRequest.mockImplementation(async (id, renew) => ({
+      url: id,
+      headers: { Authorization: `Bearer ${++calls}${renew ? 'r' : ''}` },
+    }));
     start();
-    worker.current.send({ type: 'url-request', requestId: 1, sourceId: 'a' });
-    worker.current.send({ type: 'url-request', requestId: 2, sourceId: 'a' });
+    worker.current.send({ type: 'target-request', requestId: 1, sourceId: 'a', renew: false });
+    worker.current.send({ type: 'target-request', requestId: 2, sourceId: 'a', renew: true });
     await vi.waitFor(() => expect(worker.current.received).toHaveLength(3));
     expect(worker.current.received.slice(1)).toEqual([
-      { type: 'url', requestId: 1, url: 'a?token1' },
-      { type: 'url', requestId: 2, url: 'a?token2' },
+      {
+        type: 'target',
+        requestId: 1,
+        target: { url: 'a', headers: { Authorization: 'Bearer 1' } },
+      },
+      {
+        type: 'target',
+        requestId: 2,
+        target: { url: 'a', headers: { Authorization: 'Bearer 2r' } },
+      },
     ]);
   });
 
-  it('tells the worker when there is no URL', async () => {
-    streamUrl.mockRejectedValue(new Error('signed out'));
+  it('tells the worker when there is no token', async () => {
+    streamRequest.mockRejectedValue(new Error('signed out'));
     start();
-    worker.current.send({ type: 'url-request', requestId: 7, sourceId: 'a' });
+    worker.current.send({ type: 'target-request', requestId: 7, sourceId: 'a', renew: false });
     await vi.waitFor(() =>
-      expect(worker.current.received.at(-1)).toEqual({ type: 'url', requestId: 7, url: null }),
+      expect(worker.current.received.at(-1)).toEqual({
+        type: 'target',
+        requestId: 7,
+        target: null,
+      }),
     );
   });
 
