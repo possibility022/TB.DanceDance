@@ -14,6 +14,8 @@ export interface DraftSummary {
   readonly duration: number;
   /** Milliseconds since 1970. */
   readonly updatedAt: number;
+  /** False when it is damaged or from a newer version of the app. It can only be deleted. */
+  readonly readable: boolean;
 }
 
 interface DraftOwner {
@@ -35,7 +37,7 @@ export class DraftStore {
    */
   private readonly owners = new Map<string, DraftOwner>();
 
-  /** Newest first. Drafts that cannot be read are left out. */
+  /** Newest first. Drafts that cannot be read are there too, so that they can be deleted. */
   async list(): Promise<DraftSummary[]> {
     const records = await this.database.listByUser(this.requireUser());
     return records
@@ -44,17 +46,23 @@ export class DraftStore {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  /** Null when the draft does not exist, cannot be read, or belongs to another user. */
+  /** Null when the draft does not exist or belongs to another user; rejects with `unreadable`. */
   async get(id: string): Promise<EditorProject | null> {
     const userId = this.requireUser();
     const record = await this.database.get(id);
     const owner = readOwner(record);
     if (owner?.userId !== userId) return null;
     this.owners.set(id, owner);
-    return readDraft(record);
+    const draft = readDraft(record);
+    if (!draft) throw new DraftError('unreadable');
+    return draft;
   }
 
-  async save(project: EditorProject): Promise<void> {
+  /**
+   * Only `create` makes a new record. Otherwise the stored draft must still be there, so that a
+   * deletion in another tab is not undone: it rejects with `deleted` then.
+   */
+  async save(project: EditorProject, { create = false } = {}): Promise<void> {
     const owner = this.owners.get(project.id) ?? readOwner(await this.database.get(project.id));
     const userId = this.userId() ?? owner?.userId;
     if (!userId || (owner && owner.userId !== userId)) throw new DraftError('signed-out');
@@ -65,7 +73,9 @@ export class DraftStore {
 
     const updatedAt = Date.now();
     const createdAt = owner?.createdAt ?? updatedAt;
-    await this.database.put({ id: clean.id, userId, project: clean, createdAt, updatedAt });
+    const record = { id: clean.id, userId, project: clean, createdAt, updatedAt };
+    if (create) await this.database.put(record);
+    else if (!(await this.database.replace(record))) throw new DraftError('deleted');
     this.owners.set(clean.id, { userId, createdAt });
   }
 
@@ -75,6 +85,13 @@ export class DraftStore {
     if (owner?.userId !== userId) return;
     await this.database.delete(id);
     this.owners.delete(id);
+  }
+
+  /** All drafts of the signed-in user in this browser. Returns how many there were. */
+  async deleteAll(): Promise<number> {
+    const count = await this.database.deleteByUser(this.requireUser());
+    this.owners.clear();
+    return count;
   }
 
   private requireUser(): string {
@@ -103,15 +120,20 @@ function readDraft(record: unknown): EditorProject | null {
 }
 
 function toSummary(record: unknown): DraftSummary | null {
+  if (!isObject(record) || typeof record['id'] !== 'string') return null;
+  const { id, updatedAt: stored } = record;
+  const updatedAt = typeof stored === 'number' ? stored : 0;
   const project = readDraft(record);
-  if (!project || !isObject(record) || project.id !== record['id']) return null;
-  const updatedAt = record['updatedAt'];
+  if (!project || project.id !== id) {
+    return { id, name: '', clipCount: 0, duration: 0, updatedAt, readable: false };
+  }
   return {
-    id: project.id,
+    id,
     name: project.name,
     clipCount: project.clips.length,
     duration: projectDuration(project),
-    updatedAt: typeof updatedAt === 'number' ? updatedAt : 0,
+    updatedAt,
+    readable: true,
   };
 }
 

@@ -26,6 +26,10 @@ import { Notice } from './shared/notice';
           @case ('signed-out') {
             You’re signed out, so your latest changes are not stored. Sign in again to keep them.
           }
+          @case ('deleted') {
+            This edit was deleted in another tab, so your latest changes are not stored. Keep it to
+            store it again.
+          }
           @default {
             Your latest changes are not stored, because the browser blocks storage for this site.
             You can keep working, but don’t close this page.
@@ -34,6 +38,10 @@ import { Notice } from './shared/notice';
         @if (failure === 'signed-out') {
           <button action type="button" class="button is-small" (click)="session.signIn()">
             Sign in
+          </button>
+        } @else if (failure === 'deleted') {
+          <button action type="button" class="button is-small" (click)="session.keepDraft()">
+            Keep this edit
           </button>
         } @else {
           <button action type="button" class="button is-small" (click)="session.flush()">

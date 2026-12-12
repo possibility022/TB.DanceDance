@@ -4,8 +4,10 @@ import { Injectable } from '@angular/core';
  * - `full`: the browser gives this site no more space.
  * - `unavailable`: the browser does not let us store anything, as in some private windows.
  * - `signed-out`: nobody is signed in, or somebody else than the owner of the draft.
+ * - `deleted`: the draft was deleted, for example in another tab, while it was open here.
+ * - `unreadable`: the stored draft is damaged, or from a newer version of the app.
  */
-export type DraftErrorReason = 'full' | 'unavailable' | 'signed-out';
+export type DraftErrorReason = 'full' | 'unavailable' | 'signed-out' | 'deleted' | 'unreadable';
 
 export class DraftError extends Error {
   constructor(
@@ -37,35 +39,80 @@ export class DraftDatabase {
 
   /** Results are `unknown` because stored data may be damaged. */
   listByUser(userId: string): Promise<unknown[]> {
-    return this.run('readonly', (store) => store.index(BY_USER).getAll(userId));
+    return this.run(
+      'readonly',
+      single((store) => store.index(BY_USER).getAll(userId)),
+    );
   }
 
   get(id: string): Promise<unknown> {
-    return this.run('readonly', (store) => store.get(id));
+    return this.run(
+      'readonly',
+      single((store) => store.get(id)),
+    );
   }
 
   async put(record: DraftRecord): Promise<void> {
-    await this.run('readwrite', (store) => store.put(record));
+    await this.run(
+      'readwrite',
+      single((store) => store.put(record)),
+    );
+  }
+
+  /**
+   * Writes over the stored record of the same user, in one transaction, so that a draft deleted in
+   * another tab is not made again. False when there was none.
+   */
+  replace(record: DraftRecord): Promise<boolean> {
+    return this.run('readwrite', (store) => {
+      let replaced = false;
+      const request = store.get(record.id);
+      request.onsuccess = () => {
+        const stored: unknown = request.result;
+        replaced = isRecordOf(stored, record.userId);
+        if (replaced) store.put(record);
+        store.transaction.commit();
+      };
+      return () => replaced;
+    });
   }
 
   async delete(id: string): Promise<void> {
-    await this.run('readwrite', (store) => store.delete(id));
+    await this.run(
+      'readwrite',
+      single((store) => store.delete(id)),
+    );
   }
 
+  /** Returns how many were deleted. */
+  deleteByUser(userId: string): Promise<number> {
+    return this.run('readwrite', (store) => {
+      let count = 0;
+      const request = store.index(BY_USER).openKeyCursor(userId);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return store.transaction.commit();
+        store.delete(cursor.primaryKey);
+        count++;
+        cursor.continue();
+      };
+      return () => count;
+    });
+  }
+
+  /** `work` places its requests and commits; what it returns gives the result at the end. */
   private async run<T>(
     mode: IDBTransactionMode,
-    start: (store: IDBObjectStore) => IDBRequest<T>,
+    work: (store: IDBObjectStore) => () => T,
   ): Promise<T> {
     try {
       const db = await this.connect();
       return await new Promise<T>((resolve, reject) => {
         const transaction = db.transaction(STORE, mode);
-        const request = start(transaction.objectStore(STORE));
+        const result = work(transaction.objectStore(STORE));
         // A full disk can show up only at commit, so a finished request is not enough.
-        transaction.oncomplete = () => resolve(request.result);
+        transaction.oncomplete = () => resolve(result());
         transaction.onabort = () => reject(transaction.error);
-        // Do not wait for the event loop: the page may be closing.
-        transaction.commit();
       });
     } catch (error) {
       throw toDraftError(error);
@@ -100,6 +147,21 @@ function openDatabase(onClosed: () => void): Promise<IDBDatabase> {
       resolve(db);
     };
   });
+}
+
+/** One request, committed at once: the page may be closing. */
+function single<T>(start: (store: IDBObjectStore) => IDBRequest<T>) {
+  return (store: IDBObjectStore) => {
+    const request = start(store);
+    store.transaction.commit();
+    return () => request.result;
+  };
+}
+
+function isRecordOf(record: unknown, userId: string): boolean {
+  return (
+    typeof record === 'object' && record !== null && 'userId' in record && record.userId === userId
+  );
 }
 
 function toDraftError(error: unknown): DraftError {

@@ -9,13 +9,14 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { DraftError } from '../drafts/draft-database';
 import { DraftStore } from '../drafts/draft-store';
 import { EditorPage } from './editor-page';
+import { EditorSession } from './editor-session';
 import { PREVIEW_FACTORY } from './preview-factory';
 import { click, projectWith, settle, stubBrowser } from './testing/editor-fixture';
 import { FakePlayer, FakeThumbnails } from './testing/fake-preview';
 
 describe('EditorPage', () => {
   const get = vi.fn();
-  const save = vi.fn(async () => undefined);
+  const save = vi.fn(async (..._: unknown[]) => undefined);
   const login = vi.fn();
   let players: FakePlayer[];
   let fixture: ComponentFixture<EditorPage>;
@@ -122,6 +123,22 @@ describe('EditorPage', () => {
     click(el, 'Sign in');
     await settle(fixture);
     expect(login).toHaveBeenCalled();
+  });
+
+  it('does not store an edit deleted in another tab again unless asked', async () => {
+    await open();
+    const session = fixture.componentInstance.session()!.get(EditorSession);
+    save.mockRejectedValueOnce(new DraftError('deleted'));
+    session.deleteSelected();
+    expect(await session.flush()).toBe(false);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'This edit was deleted in another tab',
+    );
+    click(el, 'Keep this edit');
+    await settle(fixture);
+    expect(save).toHaveBeenLastCalledWith(session.project(), { create: true });
+    expect(el.textContent).not.toContain('deleted in another tab');
   });
 
   it('says that this browser cannot create videos', async () => {

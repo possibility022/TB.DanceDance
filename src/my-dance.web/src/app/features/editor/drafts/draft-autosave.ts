@@ -25,7 +25,9 @@ export class DraftAutosave {
   readonly failure = this.currentFailure.asReadonly();
 
   private readonly store: DraftStore;
-  private saved: EditorProject;
+  /** Null when nothing is stored, as after a deletion in another tab. */
+  private saved: EditorProject | null;
+  private recreate = false;
   private writing = false;
   private queue: Promise<boolean> = Promise.resolve(true);
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -67,6 +69,13 @@ export class DraftAutosave {
     return this.queue;
   }
 
+  /** After a `deleted` failure: stores the draft again, as it is now. */
+  keep(): Promise<boolean> {
+    this.recreate = true;
+    this.saved = null;
+    return this.flush();
+  }
+
   private onChange(project: EditorProject): void {
     clearTimeout(this.timer);
     // Undo can bring back exactly what is stored.
@@ -91,7 +100,7 @@ export class DraftAutosave {
     this.writing = true;
     this.setStatus('saving');
     try {
-      await this.store.save(project);
+      await (this.recreate ? this.store.save(project, { create: true }) : this.store.save(project));
     } catch (error) {
       this.currentFailure.set(error instanceof DraftError ? error.reason : 'unavailable');
       this.currentStatus.set('failed');
@@ -100,6 +109,7 @@ export class DraftAutosave {
       this.writing = false;
     }
     this.saved = project;
+    this.recreate = false;
     this.currentFailure.set(null);
     this.currentStatus.set(untracked(this.project) === project ? 'saved' : 'unsaved');
     return true;

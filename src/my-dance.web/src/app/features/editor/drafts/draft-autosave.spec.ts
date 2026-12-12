@@ -15,7 +15,9 @@ import { DraftStore } from './draft-store';
 describe('DraftAutosave', () => {
   const loaded = createProject('p', 'loaded');
   let project: WritableSignal<EditorProject>;
-  let save: ReturnType<typeof vi.fn<(project: EditorProject) => Promise<void>>>;
+  let save: ReturnType<
+    typeof vi.fn<(project: EditorProject, options?: { create?: boolean }) => Promise<void>>
+  >;
   let injector: EnvironmentInjector;
   let autosave: DraftAutosave;
 
@@ -47,7 +49,9 @@ describe('DraftAutosave', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    save = vi.fn<(project: EditorProject) => Promise<void>>(async () => undefined);
+    save = vi.fn<(project: EditorProject, options?: { create?: boolean }) => Promise<void>>(
+      async () => undefined,
+    );
     TestBed.configureTestingModule({
       providers: [{ provide: DraftStore, useValue: { save } }],
     });
@@ -160,6 +164,27 @@ describe('DraftAutosave', () => {
     expect(autosave.failure()).toBe('full');
     expect(await autosave.flush()).toBe(true);
     expect(autosave.status()).toBe('saved');
+  });
+
+  it('keeps a draft deleted elsewhere only when asked to', async () => {
+    save.mockRejectedValue(new DraftError('deleted'));
+    change('a');
+    await wait(1000);
+    expect(autosave.failure()).toBe('deleted');
+    expect(save).toHaveBeenLastCalledWith(project());
+
+    save.mockResolvedValue(undefined);
+    expect(await autosave.keep()).toBe(true);
+    expect(save).toHaveBeenLastCalledWith(project(), { create: true });
+    expect(autosave.status()).toBe('saved');
+    change('b');
+    await wait(1000);
+    expect(save).toHaveBeenLastCalledWith(project());
+  });
+
+  it('can keep a deleted draft without a change since', async () => {
+    expect(await autosave.keep()).toBe(true);
+    expect(save).toHaveBeenCalledWith(loaded, { create: true });
   });
 
   it('saves when the tab is hidden, not when it is shown', async () => {

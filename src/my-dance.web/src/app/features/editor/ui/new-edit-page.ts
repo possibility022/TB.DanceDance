@@ -118,7 +118,7 @@ export class NewEditPage {
     const name = recordings[0].source.name.slice(0, MAX_NAME_LENGTH);
     const project = addRecordings(createProject(newId(), name), recordings, newId);
     try {
-      await this.store.save(project);
+      await this.store.save(project, { create: true });
     } catch (error) {
       this.failToStore(error);
       return;
@@ -134,7 +134,9 @@ export class NewEditPage {
   }
 
   private failToStore(error: unknown): void {
-    const reason = error instanceof DraftError ? error.reason : 'unavailable';
+    const stored = error instanceof DraftError ? error.reason : 'unavailable';
+    // The others cannot happen to a new draft.
+    const reason = stored === 'full' || stored === 'signed-out' ? stored : 'unavailable';
     this.signedOut.set(reason === 'signed-out');
     this.canRetry.set(false);
     this.problem.set(

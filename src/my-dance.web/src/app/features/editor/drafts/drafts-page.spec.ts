@@ -5,8 +5,22 @@ import { DraftStore, DraftSummary } from './draft-store';
 import { DraftsPage } from './drafts-page';
 
 const DRAFTS: DraftSummary[] = [
-  { id: 'd1', name: 'Waltz', clipCount: 1, duration: 63, updatedAt: Date.UTC(2026, 5, 4, 12) },
-  { id: 'd2', name: '', clipCount: 3, duration: 5, updatedAt: Date.UTC(2026, 5, 3, 12) },
+  {
+    id: 'd1',
+    name: 'Waltz',
+    clipCount: 1,
+    duration: 63,
+    updatedAt: Date.UTC(2026, 5, 4, 12),
+    readable: true,
+  },
+  {
+    id: 'd2',
+    name: '',
+    clipCount: 3,
+    duration: 5,
+    updatedAt: Date.UTC(2026, 5, 3, 12),
+    readable: true,
+  },
 ];
 
 /** Lets the promises of the store finish, then renders. */

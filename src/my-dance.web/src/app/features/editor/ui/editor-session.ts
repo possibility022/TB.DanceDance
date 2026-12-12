@@ -262,6 +262,11 @@ export class EditorSession {
     return this.autosave.flush();
   }
 
+  /** After the draft was deleted in another tab: stores it again. */
+  keepDraft(): Promise<boolean> {
+    return this.autosave.keep();
+  }
+
   async signIn(): Promise<void> {
     await this.flush();
     this.auth.login();
