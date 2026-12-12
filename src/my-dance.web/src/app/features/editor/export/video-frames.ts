@@ -251,7 +251,8 @@ export class VideoFrameReader {
 
 /** What a failed VideoDecoder or AudioDecoder means for the user. */
 export function decoderError(error: unknown): MediaError {
-  const isUnsupported = error instanceof Error && error.name === 'NotSupportedError';
+  // Not `instanceof Error`: a DOMException is not one everywhere (jsdom, older WebKit).
+  const isUnsupported = (error as { name?: unknown } | null)?.name === 'NotSupportedError';
   return isUnsupported
     ? new MediaError('unsupported', 'This browser cannot decode the recording', { cause: error })
     : new MediaError('corrupt', 'A part of the recording cannot be decoded', { cause: error });
