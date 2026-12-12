@@ -25,6 +25,8 @@ let nextId = 0;
       #dialog
       [attr.aria-labelledby]="titleId"
       (cancel)="onCancel($event)"
+      (close)="onClose()"
+      (pointerdown)="onPointerDown($event)"
       (click)="onClick($event)"
     >
       <div class="window">
@@ -99,12 +101,15 @@ export class EditorDialog {
 
   readonly titleId = `editor-dialog-${nextId++}`;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private pressedBackdrop = false;
+  private destroyed = false;
 
   constructor() {
     const doc = inject(DOCUMENT);
     const opener = doc.activeElement;
     afterNextRender(() => this.dialog().nativeElement.showModal());
     inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
       // The dialog is removed without being closed, so the browser does not do this.
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     });
@@ -115,12 +120,30 @@ export class EditorDialog {
   }
 
   onCancel(event: Event): void {
+    // Without a user action the browser may not let us refuse; then `close` follows.
+    if (!event.cancelable) return;
     event.preventDefault();
     this.close();
   }
 
-  /** Everything visible is inside `.window`, so a click on the dialog itself is on the backdrop. */
+  /** The browser closed it anyway, for example after a second Back on Android. */
+  onClose(): void {
+    if (this.destroyed) return;
+    if (this.closable()) this.closed.emit();
+    else this.dialog().nativeElement.showModal();
+  }
+
+  onPointerDown(event: Event): void {
+    this.pressedBackdrop = event.target === this.dialog().nativeElement;
+  }
+
+  /**
+   * Everything visible is inside `.window`, so a click on the dialog itself is on the backdrop.
+   * The press must start there too: selecting text can end outside the window.
+   */
   onClick(event: Event): void {
-    if (event.target === this.dialog().nativeElement) this.close();
+    const onBackdrop = this.pressedBackdrop && event.target === this.dialog().nativeElement;
+    this.pressedBackdrop = false;
+    if (onBackdrop) this.close();
   }
 }
