@@ -49,12 +49,17 @@ export class ClipReorder {
   readonly marker = computed(() => this.target()?.marker ?? null);
 
   onPointerDown(event: PointerEvent, clipId: string): void {
+    if (!event.isPrimary) return;
+    this.stop();
     this.skipClick = false;
-    if (event.button !== 0 || !event.isPrimary || this.session.entries().length < 2) return;
+    if (event.button !== 0 || this.session.entries().length < 2) return;
+    const element = event.currentTarget as HTMLElement;
+    // Otherwise a release outside the clip is never seen, and the next hover would lift it.
+    if (event.pointerType === 'mouse') element.setPointerCapture(event.pointerId);
     this.press = {
       clipId,
       pointerId: event.pointerId,
-      element: event.currentTarget as HTMLElement,
+      element,
       startX: event.clientX,
       startY: event.clientY,
       startScroll: this.view.scrollLeft(),
@@ -68,6 +73,10 @@ export class ClipReorder {
   onPointerMove(event: PointerEvent): void {
     const press = this.press;
     if (press?.pointerId !== event.pointerId) return;
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      this.stop();
+      return;
+    }
     press.x = event.clientX;
     if (!this.dragged()) {
       const distance = Math.hypot(event.clientX - press.startX, event.clientY - press.startY);

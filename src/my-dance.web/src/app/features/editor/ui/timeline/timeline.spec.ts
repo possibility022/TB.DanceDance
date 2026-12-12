@@ -36,7 +36,14 @@ describe('Timeline', () => {
   const ids = () => opened.session.project().clips.map((clip) => clip.id);
   const handle = (edge: string) => el.querySelector<HTMLElement>(`app-trim-handle.${edge}`)!;
   const point = (target: Element, type: string, clientX: number, pointerType = 'mouse') => {
-    const event = new MouseEvent(type, { clientX, button: 0, bubbles: true, cancelable: true });
+    const buttons = type === 'pointerup' ? 0 : 1;
+    const event = new MouseEvent(type, {
+      clientX,
+      button: 0,
+      buttons,
+      bubbles: true,
+      cancelable: true,
+    });
     Object.assign(event, { pointerId: 1, isPrimary: true, pointerType });
     target.dispatchEvent(event);
     render();
