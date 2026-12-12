@@ -27,6 +27,8 @@ export class ClipPicture {
       const width = this.width();
       const height = this.height();
       const { thumbnails } = this.session;
+      // After "Try again" the pictures that failed are asked for once more.
+      thumbnails.version();
       const controller = new AbortController();
       const { signal } = controller;
       const show = (picture: ImageBitmap | null) => {

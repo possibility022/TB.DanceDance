@@ -56,6 +56,7 @@ export class FakePlayer implements PreviewPlayer {
 }
 
 export class FakeThumbnails implements ThumbnailProvider {
+  readonly version = signal(0);
   readonly requests: { sourceId: string; time: number; options: ThumbnailOptions }[] = [];
   /** Given as a stand-in for every picture. */
   standIn: ImageBitmap | null = null;

@@ -119,7 +119,11 @@ describe('VideoThumbnails', () => {
     videos[0].fail(4);
     expect(await picture).toBeNull();
     expect(await thumbnails.get('a', 5, options())).toBeNull();
+    expect(thumbnails.version()).toBe(0);
     thumbnails.retry('a');
+    expect(thumbnails.version()).toBe(1);
+    thumbnails.retry('a');
+    expect(thumbnails.version()).toBe(1);
     const again = thumbnails.get('a', 5, options());
     await respond(2);
     expect(await again).not.toBeNull();

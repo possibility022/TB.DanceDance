@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { SourceStreams, ThumbnailOptions, ThumbnailProvider } from './preview-types';
 import { pickSlot } from './schedule';
 import { VideoSlot } from './video-slot';
@@ -28,6 +30,8 @@ interface Request extends Moment {
 
 /** Takes pictures from hidden videos, one seek at a time for each. */
 export class VideoThumbnails implements ThumbnailProvider {
+  private readonly retries = signal(0);
+  readonly version = this.retries.asReadonly();
   /** Least recently used first. Dropped pictures are not closed, as the page may still show them. */
   private readonly cache = new Map<string, Picture>();
   /** In the order in which they are wanted. */
@@ -96,7 +100,7 @@ export class VideoThumbnails implements ThumbnailProvider {
   }
 
   retry(sourceId: string): void {
-    this.failedSources.delete(sourceId);
+    if (this.failedSources.delete(sourceId)) this.retries.update((count) => count + 1);
   }
 
   destroy(): void {

@@ -56,6 +56,8 @@ export interface ThumbnailOptions {
 
 /** Small pictures for the clips in the timeline. */
 export interface ThumbnailProvider {
+  /** Goes up when pictures that failed before can be asked for again. */
+  readonly version: Signal<number>;
   /**
    * Draws the source picture nearest to `sourceTime` when it is available. Nearby times share a picture.
    * Resolves to null when it cannot be made; never rejects. Requests that are no longer wanted should be aborted.

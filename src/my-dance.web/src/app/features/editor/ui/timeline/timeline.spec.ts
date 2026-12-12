@@ -190,6 +190,19 @@ describe('Timeline', () => {
     expect(first.options.signal.aborted).toBe(true);
   });
 
+  it('asks for the pictures again after a retry', () => {
+    vi.useFakeTimers();
+    click(el, 'Zoom in');
+    render();
+    vi.advanceTimersByTime(100);
+    const before = opened.thumbnails.requests.length;
+    expect(before).toBeGreaterThan(0);
+    opened.thumbnails.version.update((v) => v + 1);
+    render();
+    vi.advanceTimersByTime(100);
+    expect(opened.thumbnails.requests.length).toBe(before * 2);
+  });
+
   it('shows the nearest picture at once and asks for the first one of each clip first', () => {
     vi.useFakeTimers();
     const drawImage = vi.fn();
