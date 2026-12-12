@@ -69,7 +69,7 @@ const MAX_NAME_LENGTH = 100;
       }
     </div>
     @if (choosing()) {
-      <app-recording-picker (added)="create($event)" (closed)="choosing.set(false)" />
+      <app-recording-picker (added)="collect($event)" (closed)="onPickerClosed()" />
     }
   `,
 })
@@ -88,6 +88,10 @@ export class NewEditPage {
   readonly canRetry = signal(false);
   readonly choosing = signal(false);
   private readonly leaving = new AbortController();
+  /** Only the newest start may change the page or leave it. */
+  private loads = 0;
+  /** Chosen in the picker. The draft is made when it closes, after its problems were seen. */
+  private picked: LoadedRecording[] = [];
 
   constructor() {
     effect(() => {
@@ -98,33 +102,51 @@ export class NewEditPage {
   }
 
   async start(blobId: string | undefined): Promise<void> {
+    const load = ++this.loads;
     this.problem.set(null);
+    this.busy.set(false);
     this.choosing.set(!blobId);
     if (!blobId) return;
     this.busy.set(true);
     try {
       const recording = await this.loader.loadById(blobId, this.leaving.signal);
-      if (this.leaving.signal.aborted || blobId !== this.from()) return;
-      await this.create([recording]);
+      if (this.isStale(load)) return;
+      await this.create([recording], load);
     } catch (error) {
+      if (this.isStale(load)) return;
       this.fail(error instanceof RecordingError ? error.problem : 'network');
     } finally {
-      this.busy.set(false);
+      if (load === this.loads) this.busy.set(false);
     }
   }
 
-  async create(recordings: readonly LoadedRecording[]): Promise<void> {
+  collect(recordings: readonly LoadedRecording[]): void {
+    this.picked.push(...recordings);
+  }
+
+  onPickerClosed(): void {
+    this.choosing.set(false);
+    const picked = this.picked;
+    this.picked = [];
+    if (picked.length > 0) void this.create(picked, this.loads);
+  }
+
+  private async create(recordings: readonly LoadedRecording[], load: number): Promise<void> {
     const newId = () => crypto.randomUUID();
     const name = recordings[0].source.name.slice(0, MAX_NAME_LENGTH);
     const project = addRecordings(createProject(newId(), name), recordings, newId);
     try {
       await this.store.save(project, { create: true });
     } catch (error) {
-      this.failToStore(error);
+      if (!this.isStale(load)) this.failToStore(error);
       return;
     }
-    if (this.leaving.signal.aborted) return;
+    if (this.isStale(load)) return;
     await this.router.navigate(['/editor', project.id], { replaceUrl: true });
+  }
+
+  private isStale(load: number): boolean {
+    return this.leaving.signal.aborted || load !== this.loads;
   }
 
   private fail(problem: RecordingProblem): void {

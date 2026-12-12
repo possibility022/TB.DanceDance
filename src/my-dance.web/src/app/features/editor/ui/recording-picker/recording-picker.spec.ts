@@ -145,6 +145,8 @@ describe('RecordingPicker', () => {
     expect(closed).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('“One”');
     expect(fixture.componentInstance.chosen().map((v) => v.name)).toEqual(['One']);
+    click(el, 'Done');
+    expect(closed).toHaveBeenCalled();
   });
 
   it('searches by name', () => {

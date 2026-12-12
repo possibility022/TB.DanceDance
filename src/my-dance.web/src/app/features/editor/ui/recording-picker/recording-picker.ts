@@ -62,6 +62,8 @@ export class RecordingPicker {
   /** How many of the chosen ones are done, or null while nothing is being read. */
   readonly progress = signal<number | null>(null);
   readonly problems = signal<readonly string[]>([]);
+  /** Some were added while others failed: closing is then not cancelling. */
+  readonly addedSome = signal(false);
   readonly nameWithoutExtension = nameWithoutExtension;
 
   private readonly reading = new AbortController();
@@ -126,7 +128,10 @@ export class RecordingPicker {
     this.progress.set(null);
     this.chosen.set(failed);
     this.problems.set(problems);
-    if (loaded.length > 0) this.added.emit(loaded);
+    if (loaded.length > 0) {
+      this.addedSome.set(true);
+      this.added.emit(loaded);
+    }
     if (failed.length === 0) this.closed.emit();
   }
 

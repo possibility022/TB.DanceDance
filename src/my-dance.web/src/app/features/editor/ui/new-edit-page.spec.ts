@@ -70,6 +70,51 @@ describe('NewEditPage', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('ignores a recording that was asked for before the newest one', async () => {
+    let finishFirst!: () => void;
+    loadById.mockImplementationOnce(
+      () => new Promise((resolve) => (finishFirst = () => resolve({ source: SOURCE, fps: 30 }))),
+    );
+    await open('old');
+    loadById.mockImplementationOnce(() => new Promise(() => undefined));
+    fixture.componentRef.setInput('from', 'new');
+    fixture.detectChanges();
+    await settle(fixture);
+    finishFirst();
+    await settle(fixture);
+    expect(save).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Opening the recording');
+  });
+
+  it('does not show the problem of a load that was replaced', async () => {
+    let failFirst!: () => void;
+    loadById.mockImplementationOnce(
+      () => new Promise((_, reject) => (failFirst = () => reject(new RecordingError('not-owner')))),
+    );
+    await open('old');
+    fixture.componentRef.setInput('from', 'new');
+    fixture.detectChanges();
+    await settle(fixture);
+    failFirst();
+    await settle(fixture);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes the draft of chosen recordings only when the picker closes', async () => {
+    await open();
+    const page = fixture.componentInstance;
+    page.collect([{ source: SOURCE, fps: 30 }]);
+    await settle(fixture);
+    expect(save).not.toHaveBeenCalled();
+    page.onPickerClosed();
+    await settle(fixture);
+    expect(save.mock.calls[0][0].clips).toHaveLength(1);
+    expect(save.mock.calls[0][1]).toEqual({ create: true });
+    expect(navigate).toHaveBeenCalled();
+  });
+
   it('lets the user choose when there is no recording yet', async () => {
     await open();
     expect(el.querySelector('dialog')).not.toBeNull();
