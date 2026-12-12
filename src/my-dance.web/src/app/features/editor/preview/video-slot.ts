@@ -107,6 +107,8 @@ export class VideoSlot {
     if (!this.running) return;
     this.running = false;
     this.element.pause();
+    // A reload after an error goes back here.
+    this.target = this.element.currentTime;
   }
 
   /** Phones let a video play only after a play() inside a tap. Later ones are then allowed too. */
@@ -162,7 +164,8 @@ export class VideoSlot {
   }
 
   private seek(): void {
-    if (!this.hasMetadata || this.element.seeking) return;
+    // Setting currentTime to NaN throws.
+    if (!this.hasMetadata || this.element.seeking || !Number.isFinite(this.target)) return;
     this.soughtTarget = this.target;
     this.requestPicture();
     this.element.currentTime = Math.min(this.target, this.element.duration);
