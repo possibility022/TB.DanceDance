@@ -610,7 +610,9 @@ async function videoInfo(
     width,
     height,
     decoderConfig: {
-      codec: keyFrame ? vp9CodecString(keyFrame) : videoCodecString(codecId, codecPrivate),
+      codec: keyFrame
+        ? vp9CodecString(keyFrame, frameRate(segment.video))
+        : videoCodecString(codecId, codecPrivate),
       codedWidth,
       codedHeight,
       ...(hasSquarePixels ? {} : { displayAspectWidth: width, displayAspectHeight: height }),
@@ -619,6 +621,10 @@ async function videoInfo(
       }),
     },
   };
+}
+
+function frameRate({ defaultDuration }: Track): number | null {
+  return defaultDuration ? 1e6 / defaultDuration : null;
 }
 
 async function firstVp9KeyFrame(

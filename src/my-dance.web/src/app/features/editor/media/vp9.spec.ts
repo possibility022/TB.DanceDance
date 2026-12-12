@@ -20,7 +20,19 @@ describe('vp9', () => {
   ])('reads %s', (codec, start, color, width, height) => {
     const frame = parseVp9KeyFrame(bytes(start + SYNC + color + size(width, height)));
     expect(frame).toMatchObject({ width, height });
-    expect(frame && vp9CodecString(frame)).toBe(codec);
+    expect(frame && vp9CodecString(frame, 30)).toBe(codec);
+  });
+
+  it.each([
+    [1920, 1080, 30, '40'],
+    [1920, 1080, 60, '41'],
+    [1920, 1080, null, '41'],
+    [1280, 720, 60, '40'],
+    [3840, 2160, 60, '51'],
+    [3840, 2160, 120, '52'],
+  ])('picks the level for %ix%i at %s fps', (width, height, fps, level) => {
+    const frame = parseVp9KeyFrame(bytes('10 0 0 0 0 1 0' + SYNC + '010 0' + size(width, height)));
+    expect(frame && vp9CodecString(frame, fps)).toBe(`vp09.00.${level}.08`);
   });
 
   it.each([

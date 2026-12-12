@@ -68,9 +68,31 @@ export function parseVp9KeyFrame(data: Uint8Array): Vp9KeyFrame | null {
   return { profile, bitDepth, width, height, colorSpace: color as VideoColorSpaceInit };
 }
 
-/** WebCodecs codec string. The level is the lowest from 4.0 up that allows the picture size. */
-export function vp9CodecString({ profile, bitDepth, width, height }: Vp9KeyFrame): string {
+/** From the VP9 specification, 4.0 and up: largest picture, and pixels per second. */
+const LEVELS = [
+  { name: 40, pixels: 2_228_224, rate: 83_558_400 },
+  { name: 41, pixels: 2_228_224, rate: 160_432_128 },
+  { name: 50, pixels: 8_912_896, rate: 311_951_360 },
+  { name: 51, pixels: 8_912_896, rate: 588_251_136 },
+  { name: 52, pixels: 8_912_896, rate: 1_176_502_272 },
+  { name: 60, pixels: 35_651_584, rate: 1_176_502_272 },
+  { name: 61, pixels: 35_651_584, rate: 2_353_004_544 },
+  { name: 62, pixels: 35_651_584, rate: 4_706_009_088 },
+];
+/** Phones often record at 60 fps; a level too high does no harm, one too low may. */
+const ASSUMED_FPS = 60;
+
+/**
+ * WebCodecs codec string. The level is the lowest from 4.0 up that allows the picture size and
+ * frame rate; `fps` is null when the file does not say.
+ */
+export function vp9CodecString(
+  { profile, bitDepth, width, height }: Vp9KeyFrame,
+  fps: number | null,
+): string {
   const pixels = width * height;
-  const level = pixels <= 2_228_224 ? 40 : pixels <= 8_912_896 ? 50 : 60;
-  return `vp09.0${profile}.${level}.${String(bitDepth).padStart(2, '0')}`;
+  const rate = pixels * (fps ?? ASSUMED_FPS);
+  const level =
+    LEVELS.find((l) => pixels <= l.pixels && rate <= l.rate) ?? LEVELS[LEVELS.length - 1];
+  return `vp09.0${profile}.${level.name}.${String(bitDepth).padStart(2, '0')}`;
 }
