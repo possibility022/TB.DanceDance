@@ -4,6 +4,7 @@ import { WebmMuxer } from '../media/webm-muxer';
 import { Clip, EditorProject } from '../model/project';
 import { outputSize } from '../model/timeline';
 import { drawFrame } from '../render/compositor';
+import { Size } from '../render/geometry';
 import { clipSound } from './clip-sound';
 import { Encoder } from './encoder';
 import { completeFrameColors } from './frame-colors';
@@ -97,8 +98,7 @@ async function writeVideo(
   const { fps } = project.output;
   const total = frameCount(project);
   const size = outputSize(project.output);
-  const ctx = new OffscreenCanvas(size.width, size.height).getContext('2d', { alpha: false });
-  if (!ctx) throw new ExportError('unknown', 'The browser gave no canvas to draw on');
+  const ctx = exportContext(size);
 
   let written = 0;
   const encoder = new Encoder(
@@ -211,6 +211,15 @@ async function writeAudio(
   } finally {
     encoder.close();
   }
+}
+
+export function exportContext({ width, height }: Size): OffscreenCanvasRenderingContext2D {
+  const ctx = new OffscreenCanvas(width, height).getContext('2d', { alpha: false });
+  if (!ctx) throw new ExportError('unknown', 'The browser gave no canvas to draw on');
+  // 'low' makes moiré from 4K to 720p in Chromium. 'medium' costs nothing measurable; 'high' costs
+  // up to 7 times as much in WebKit and looks no better.
+  ctx.imageSmoothingQuality = 'medium';
+  return ctx;
 }
 
 function isAudible({ sources }: EditorProject, clip: Clip): boolean {
