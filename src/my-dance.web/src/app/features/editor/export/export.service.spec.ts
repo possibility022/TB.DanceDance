@@ -10,6 +10,7 @@ import { projectOf } from './test-projects';
 class FakeWorker {
   onmessage: ((event: { data: FromWorker }) => void) | null = null;
   onerror: (() => void) | null = null;
+  onmessageerror: (() => void) | null = null;
   readonly received: ToWorker[] = [];
   isTerminated = false;
   postMessage(message: ToWorker) {
@@ -136,6 +137,14 @@ describe('ExportService', () => {
     const { job } = start();
     worker.current.onerror?.();
     await expect(job.result).rejects.toMatchObject({ code: 'unknown' });
+    expect(worker.current.isTerminated).toBe(true);
+  });
+
+  it('fails when a message from the worker cannot be read', async () => {
+    const { job } = start();
+    worker.current.onmessageerror?.();
+    await expect(job.result).rejects.toMatchObject({ code: 'unknown' });
+    expect(job.state()).toBe('failed');
     expect(worker.current.isTerminated).toBe(true);
   });
 });

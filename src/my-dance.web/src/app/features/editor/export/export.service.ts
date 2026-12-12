@@ -78,6 +78,8 @@ export class ExportService {
       }
     };
     worker.onerror = () => finish(new ExportError('unknown', 'The export stopped unexpectedly'));
+    // For example a result the page cannot receive; the worker would wait forever.
+    worker.onmessageerror = () => finish(new ExportError('unknown', 'The export result was lost'));
     send({ type: 'start', project });
 
     const cancel = () => finish(new ExportError('cancelled', 'The export was cancelled'));
