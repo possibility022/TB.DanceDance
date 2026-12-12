@@ -365,12 +365,16 @@ function readTracks(data: Uint8Array): { video: Track; audio: Track | null } {
     for (const child of children(settingsData ?? new Uint8Array(0))) {
       settings.set(child.id, child.data);
     }
+    const codecId = readString(fields.get(EbmlId.CodecId) ?? new Uint8Array(0));
+    const codecPrivate = fields.get(EbmlId.CodecPrivate) ?? null;
     first.set(type, {
       number: uint(EbmlId.TrackNumber),
-      codecId: readString(fields.get(EbmlId.CodecId) ?? new Uint8Array(0)),
-      codecPrivate: fields.get(EbmlId.CodecPrivate) ?? null,
+      codecId,
+      codecPrivate,
       defaultDuration: Math.round(uint(EbmlId.DefaultDuration) / 1000) || null,
-      codecDelay: Math.round(uint(EbmlId.CodecDelay) / 1000),
+      codecDelay: fields.has(EbmlId.CodecDelay)
+        ? Math.round(uint(EbmlId.CodecDelay) / 1000)
+        : opusPreSkip(codecId, codecPrivate),
       settings,
     });
   }
@@ -672,6 +676,16 @@ function audioInfo({ codecId, codecPrivate, settings }: Track): AudioTrackInfo {
     channels,
     decoderConfig: { codec, sampleRate, numberOfChannels: channels, description },
   };
+}
+
+/**
+ * Microseconds. Writers without CodecDelay leave the delay only in the OpusHead, whose pre-skip is
+ * removed from the decoder settings below.
+ */
+function opusPreSkip(codecId: string, codecPrivate: Uint8Array | null): number {
+  if (codecId !== 'A_OPUS' || !codecPrivate || codecPrivate.length < 12) return 0;
+  const preSkip = codecPrivate[10] + codecPrivate[11] * 256;
+  return Math.round((preSkip * 1e6) / 48_000);
 }
 
 /** The frame itself is more reliable than the flag in the container. */

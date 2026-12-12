@@ -355,6 +355,40 @@ describe('WebmDemuxer with hand-made files', () => {
     expect(await times(demuxer.packets('audio', 0, 1_000_000))).toEqual([-5.9]);
   });
 
+  it.each([
+    ['takes the delay from the OpusHead when the file names no codec delay', [], -0.5],
+    ['prefers the codec delay of the file', [uintElement(EbmlId.CodecDelay, 0)], 6],
+  ])('%s', async (_, extra, time) => {
+    // OpusHead, version 1, 2 channels, pre-skip 312 (6.5 ms).
+    const opusHead = Uint8Array.of(
+      ...new TextEncoder().encode('OpusHead'),
+      1,
+      2,
+      0x38,
+      1,
+      0x80,
+      0xbb,
+      0,
+      0,
+      0,
+      0,
+      0,
+    );
+    const demuxer = await open(
+      webm(
+        element(
+          EbmlId.Tracks,
+          videoTrack(),
+          audioTrack('A_OPUS', element(EbmlId.CodecPrivate, opusHead), ...extra),
+        ),
+        cluster(5, simple(VIDEO, 0, keyFrame), simple(AUDIO, 1, Uint8Array.of(0xfc))),
+      ),
+    );
+    expect(await times(demuxer.packets('audio', 0, 1_000_000))).toEqual([time]);
+    const description = demuxer.audio?.decoderConfig.description as Uint8Array;
+    expect([description[10], description[11]]).toEqual([0, 0]);
+  });
+
   it('starts Vorbis early, because the first packet gives no sound', async () => {
     const sounds = Array.from({ length: 50 }, (_, i) => simple(AUDIO, i * 20, Uint8Array.of(i)));
     const demuxer = await open(
