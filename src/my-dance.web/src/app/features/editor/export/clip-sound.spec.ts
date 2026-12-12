@@ -33,6 +33,7 @@ describe('clipSound', () => {
     private time: number | null = null;
     static firstTimes: number[] = [];
     static startsWithNothing = false;
+    static copyFails = false;
     constructor(private readonly init: AudioDecoderInit) {
       super();
     }
@@ -57,6 +58,7 @@ describe('clipSound', () => {
         numberOfChannels: 2,
         numberOfFrames: 960,
         copyTo: (target: Float32Array) => {
+          if (FakeDecoder.copyFails) throw new RangeError('no such plane');
           for (let i = 0; i < target.length; i++) target[i] = (first + i / RATE) / 100;
         },
         close: () => open--,
@@ -106,6 +108,7 @@ describe('clipSound', () => {
     open = 0;
     FakeDecoder.firstTimes = [];
     FakeDecoder.startsWithNothing = false;
+    FakeDecoder.copyFails = false;
     vi.stubGlobal('AudioDecoder', FakeDecoder);
     vi.stubGlobal(
       'EncodedAudioChunk',
@@ -157,6 +160,13 @@ describe('clipSound', () => {
     FakeDecoder.startsWithNothing = true;
     const sound = await render(demuxerOf(...every(0, 4e6)), { in: 2, out: 3 }, RATE);
     expect(sound[0.5 * RATE] * 100).toBeCloseTo(2.5, 4);
+  });
+
+  it('closes the sound when copying it fails', async () => {
+    FakeDecoder.copyFails = true;
+    const sound = render(demuxerOf(...every(0, 4e6)), { in: 0, out: 1 }, RATE);
+    await expect(sound).rejects.toThrow(RangeError);
+    // afterEach checks that nothing is left open.
   });
 
   it('is silent without sound', async () => {

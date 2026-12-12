@@ -50,8 +50,12 @@ export async function* clipSound(
       sampleRate ||= data.sampleRate;
       channelCount ||= data.numberOfChannels;
       const isSameRate = data.sampleRate === sampleRate;
-      const channels = copyChannels(data, channelCount);
-      data.close();
+      let channels: Float32Array[];
+      try {
+        channels = copyChannels(data, channelCount);
+      } finally {
+        data.close();
+      }
       if (!isSameRate) {
         throw new MediaError('unsupported', 'The sound of the recording changes its sample rate');
       }
