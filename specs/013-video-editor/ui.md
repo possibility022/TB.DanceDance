@@ -7,7 +7,8 @@ Words: *recording* (what the app stores), *edit* (the draft), *clip* (a piece in
 
 ### `/editor`: Edits
 Title "Edits", button **New edit**, list of drafts (name, number of clips, length, last changed; *Open*, *Delete*). Empty state explains in one
-sentence what the editor does. Note below: "Edits are stored in this browser only."
+sentence what the editor does. Note below: "Edits are stored in this browser only. They stay here, also after you sign out, until you
+delete them." with **Delete all my edits** (asks first). An edit that can't be read is listed as "This edit can't be opened", with *Delete* only.
 
 ### `/editor/new?from=<blobId>`
 Creates a draft with that recording and replaces itself with `/editor/:draftId`, so Back returns to the recording.

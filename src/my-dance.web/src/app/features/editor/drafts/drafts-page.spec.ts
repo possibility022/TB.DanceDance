@@ -63,6 +63,51 @@ describe('DraftsPage', () => {
     expect(el.querySelector('[aria-label="Open Waltz"]')?.getAttribute('href')).toBe('/editor/d1');
     expect(el.querySelector('a[href="/editor/new"]')?.textContent).toContain('New edit');
     expect(el.textContent).toContain('Edits are stored in this browser only.');
+    expect(el.textContent).toContain('also after you sign out, until you delete them');
+  });
+
+  it('lists an edit that cannot be opened, so that it can be deleted', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const broken = { ...DRAFTS[0], id: 'x', name: '', readable: false };
+    const remove = vi.fn(async () => undefined);
+    const fixture = await setup({ list: async () => [broken, DRAFTS[1]], delete: remove });
+    const item = element(fixture).querySelector('li')!;
+    expect(item.textContent).toContain('This edit can’t be opened');
+    expect(item.querySelector('a')).toBeNull();
+    item.querySelector<HTMLButtonElement>('button')!.click();
+    await settle(fixture);
+    expect(remove).toHaveBeenCalledWith('x');
+    expect(element(fixture).querySelectorAll('li')).toHaveLength(1);
+  });
+
+  it('deletes all edits after confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const deleteAll = vi.fn(async () => 2);
+    const fixture = await setup({ deleteAll });
+    const button = () =>
+      [...element(fixture).querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Delete all my edits',
+      );
+    button()!.click();
+    await settle(fixture);
+    expect(confirm.mock.calls[0][0]).toContain('This can’t be undone');
+    expect(deleteAll).toHaveBeenCalled();
+    expect(element(fixture).querySelector('li')).toBeNull();
+    expect(button()).toBeUndefined();
+    expect(element(fixture).querySelector('[role="status"]')?.textContent).toContain(
+      'All your edits are deleted.',
+    );
+    expect(document.activeElement?.tagName).toBe('H1');
+  });
+
+  it('keeps all edits when deleting all is not confirmed', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const deleteAll = vi.fn(async () => 2);
+    const fixture = await setup({ deleteAll });
+    [...element(fixture).querySelectorAll('button')].at(-1)!.click();
+    await settle(fixture);
+    expect(deleteAll).not.toHaveBeenCalled();
+    expect(element(fixture).querySelectorAll('li')).toHaveLength(2);
   });
 
   it('shows progress while loading', async () => {

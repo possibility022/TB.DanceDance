@@ -5,11 +5,10 @@
   <a class="button is-primary" routerLink="/editor/new">New edit</a>
 </header>
 
-@if (deleteFailed()) {
-  <div class="notification is-danger is-light" role="alert">
-    We couldn’t delete this edit. Please try again.
-  </div>
+@if (deleteProblem(); as problem) {
+  <div class="notification is-danger is-light" role="alert">{{ problem }}</div>
 }
+<p class="is-sr-only" role="status">{{ deletedAll() ? 'All your edits are deleted.' : '' }}</p>
 
 @if (loading()) {
   <progress class="progress is-primary" max="100" aria-label="Loading edits">Loading…</progress>
@@ -32,26 +31,37 @@
         class="box is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center"
       >
         <div class="mr-4 mb-2" style="min-width: 0; overflow-wrap: anywhere">
-          <h2 class="title is-6 mb-1">{{ draft.name || 'Untitled edit' }}</h2>
-          <p class="is-size-7">
-            {{ draft.clipCount }} clip{{ draft.clipCount === 1 ? '' : 's' }} ·
-            {{ formatTime(draft.duration) }} · Last changed
-            {{ draft.updatedAt | date: 'dd MMMM yyyy, HH:mm' }}
-          </p>
+          <h2 class="title is-6 mb-1">{{ title(draft) }}</h2>
+          @if (draft.readable) {
+            <p class="is-size-7">
+              {{ draft.clipCount }} clip{{ draft.clipCount === 1 ? '' : 's' }} ·
+              {{ formatTime(draft.duration) }} · Last changed
+              {{ draft.updatedAt | date: 'dd MMMM yyyy, HH:mm' }}
+            </p>
+          } @else {
+            <p class="is-size-7">
+              It may be damaged, or made with a newer version of Dance Dance. You can only delete
+              it.
+            </p>
+          }
         </div>
         <div class="buttons are-small mb-0">
-          <a
-            class="button is-primary"
-            [routerLink]="['/editor', draft.id]"
-            [attr.aria-label]="'Open ' + (draft.name || 'Untitled edit')"
-          >
-            Open
-          </a>
+          @if (draft.readable) {
+            <a
+              class="button is-primary"
+              [routerLink]="['/editor', draft.id]"
+              [attr.aria-label]="'Open ' + title(draft)"
+            >
+              Open
+            </a>
+          }
           <button
             type="button"
             class="button is-danger is-light"
-            [attr.aria-label]="'Delete ' + (draft.name || 'Untitled edit')"
-            [disabled]="deletingId() === draft.id"
+            [attr.aria-label]="
+              draft.readable ? 'Delete ' + title(draft) : 'Delete this edit that can’t be opened'
+            "
+            [disabled]="deletingId() === draft.id || deletingAll()"
             (click)="onDelete(draft)"
           >
             Delete
@@ -62,4 +72,19 @@
   </ul>
 }
 
-<p class="is-size-7">Edits are stored in this browser only.</p>
+<footer class="is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center">
+  <p class="is-size-7 mr-4 mb-2">
+    Edits are stored in this browser only. They stay here, also after you sign out, until you delete
+    them.
+  </p>
+  @if (drafts().length > 0) {
+    <button
+      type="button"
+      class="button is-small is-danger is-light mb-2"
+      [disabled]="deletingAll()"
+      (click)="onDeleteAll()"
+    >
+      Delete all my edits
+    </button>
+  }
+</footer>

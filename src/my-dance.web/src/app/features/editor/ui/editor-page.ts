@@ -20,7 +20,7 @@ import { EditorProject } from '../model/project';
 import { Editor } from './editor';
 import { EditorSession, OPENED_DRAFT } from './editor-session';
 
-type LoadState = 'loading' | 'open' | 'not-found' | 'signed-out' | 'failed';
+type LoadState = 'loading' | 'open' | 'not-found' | 'unreadable' | 'signed-out' | 'failed';
 
 /** Loads a draft and opens it in the editor. */
 @Component({
@@ -45,6 +45,16 @@ type LoadState = 'loading' | 'open' | 'not-found' | 'signed-out' | 'failed';
           <p class="block">
             This edit isn’t in this browser. It may have been deleted, or made on another device:
             edits are stored only in the browser they were made in.
+          </p>
+          <a class="button" routerLink="/editor">Go to edits</a>
+        </div>
+      }
+      @case ('unreadable') {
+        <div class="section">
+          <h1 class="title">This edit can’t be opened</h1>
+          <p class="block">
+            It may be damaged, or made with a newer version of Dance Dance. Reload the page to get
+            the newest version. If that doesn’t help, delete the edit on the Edits page.
           </p>
           <a class="button" routerLink="/editor">Go to edits</a>
         </div>
@@ -112,8 +122,8 @@ export class EditorPage {
       draft = await this.store.get(id);
     } catch (error) {
       if (this.destroyRef.destroyed || id !== this.draftId()) return;
-      const signedOut = error instanceof DraftError && error.reason === 'signed-out';
-      this.state.set(signedOut ? 'signed-out' : 'failed');
+      const reason = error instanceof DraftError ? error.reason : null;
+      this.state.set(reason === 'signed-out' || reason === 'unreadable' ? reason : 'failed');
       return;
     }
     if (this.destroyRef.destroyed || id !== this.draftId()) return;

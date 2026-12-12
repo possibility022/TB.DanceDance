@@ -74,6 +74,7 @@ describe('EditorPage', () => {
   it.each([
     [async () => null, 'Edit not found'],
     [() => Promise.reject(new DraftError('signed-out')), 'Sign in again'],
+    [() => Promise.reject(new DraftError('unreadable')), 'This edit can’t be opened'],
     [() => Promise.reject(new DraftError('unavailable')), 'We couldn’t open this edit'],
   ])('explains why it cannot open', async (result, title) => {
     get.mockImplementation(result);
