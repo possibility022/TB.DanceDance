@@ -1,6 +1,5 @@
 import { OUTPUT_SAMPLE_RATE } from '../audio/clip-audio';
 import { StereoChunk } from '../audio/stereo-buffer';
-import { MediaDemuxer } from '../media/media-types';
 import { WebmMuxer } from '../media/webm-muxer';
 import { Clip, EditorProject } from '../model/project';
 import { outputSize } from '../model/timeline';
@@ -20,17 +19,13 @@ import {
 import { Pace } from './pace';
 import { frameCount, schedule, sourceTimeOf } from './schedule';
 import { checkExportSupport, VideoCodec, videoEncoderConfig } from './support';
+import { SourceCache, SourceDeps } from './source-cache';
 import { VideoFrameReader } from './video-frames';
 
 const KEY_FRAME_SECONDS = 2;
 const MAX_QUEUED_FRAMES = 4;
 const MAX_QUEUED_SOUNDS = 16;
-/** Each open source keeps a part of its file in memory. */
-const MAX_OPEN_SOURCES = 3;
-
-export interface ExportDeps {
-  openSource(sourceId: string, signal: AbortSignal): Promise<MediaDemuxer>;
-}
+export type ExportDeps = SourceDeps;
 
 export interface ExportOptions {
   /** 0..1, called for every frame. */
@@ -40,7 +35,7 @@ export interface ExportOptions {
 
 interface Context {
   readonly project: EditorProject;
-  readonly openSource: (sourceId: string) => Promise<MediaDemuxer>;
+  readonly sources: SourceCache;
   readonly muxer: WebmMuxer;
   readonly pace: Pace;
   readonly signal: AbortSignal;
@@ -72,7 +67,7 @@ export async function exportProject(
   const anySignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
   const context: Context = {
     project,
-    openSource: sourceCache(deps, anySignal),
+    sources: new SourceCache(deps, anySignal, sourceUses(project, !!audio)),
     muxer,
     pace: new Pace(!!audio),
     signal: anySignal,
@@ -95,7 +90,7 @@ export async function exportProject(
 }
 
 async function writeVideo(
-  { project, openSource, muxer, pace, signal }: Context,
+  { project, sources, muxer, pace, signal }: Context,
   codec: VideoCodec,
   onProgress?: (progress: number) => void,
 ): Promise<void> {
@@ -132,7 +127,7 @@ async function writeVideo(
     for (const slot of schedule(project, fps)) {
       const { clip, from, to } = slot;
       const sourceAt = (frame: number) => sourceTimeOf(slot, frame, fps);
-      const demuxer = await openSource(clip.sourceId);
+      const demuxer = await sources.use(clip.sourceId);
       if (!reader || readerSource !== clip.sourceId) {
         reader?.close();
         reader = new VideoFrameReader(demuxer, signal);
@@ -159,6 +154,7 @@ async function writeVideo(
         await encoder.room();
         await pace.advance('video', n / fps, signal);
       }
+      sources.release(clip.sourceId);
     }
     await encoder.finish();
     muxer.endVideo();
@@ -170,7 +166,7 @@ async function writeVideo(
 }
 
 async function writeAudio(
-  { project, openSource, muxer, pace, signal }: Context,
+  { project, sources, muxer, pace, signal }: Context,
   options: OpusTrackOptions,
 ): Promise<void> {
   const slots = schedule(project, OUTPUT_SAMPLE_RATE);
@@ -198,11 +194,13 @@ async function writeAudio(
   try {
     encoder.use((e) => e.configure(OPUS_CONFIG));
     for (const { clip, from, to } of slots) {
-      const demuxer = isAudible(project, clip) ? await openSource(clip.sourceId) : null;
+      const audible = isAudible(project, clip);
+      const demuxer = audible ? await sources.use(clip.sourceId) : null;
       for await (const sound of clipSound(demuxer, clip, to - from, signal)) {
         signal.throwIfAborted();
         if (sound[0].length > 0) await write(sound);
       }
+      if (audible) sources.release(clip.sourceId);
     }
     await write(endPadding());
     await encoder.finish();
@@ -224,17 +222,12 @@ function recordedDate({ clips, sources }: EditorProject): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-/** Opens each source once and keeps the last few. Sound and picture share them. */
-function sourceCache(deps: ExportDeps, signal: AbortSignal) {
-  const open = new Map<string, Promise<MediaDemuxer>>();
-  return (sourceId: string): Promise<MediaDemuxer> => {
-    const demuxer = open.get(sourceId) ?? deps.openSource(sourceId, signal);
-    open.delete(sourceId);
-    open.set(sourceId, demuxer);
-    if (open.size > MAX_OPEN_SOURCES) {
-      const [oldest] = open.keys();
-      open.delete(oldest);
-    }
-    return demuxer;
-  };
+/** How often each track asks for each source: once per clip. */
+function sourceUses(project: EditorProject, withAudio: boolean): Map<string, number> {
+  const uses = new Map<string, number>();
+  for (const clip of project.clips) {
+    const count = withAudio && isAudible(project, clip) ? 2 : 1;
+    uses.set(clip.sourceId, (uses.get(clip.sourceId) ?? 0) + count);
+  }
+  return uses;
 }

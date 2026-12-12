@@ -93,6 +93,11 @@ export class HttpByteSource implements ByteSource {
     return result;
   }
 
+  /** Frees the memory of the cached blocks; they are downloaded again when needed. */
+  forgetBlocks(): void {
+    this.cache.clear();
+  }
+
   private async copyBlocks(
     first: number,
     last: number,

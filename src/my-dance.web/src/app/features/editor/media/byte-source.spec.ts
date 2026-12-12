@@ -119,6 +119,17 @@ describe('HttpByteSource', () => {
     expect(calls.length).toBe(before + 1);
   });
 
+  it('downloads blocks again after forgetting them', async () => {
+    const calls = serve(file);
+    const source = await HttpByteSource.open({ target });
+    await source.read(MIB, 1);
+    await source.read(MIB, 1);
+    expect(calls.length).toBe(2);
+    source.forgetBlocks();
+    expectSame(await source.read(MIB, 5), file.subarray(MIB, MIB + 5));
+    expect(calls.length).toBe(3);
+  });
+
   it('shares a running request between readers', async () => {
     const calls = serve(file);
     const source = await HttpByteSource.open({ target });

@@ -31,12 +31,17 @@ async function run(project: EditorProject): Promise<void> {
     send({ type: 'progress', value });
   };
   try {
-    const openSource = async (sourceId: string, signal: AbortSignal) =>
-      openMedia(
-        await HttpByteSource.open({ target: (renew) => requestTarget(sourceId, renew), signal }),
-        signal,
-      );
-    send({ type: 'done', file: await exportProject(project, { openSource }, { onProgress }) });
+    const files = new Map<string, HttpByteSource>();
+    const openSource = async (sourceId: string, signal: AbortSignal) => {
+      const target = (renew: boolean) => requestTarget(sourceId, renew);
+      const file = await HttpByteSource.open({ target, signal });
+      files.set(sourceId, file);
+      return openMedia(file, signal);
+    };
+    const cool = (sourceId: string) => files.get(sourceId)?.forgetBlocks();
+    const close = (sourceId: string) => files.delete(sourceId);
+    const file = await exportProject(project, { openSource, cool, close }, { onProgress });
+    send({ type: 'done', file });
   } catch (error) {
     const { code, message } = toExportError(error);
     send({ type: 'failed', code, message });
