@@ -26,9 +26,11 @@ import {
 import { ProjectHistory } from '../model/history';
 import { EditorProject, MIN_CLIP_SECONDS } from '../model/project';
 import { frameDuration, layout, locate } from '../model/timeline';
+import { RecordingAccess } from '../recording-access';
 import { PREVIEW_FACTORY } from './preview-factory';
 import { addRecordings } from './recordings/add-recordings';
 import { LoadedRecording } from './recordings/recording-loader';
+import { SourceChecks, SourceRefusal } from './source-checks';
 
 export const OPENED_DRAFT = new InjectionToken<EditorProject>('OPENED_DRAFT');
 
@@ -49,6 +51,8 @@ export class EditorSession {
   private readonly autosave = new DraftAutosave(this.history.project, inject(Injector));
   private readonly auth = inject(AuthService);
   private readonly preview = inject(PREVIEW_FACTORY)();
+  private readonly access = inject(RecordingAccess);
+  private readonly sourceChecks = new SourceChecks((id) => this.access.getVideo(id));
 
   readonly project = this.history.project;
   readonly canUndo = this.history.canUndo;
@@ -57,6 +61,12 @@ export class EditorSession {
   readonly saveFailure = this.autosave.failure;
   readonly player = this.preview.player;
   readonly thumbnails = this.preview.thumbnails;
+  /** Recordings of the edit that the user may no longer use, by source id. */
+  readonly refusedSources = computed(() => {
+    const refused = this.sourceChecks.refused();
+    const sources = this.project().sources.filter((source) => refused.has(source.id));
+    return new Map(sources.map((source) => [source.id, refused.get(source.id)!] as const));
+  });
 
   readonly entries = computed(() => layout(this.project()));
   readonly duration = computed(() => this.entries().at(-1)?.end ?? 0);
@@ -99,6 +109,8 @@ export class EditorSession {
     this.player.setProject(this.project());
     this.select(this.project().clips.at(0)?.id ?? null);
     void checkExportSupport().then((support) => this.exportSupport.set(support));
+    // The edit opens at once; problems show up when the answers arrive.
+    void this.checkSources();
     inject(DestroyRef).onDestroy(() => {
       this.player.destroy();
       this.thumbnails.destroy();
@@ -197,6 +209,8 @@ export class EditorSession {
   }
 
   addRecordings(recordings: readonly LoadedRecording[]): void {
+    // Their details were just read, owner included.
+    for (const { source } of recordings) this.sourceChecks.markChecked(source.id);
     const firstNew = this.project().clips.length;
     this.apply(addRecordings(this.project(), recordings, newId));
     const entry = this.entries().at(firstNew);
@@ -204,6 +218,16 @@ export class EditorSession {
     this.select(entry.clip.id);
     this.seek(entry.start);
     this.announce(`${countClips(this.project().clips.length - firstNew)} added`);
+  }
+
+  /** Asks about recordings not checked yet. Saving waits for this. */
+  async checkSources(): Promise<ReadonlyMap<string, SourceRefusal>> {
+    await this.sourceChecks.check(this.project().sources.map((source) => source.id));
+    return this.refusedSources();
+  }
+
+  recheckSource(sourceId: string): void {
+    this.sourceChecks.retry(sourceId);
   }
 
   removeSource(sourceId: string): void {

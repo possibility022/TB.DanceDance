@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { SourceProblem } from '../preview/preview-types';
 import { EditorSession } from './editor-session';
+import { SourceRefusal } from './source-checks';
 import { Notice } from './shared/notice';
 
 /** What stands in the way of this edit, each with a next step. */
@@ -66,7 +67,7 @@ import { Notice } from './shared/notice';
           action
           type="button"
           class="button is-small"
-          (click)="session.player.retry(item.id)"
+          (click)="item.refused ? session.recheckSource(item.id) : session.player.retry(item.id)"
         >
           Try again
         </button>
@@ -106,19 +107,32 @@ export class EditorNotices {
 
   readonly sourceProblems = computed(() => {
     const { sources, clips } = this.session.project();
-    return this.problems().flatMap(([id, problem]) => {
+    const refused = this.session.refusedSources();
+    const item = (id: string, message: string | null, isRefused: boolean) => {
       const source = sources.find((s) => s.id === id);
-      const message = messageFor(problem);
       if (!source || !message) return [];
       return [
         {
           id,
+          refused: isRefused,
           text: `“${source.name || 'Untitled recording'}” ${message}`,
           clipCount: clips.filter((clip) => clip.sourceId === id).length,
         },
       ];
-    });
+    };
+    return [
+      ...[...refused].flatMap(([id, refusal]) => item(id, refusalMessage(refusal), true)),
+      ...this.problems()
+        .filter(([id]) => !refused.has(id))
+        .flatMap(([id, problem]) => item(id, messageFor(problem), false)),
+    ];
   });
+}
+
+function refusalMessage(refusal: SourceRefusal): string {
+  return refusal === 'not-owner'
+    ? 'can’t be used any more: only its owner can edit it. Remove it to continue with the rest.'
+    : messageFor('not-found')!;
 }
 
 function messageFor(problem: SourceProblem): string | null {

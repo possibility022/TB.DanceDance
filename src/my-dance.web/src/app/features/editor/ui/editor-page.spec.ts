@@ -11,7 +11,7 @@ import { DraftStore } from '../drafts/draft-store';
 import { EditorPage } from './editor-page';
 import { EditorSession } from './editor-session';
 import { PREVIEW_FACTORY } from './preview-factory';
-import { click, projectWith, settle, stubBrowser } from './testing/editor-fixture';
+import { click, fakeAccess, projectWith, settle, stubBrowser } from './testing/editor-fixture';
 import { FakePlayer, FakeThumbnails } from './testing/fake-preview';
 
 describe('EditorPage', () => {
@@ -19,6 +19,7 @@ describe('EditorPage', () => {
   const save = vi.fn(async (..._: unknown[]) => undefined);
   const login = vi.fn();
   let players: FakePlayer[];
+  let access: ReturnType<typeof fakeAccess>;
   let fixture: ComponentFixture<EditorPage>;
   let el: HTMLElement;
 
@@ -27,6 +28,7 @@ describe('EditorPage', () => {
     players = [];
     TestBed.configureTestingModule({
       providers: [
+        access.provider,
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -51,6 +53,7 @@ describe('EditorPage', () => {
   }
 
   beforeEach(() => {
+    access = fakeAccess();
     get.mockReset().mockImplementation(async () => projectWith({}, {}));
     save.mockClear();
   });
@@ -136,6 +139,20 @@ describe('EditorPage', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('“Waltz” is no longer');
     click(el, 'Try again');
     expect(players[0].retried).toEqual(['s1']);
+    click(el, 'Remove its 2 clips');
+    await settle(fixture);
+    expect(el.querySelectorAll('.clip')).toHaveLength(0);
+    expect(el.querySelector('app-notice [role="alert"]')).toBeNull();
+  });
+
+  it('says when a recording is no longer the user’s, and can remove its clips', async () => {
+    access.getVideo.mockResolvedValue({ blobId: 's1', isOwner: false, converted: true });
+    await open();
+    await settle(fixture);
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      '“Waltz” can’t be used any more: only its owner can edit it.',
+    );
+    expect(el.querySelectorAll('.clip')).toHaveLength(2);
     click(el, 'Remove its 2 clips');
     await settle(fixture);
     expect(el.querySelectorAll('.clip')).toHaveLength(0);

@@ -31,6 +31,7 @@ import { removeSourceAndClips, renameProject, updateOutput } from '../../model/e
 import { AspectRatio, EditorProject, OutputSettings } from '../../model/project';
 import { formatTime, projectDuration } from '../../model/timeline';
 import { EditorDialog } from '../shared/dialog';
+import { SourceRefusal } from '../source-checks';
 import { keepScreenOn } from './keep-screen-on';
 import { SaveFlow, videoFileName } from './save-flow';
 
@@ -88,6 +89,10 @@ export class SaveDialog {
   readonly project = input.required<EditorProject>();
   /** Stores the draft. False when that failed. */
   readonly flush = input.required<() => Promise<boolean>>();
+  /** Recordings of the edit that the user may not use. They block saving. */
+  readonly refusedSources = input<ReadonlyMap<string, SourceRefusal>>(new Map());
+  /** Finishes the owner checks of the recordings; saving waits for it. */
+  readonly checkSources = input<() => Promise<unknown>>(async () => undefined);
   readonly closed = output<void>();
   /** Name and output settings chosen here, as one change, when saving starts. */
   readonly projectChange = output<EditorProject>();
@@ -123,6 +128,23 @@ export class SaveDialog {
   });
 
   protected readonly isEmpty = computed(() => this.project().clips.length === 0);
+  protected readonly refused = computed(() => {
+    const refused = this.refusedSources();
+    return this.project().sources.flatMap(({ id, name }) => {
+      const refusal = refused.get(id);
+      if (!refusal) return [];
+      const quoted = `“${name || 'Untitled recording'}”`;
+      const text =
+        refusal === 'not-owner'
+          ? `${quoted} can’t be saved: only its owner can edit it. Remove its clips first.`
+          : `${quoted} is no longer available. Remove its clips first.`;
+      return [{ id, text }];
+    });
+  });
+  /** Why neither saving nor downloading can start. */
+  protected readonly blocked = computed(
+    () => this.isEmpty() || !!this.unsupportedMessage() || this.refused().length > 0,
+  );
   protected readonly length = computed(() => formatTime(projectDuration(this.project())));
   protected readonly size = computed(() => estimateSize(this.chosenProject()));
   protected readonly unsupportedMessage = computed(() => {
@@ -289,12 +311,15 @@ export class SaveDialog {
   }
 
   private async start(target: UploadTarget | null): Promise<void> {
-    if (this.busy() || this.isEmpty() || this.unsupportedMessage()) return;
+    if (this.busy() || this.blocked()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.nameField()?.nativeElement.focus();
       return;
     }
+    // A check that is still running may refuse a recording; the form then says which.
+    await this.checkSources()();
+    if (this.busy() || this.blocked()) return;
     const project = this.chosenProject();
     if (project !== this.project()) this.projectChange.emit(project);
     // Not awaited: storing the draft must not hold up the video.

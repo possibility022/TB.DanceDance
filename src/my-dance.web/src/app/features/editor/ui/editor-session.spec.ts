@@ -8,6 +8,28 @@ describe('EditorSession', () => {
   const open = (count = 3) =>
     openSession(projectWith(...Array.from({ length: count }, () => ({}))));
 
+  it('checks once that the recordings still belong to the user', async () => {
+    const fixture = open();
+    fixture.getVideo.mockResolvedValueOnce({ blobId: 's1', isOwner: false, converted: true });
+    // The first check started when the session opened, before this answer was set up.
+    expect(fixture.getVideo).toHaveBeenCalledTimes(1);
+    expect(await fixture.session.checkSources()).toEqual(new Map());
+
+    fixture.session.recheckSource('s1');
+    expect(await fixture.session.checkSources()).toEqual(new Map([['s1', 'not-owner']]));
+    fixture.session.removeSource('s1');
+    expect(fixture.session.refusedSources().size).toBe(0);
+    expect(fixture.getVideo).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not check recordings that were just added', async () => {
+    const fixture = openSession(projectWith());
+    await fixture.session.checkSources();
+    fixture.session.addRecordings([{ source: { ...SOURCE, id: 'new' }, fps: 30 }]);
+    await fixture.session.checkSources();
+    expect(fixture.getVideo).not.toHaveBeenCalled();
+  });
+
   it('gives the project to the player and selects the first clip', () => {
     const { session, player } = open();
     expect(player.project).toBe(session.project());

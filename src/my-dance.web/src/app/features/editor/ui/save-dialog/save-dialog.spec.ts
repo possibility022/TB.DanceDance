@@ -361,6 +361,33 @@ describe('SaveDialog', () => {
     expect(t.videos.deleteVideo).toHaveBeenCalledTimes(2);
   });
 
+  it('does not save recordings that the user may not use', async () => {
+    const t = await setUp();
+    t.fixture.componentRef.setInput('refusedSources', new Map([['s1', 'not-owner']]));
+    await t.open();
+    expect(t.text()).toContain('“Lesson” can’t be saved: only its owner can edit it.');
+    expect(t.button('Save to Dance Dance')?.hasAttribute('disabled')).toBe(true);
+    expect(t.button('Download only')?.hasAttribute('disabled')).toBe(true);
+    await t.click('Remove its clips');
+    expect(t.changes.at(-1)).toMatchObject({ sources: [], clips: [] });
+  });
+
+  it('waits for the owner checks before it starts, and stops when one refuses', async () => {
+    const t = await setUp();
+    let finishChecks!: () => void;
+    const checkSources = vi.fn(() => new Promise<void>((resolve) => (finishChecks = resolve)));
+    t.fixture.componentRef.setInput('checkSources', checkSources);
+    await t.open();
+    await t.click('Download only');
+    expect(checkSources).toHaveBeenCalled();
+    expect(t.exporter.start).not.toHaveBeenCalled();
+    t.fixture.componentRef.setInput('refusedSources', new Map([['s1', 'gone']]));
+    finishChecks();
+    await t.settle();
+    expect(t.exporter.start).not.toHaveBeenCalled();
+    expect(t.text()).toContain('“Lesson” is no longer available. Remove its clips first.');
+  });
+
   it('names a recording that is gone and can remove its clips', async () => {
     const t = await setUp();
     await t.open();

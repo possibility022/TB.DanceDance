@@ -21,6 +21,15 @@
             </p>
           }
 
+          @for (item of refused(); track item.id) {
+            <div class="notification is-warning is-light text" role="alert">
+              <p>{{ item.text }}</p>
+              <button type="button" class="button is-small mt-2" (click)="removeClipsOf(item.id)">
+                Remove its clips
+              </button>
+            </div>
+          }
+
           <div class="field">
             <label class="label" for="save-dialog-name">Name</label>
             <div class="control">
@@ -144,19 +153,14 @@
       @switch (step()) {
         @case ('form') {
           <button type="button" class="button" (click)="closed.emit()">Cancel</button>
-          <button
-            type="button"
-            class="button"
-            [disabled]="isEmpty() || !!unsupportedMessage()"
-            (click)="downloadOnly()"
-          >
+          <button type="button" class="button" [disabled]="blocked()" (click)="downloadOnly()">
             Download only
           </button>
           <button
             type="submit"
             form="save-dialog-form"
             class="button is-primary"
-            [disabled]="isEmpty() || !!unsupportedMessage()"
+            [disabled]="blocked()"
           >
             Save to Dance Dance
           </button>

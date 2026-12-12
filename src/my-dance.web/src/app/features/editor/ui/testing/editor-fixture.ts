@@ -7,6 +7,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { DraftStore } from '../../drafts/draft-store';
 import { createClip, createProject } from '../../model/edits';
 import { Clip, EditorProject, ProjectSource } from '../../model/project';
+import { RecordingAccess } from '../../recording-access';
 import { EditorSession, OPENED_DRAFT } from '../editor-session';
 import { PREVIEW_FACTORY } from '../preview-factory';
 import { FakePlayer, FakeThumbnails } from './fake-preview';
@@ -36,6 +37,14 @@ export interface SessionFixture {
   readonly thumbnails: FakeThumbnails;
   readonly save: ReturnType<typeof vi.fn>;
   readonly login: ReturnType<typeof vi.fn>;
+  /** Answers for the owner check of each recording. */
+  readonly getVideo: ReturnType<typeof vi.fn>;
+}
+
+/** Every recording belongs to the user, unless a test says otherwise. */
+export function fakeAccess() {
+  const getVideo = vi.fn(async (blobId: string) => ({ blobId, isOwner: true, converted: true }));
+  return { getVideo, provider: { provide: RecordingAccess, useValue: { getVideo } } };
 }
 
 /** Opens a project with nothing real behind it. Components find the session by injection. */
@@ -45,17 +54,20 @@ export function openSession(project: EditorProject, providers: Provider[] = []):
   const thumbnails = new FakeThumbnails();
   const save = vi.fn(async () => undefined);
   const login = vi.fn();
+  const access = fakeAccess();
   TestBed.configureTestingModule({
     providers: [
       { provide: PREVIEW_FACTORY, useValue: () => ({ player, thumbnails }) },
       { provide: DraftStore, useValue: { save } },
       { provide: AuthService, useValue: { login, getAccessToken: () => of('token') } },
       { provide: OPENED_DRAFT, useValue: project },
+      access.provider,
       EditorSession,
       ...providers,
     ],
   });
-  return { session: TestBed.inject(EditorSession), player, thumbnails, save, login };
+  const session = TestBed.inject(EditorSession);
+  return { session, player, thumbnails, save, login, getVideo: access.getVideo };
 }
 
 /** What jsdom does not have. */

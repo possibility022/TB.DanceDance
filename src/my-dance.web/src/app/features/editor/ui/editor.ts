@@ -66,6 +66,8 @@ import { Timeline } from './timeline/timeline';
       [open]="session.dialog() === 'save'"
       [project]="session.project()"
       [flush]="flush"
+      [refusedSources]="session.refusedSources()"
+      [checkSources]="checkSources"
       (projectChange)="session.apply($event)"
       (closed)="session.closeDialog()"
     />
@@ -79,6 +81,7 @@ export class Editor {
   private readonly element: HTMLElement = inject(ElementRef).nativeElement;
   private readonly saveDialog = viewChild.required(SaveDialog);
   readonly flush = () => this.session.flush();
+  readonly checkSources = () => this.session.checkSources();
 
   constructor() {
     effect(() => this.session.exporting.set(this.saveDialog().busy()));
