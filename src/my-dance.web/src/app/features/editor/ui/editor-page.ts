@@ -98,6 +98,8 @@ export class EditorPage {
   /** One for each draft: the autosave inside belongs to a single draft. */
   readonly session = signal<Injector | null>(null);
   private closeSession: (() => void) | null = null;
+  /** Only the newest load may open its draft. */
+  private loads = 0;
 
   constructor() {
     effect(() => {
@@ -114,6 +116,8 @@ export class EditorPage {
   }
 
   async load(id: string): Promise<void> {
+    const load = ++this.loads;
+    const isStale = () => this.destroyRef.destroyed || load !== this.loads;
     this.state.set('loading');
     this.closeSession?.();
     this.closeSession = null;
@@ -121,17 +125,18 @@ export class EditorPage {
     try {
       draft = await this.store.get(id);
     } catch (error) {
-      if (this.destroyRef.destroyed || id !== this.draftId()) return;
+      if (isStale()) return;
       const reason = error instanceof DraftError ? error.reason : null;
       this.state.set(reason === 'signed-out' || reason === 'unreadable' ? reason : 'failed');
       return;
     }
-    if (this.destroyRef.destroyed || id !== this.draftId()) return;
+    if (isStale()) return;
     if (draft) this.open(draft);
     this.state.set(draft ? 'open' : 'not-found');
   }
 
   private open(draft: EditorProject): void {
+    this.closeSession?.();
     const session = Injector.create({
       providers: [{ provide: OPENED_DRAFT, useValue: draft }, EditorSession],
       parent: this.injector,

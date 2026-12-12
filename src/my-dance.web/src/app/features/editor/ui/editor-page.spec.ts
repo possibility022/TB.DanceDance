@@ -92,6 +92,31 @@ describe('EditorPage', () => {
     expect(players[1].destroyed).toBe(false);
   });
 
+  it('opens only the newest of overlapping loads', async () => {
+    const waiting: (() => void)[] = [];
+    get.mockImplementation(
+      (id: string) =>
+        new Promise((resolve) => waiting.push(() => resolve(projectWith({}, { id: `c-${id}` })))),
+    );
+    await open('a');
+    const page = fixture.componentInstance;
+    fixture.componentRef.setInput('draftId', 'b');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('draftId', 'a');
+    fixture.detectChanges();
+    await settle(fixture);
+    expect(waiting).toHaveLength(3);
+    waiting[0]();
+    waiting[1]();
+    await settle(fixture);
+    expect(players).toHaveLength(0);
+    expect(page.state()).toBe('loading');
+    waiting[2]();
+    await settle(fixture);
+    expect(players).toHaveLength(1);
+    expect(page.state()).toBe('open');
+  });
+
   it('keeps the focus in the editor when the focused clip is deleted', async () => {
     await open();
     el.querySelector<HTMLElement>('.clip')!.focus();
