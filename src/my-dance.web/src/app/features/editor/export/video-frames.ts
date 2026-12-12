@@ -6,6 +6,14 @@ const TOLERANCE = 1000;
 const MAX_QUEUED_PACKETS = 6;
 /** Open frames are large, and hardware decoders have only a few of them. */
 const MAX_OPEN_FRAMES = 6;
+/**
+ * A decoder that holds work but gives no picture for this long has stopped; it is then treated as failed. The
+ * slowest decoder seen needs well under a second per picture.
+ */
+const STALL_MS = 10_000;
+const STALL_CHECK_MS = 1000;
+/** More packets than this without a picture is not explained by hidden frames or reordering. */
+const MAX_PACKETS_WITHOUT_PICTURE = 16;
 
 /**
  * Index of the frame to show at `time`: the newest one that has started, or the first one when none has.
@@ -42,6 +50,10 @@ class DecodeRun {
   private readonly stop = new AbortController();
   private readonly wake = new Wake();
   private ended = false;
+  private flushing = false;
+  private packetsWithoutPicture = 0;
+  private lastPicture = 0;
+  private waitingSince = 0;
 
   constructor(
     private readonly demuxer: MediaDemuxer,
@@ -56,7 +68,12 @@ class DecodeRun {
       error: (error) => this.fail(error, true),
     });
     this.decoder.addEventListener('dequeue', this.wake.notify);
-    this.decoder.configure({ ...demuxer.video.decoderConfig, hardwareAcceleration });
+    try {
+      this.decoder.configure({ ...demuxer.video.decoderConfig, hardwareAcceleration });
+    } catch (error) {
+      this.fail(error, true);
+      return;
+    }
     void this.decode(wanted);
   }
 
@@ -65,11 +82,18 @@ class DecodeRun {
     this.wanted = time;
     this.dropOldFrames();
     this.wake.notify();
-    await this.wake.until(() => {
-      const newest = this.frames.at(-1);
-      const isCertain = newest !== undefined && newest.timestamp > time + TOLERANCE;
-      return this.isOver || isCertain;
-    });
+    // Only while somebody waits: otherwise the decoder may wait for us to give back frames.
+    this.waitingSince = performance.now();
+    const watchdog = setInterval(() => this.checkStall(), STALL_CHECK_MS);
+    try {
+      await this.wake.until(() => {
+        const newest = this.frames.at(-1);
+        const isCertain = newest !== undefined && newest.timestamp > time + TOLERANCE;
+        return this.isOver || isCertain;
+      });
+    } finally {
+      clearInterval(watchdog);
+    }
   }
 
   close(): void {
@@ -92,7 +116,9 @@ class DecodeRun {
         this.reached = Math.max(this.reached, packet.timestamp);
         this.feed(packet);
       }
+      this.flushing = true;
       await this.decoder.flush().catch((error: unknown) => this.fail(error, true));
+      this.flushing = false;
       this.ended = true;
     } catch (error) {
       this.fail(error, false);
@@ -111,12 +137,15 @@ class DecodeRun {
       const type = isKey ? 'key' : 'delta';
       const init = { type, timestamp, data, duration: duration ?? undefined } as const;
       this.decoder.decode(new EncodedVideoChunk(init as EncodedVideoChunkInit));
+      this.packetsWithoutPicture++;
     } catch (error) {
       this.fail(error, true);
     }
   }
 
   private receive(frame: VideoFrame): void {
+    this.packetsWithoutPicture = 0;
+    this.lastPicture = performance.now();
     if (this.stop.signal.aborted) {
       frame.close();
       return;
@@ -130,6 +159,18 @@ class DecodeRun {
   private dropOldFrames(): void {
     while (this.frames.length > 2 && this.frames[2].timestamp <= this.wanted + TOLERANCE) {
       this.frames.shift()?.close();
+    }
+  }
+
+  /** Waiting for the network is fine; a decoder that has work and gives nothing is not. */
+  private checkStall(): void {
+    const hasWork =
+      this.flushing ||
+      this.decoder.decodeQueueSize > 0 ||
+      this.packetsWithoutPicture > MAX_PACKETS_WITHOUT_PICTURE;
+    const quietFor = performance.now() - Math.max(this.lastPicture, this.waitingSince);
+    if (hasWork && quietFor > STALL_MS) {
+      this.fail(new DOMException('The decoder stopped giving pictures', 'TimeoutError'), true);
     }
   }
 

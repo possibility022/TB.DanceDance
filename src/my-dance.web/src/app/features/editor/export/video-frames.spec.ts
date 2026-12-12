@@ -77,6 +77,9 @@ class FakeFrame {
 class FakeDecoder extends EventTarget {
   static created: VideoDecoderConfig[] = [];
   static failAt: { timestamp: number; acceleration?: HardwareAcceleration } | null = null;
+  static refuse: HardwareAcceleration[] = [];
+  /** Takes packets but gives no pictures, and never finishes a flush. */
+  static stuck: HardwareAcceleration[] = [];
   state: CodecState = 'unconfigured';
   decodeQueueSize = 0;
   private config!: VideoDecoderConfig;
@@ -86,12 +89,17 @@ class FakeDecoder extends EventTarget {
     super();
   }
   configure(config: VideoDecoderConfig) {
+    if (FakeDecoder.refuse.includes(config.hardwareAcceleration!)) {
+      this.state = 'closed';
+      throw new DOMException('no', 'NotSupportedError');
+    }
     this.config = config;
     this.state = 'configured';
     FakeDecoder.created.push(config);
   }
   decode({ timestamp }: EncodedVideoChunk) {
     this.decodeQueueSize++;
+    if (FakeDecoder.stuck.includes(this.config.hardwareAcceleration!)) return;
     this.work = this.work.then(() => {
       if (this.state === 'closed') return;
       this.decodeQueueSize--;
@@ -108,6 +116,9 @@ class FakeDecoder extends EventTarget {
     });
   }
   async flush() {
+    if (FakeDecoder.stuck.includes(this.config.hardwareAcceleration!)) {
+      await new Promise(() => undefined);
+    }
     await this.work;
     if (this.state === 'closed') throw new DOMException('closed', 'AbortError');
   }
@@ -156,6 +167,8 @@ describe('VideoFrameReader', () => {
     FakeFrame.open = 0;
     FakeDecoder.created = [];
     FakeDecoder.failAt = null;
+    FakeDecoder.refuse = [];
+    FakeDecoder.stuck = [];
     abort.controller = new AbortController();
     vi.stubGlobal('VideoDecoder', FakeDecoder);
     vi.stubGlobal(
@@ -230,6 +243,78 @@ describe('VideoFrameReader', () => {
     await expect(read(reader, 0, 3_000_000)).rejects.toMatchObject({ code: 'corrupt' });
     expect(FakeDecoder.created).toHaveLength(2);
     reader.close();
+  });
+
+  it('tries in software when the decoder refuses the settings', async () => {
+    FakeDecoder.refuse = ['no-preference'];
+    const reader = readerOf(new FakeDemuxer(regular(10, 100)));
+    await reader.seek(0);
+    expect(await read(reader, 0, 500_000)).toEqual(range(0, 500_000));
+    expect(FakeDecoder.created.map((config) => config.hardwareAcceleration)).toEqual([
+      'prefer-software',
+    ]);
+    reader.close();
+  });
+
+  it('says the browser cannot decode when no decoder takes the settings', async () => {
+    FakeDecoder.refuse = ['no-preference', 'prefer-software'];
+    const signal = abort.controller.signal;
+    const listen = vi.spyOn(signal, 'addEventListener');
+    const remove = vi.fn();
+    listen.mockImplementation((_type, _listener, options) => {
+      (options as AddEventListenerOptions).signal?.addEventListener('abort', remove);
+    });
+    const reader = readerOf(new FakeDemuxer(regular(10, 100)));
+    await reader.seek(0);
+    await expect(reader.frameAt(0, STEP)).rejects.toMatchObject({ code: 'unsupported' });
+    reader.close();
+    // Each failed run stopped listening for the abort.
+    expect(remove).toHaveBeenCalledTimes(listen.mock.calls.length);
+  });
+
+  it('treats a decoder that stops giving pictures as failed, and tries in software', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    try {
+      FakeDecoder.stuck = ['no-preference'];
+      const reader = readerOf(new FakeDemuxer(regular(10, 100)));
+      const shown = read(reader, 0, 500_000);
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(FakeDecoder.created).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(await shown).toEqual(range(0, 500_000));
+      expect(FakeDecoder.created.map((config) => config.hardwareAcceleration)).toEqual([
+        'no-preference',
+        'prefer-software',
+      ]);
+      reader.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not count waiting for the network as a stopped decoder', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    try {
+      const demuxer = new FakeDemuxer(regular(10, 100));
+      const packets = demuxer.packets.bind(demuxer);
+      let arrive = (): void => undefined;
+      const arrived = new Promise<void>((resolve) => (arrive = resolve));
+      demuxer.packets = async function* (kind, from, to, signal) {
+        for await (const packet of packets(kind, from, to, signal)) {
+          if (packet.timestamp === 300_000) await arrived;
+          yield packet;
+        }
+      };
+      const reader = readerOf(demuxer);
+      const shown = read(reader, 0, 600_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      arrive();
+      expect(await shown).toEqual(range(0, 600_000));
+      expect(FakeDecoder.created).toHaveLength(1);
+      reader.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('passes on errors of the source without trying again', async () => {
