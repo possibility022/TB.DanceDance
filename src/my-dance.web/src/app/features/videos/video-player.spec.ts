@@ -249,6 +249,26 @@ describe('VideoPlayer', () => {
     });
   });
 
+  describe('edit', () => {
+    const editLink = (video: VideoInformation) =>
+      createFixture({ video }).fixture.nativeElement.querySelector(
+        'a[aria-label="Edit recording"]',
+      ) as HTMLAnchorElement | null;
+
+    it('links the owner to a new edit of this recording', () => {
+      const link = editLink({ ...CONVERTED, isOwner: true });
+      expect(link?.getAttribute('href')).toBe('/editor/new?from=blob1');
+    });
+
+    it('is hidden for other users', () => {
+      expect(editLink({ ...CONVERTED, isOwner: false })).toBeNull();
+    });
+
+    it('is hidden while the recording is processing', () => {
+      expect(editLink({ ...CONVERTED, isOwner: true, converted: false })).toBeNull();
+    });
+  });
+
   describe('delete', () => {
     afterEach(() => vi.restoreAllMocks());
 

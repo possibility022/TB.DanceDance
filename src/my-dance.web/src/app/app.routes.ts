@@ -3,6 +3,11 @@ import { autoLoginPartialRoutesGuard } from 'angular-auth-oidc-client';
 
 import { adminGuard } from './core/auth/auth.guard';
 
+/** A page that asks before it is left with unfinished work. */
+interface CanConfirmLeave {
+  confirmLeave(): boolean;
+}
+
 export const routes: Routes = [
   // --- Public ---
   {
@@ -36,6 +41,27 @@ export const routes: Routes = [
     title: 'Upload · Dance Dance',
     canActivate: [autoLoginPartialRoutesGuard],
     loadComponent: () => import('./features/upload/upload').then((m) => m.Upload),
+  },
+  {
+    path: 'editor',
+    title: 'Edits · Dance Dance',
+    canActivate: [autoLoginPartialRoutesGuard],
+    loadComponent: () => import('./features/editor/drafts/drafts-page').then((m) => m.DraftsPage),
+  },
+  {
+    // Above `editor/:draftId` so that "new" isn't captured as an id.
+    path: 'editor/new',
+    title: 'Edit · Dance Dance',
+    canActivate: [autoLoginPartialRoutesGuard],
+    loadComponent: () => import('./features/editor/ui/new-edit-page').then((m) => m.NewEditPage),
+  },
+  {
+    path: 'editor/:draftId',
+    title: 'Edit · Dance Dance',
+    data: { fullWidth: true },
+    canActivate: [autoLoginPartialRoutesGuard],
+    canDeactivate: [(page: CanConfirmLeave) => page.confirmLeave()],
+    loadComponent: () => import('./features/editor/ui/editor-page').then((m) => m.EditorPage),
   },
   {
     path: 'transfers',

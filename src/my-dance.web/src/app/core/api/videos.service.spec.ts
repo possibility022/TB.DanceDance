@@ -37,7 +37,12 @@ describe('VideosService', () => {
     expect(req.request.method).toBe('GET');
     req.flush({ items: [{ videoId: '1' }], totalCount: 1, pageNumber: 2, pageSize: 20 });
 
-    expect(response).toEqual({ items: [{ videoId: '1' }], totalCount: 1, pageNumber: 2, pageSize: 20 });
+    expect(response).toEqual({
+      items: [{ videoId: '1' }],
+      totalCount: 1,
+      pageNumber: 2,
+      pageSize: 20,
+    });
   });
 
   it('getVideo() GETs the url-encoded blob id', () => {
@@ -79,6 +84,10 @@ describe('VideosService', () => {
 
     it('url-encodes the blob id', () => {
       expect(service.streamUrl('a/b', 'tok')).toBe(`${BASE}/api/videos/a%2Fb/stream?token=tok`);
+    });
+
+    it('leaves the token out when none is given', () => {
+      expect(service.streamUrl('blob1')).toBe(`${BASE}/api/videos/blob1/stream`);
     });
 
     it('encodes a token with reserved characters', () => {

@@ -1,0 +1,89 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+
+import { EditorIcon, IconName } from './icon';
+
+/**
+ * A quiet button with an icon. It stays focusable while unavailable, so pressing Undo for the last
+ * time does not throw a keyboard user back to the top of the page.
+ */
+@Component({
+  selector: 'app-tool-button',
+  imports: [EditorIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <button
+      type="button"
+      class="tool"
+      [class.has-text]="showLabel()"
+      [title]="tooltip()"
+      [attr.aria-label]="showLabel() ? null : label()"
+      [attr.aria-disabled]="unavailable() ? 'true' : null"
+      (click)="press()"
+    >
+      <app-editor-icon [name]="icon()" />
+      @if (showLabel()) {
+        <span>{{ label() }}</span>
+      }
+    </button>
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      flex: none;
+    }
+    .tool {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-width: 2.5rem;
+      height: 2.5rem;
+      padding: 0 0.6rem;
+      border: 0;
+      border-radius: var(--bulma-radius);
+      background: transparent;
+      color: var(--bulma-text-strong);
+      font: inherit;
+      font-size: 0.875rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tool:not([aria-disabled]):hover {
+      background: var(--bulma-background-hover);
+    }
+    .tool:not([aria-disabled]):active {
+      background: var(--bulma-background-active);
+    }
+    .tool:focus-visible {
+      outline: 2px solid var(--bulma-link);
+      outline-offset: -2px;
+    }
+    .tool[aria-disabled] {
+      opacity: 0.4;
+      cursor: default;
+    }
+    @media (pointer: coarse) {
+      .tool {
+        min-width: 2.75rem;
+        height: 2.75rem;
+      }
+    }
+  `,
+})
+export class ToolButton {
+  readonly icon = input.required<IconName>();
+  readonly label = input.required<string>();
+  readonly showLabel = input(false);
+  /** Shown in the tooltip. */
+  readonly shortcut = input('');
+  readonly unavailable = input(false);
+  readonly pressed = output<void>();
+
+  readonly tooltip = computed(() =>
+    this.shortcut() ? `${this.label()} (${this.shortcut()})` : this.label(),
+  );
+
+  press(): void {
+    if (!this.unavailable()) this.pressed.emit();
+  }
+}

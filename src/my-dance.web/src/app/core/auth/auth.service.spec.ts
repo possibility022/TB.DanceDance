@@ -9,9 +9,10 @@ const RETURN_URL_KEY = 'auth.returnUrl';
 
 function createOidcMock() {
   return {
-    isAuthenticated$: new BehaviorSubject<{ isAuthenticated: boolean; allConfigsAuthenticated: unknown[] }>(
-      { isAuthenticated: false, allConfigsAuthenticated: [] },
-    ),
+    isAuthenticated$: new BehaviorSubject<{
+      isAuthenticated: boolean;
+      allConfigsAuthenticated: unknown[];
+    }>({ isAuthenticated: false, allConfigsAuthenticated: [] }),
     userData$: new BehaviorSubject<{ userData: unknown; allUserData: unknown[] }>({
       userData: null,
       allUserData: [],
@@ -20,6 +21,7 @@ function createOidcMock() {
     authorize: vi.fn(),
     logoff: vi.fn(() => of(null)),
     getAccessToken: vi.fn(() => of('access-token')),
+    forceRefreshSession: vi.fn(() => of({ isAuthenticated: true, accessToken: 'new-token' })),
   };
 }
 
@@ -98,6 +100,14 @@ describe('AuthService', () => {
       let token: string | undefined;
       service.getAccessToken().subscribe((t) => (token = t));
       expect(token).toBe('access-token');
+    });
+
+    it('renewAccessToken() gives the new token, or none when renewing signed the user out', () => {
+      const tokens: string[] = [];
+      service.renewAccessToken().subscribe((t) => tokens.push(t));
+      oidc.forceRefreshSession.mockReturnValue(of({ isAuthenticated: false, accessToken: '' }));
+      service.renewAccessToken().subscribe((t) => tokens.push(t));
+      expect(tokens).toEqual(['new-token', '']);
     });
   });
 

@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 const RETURN_URL_KEY = 'auth.returnUrl';
 
@@ -53,6 +53,13 @@ export class AuthService {
 
   getAccessToken(): Observable<string> {
     return this.oidc.getAccessToken();
+  }
+
+  /** Asks the identity server for a new access token; empty when that is not possible. */
+  renewAccessToken(): Observable<string> {
+    return this.oidc
+      .forceRefreshSession()
+      .pipe(map(({ isAuthenticated, accessToken }) => (isAuthenticated ? accessToken : '')));
   }
 
   /** Reads and clears the stored post-login return URL. */

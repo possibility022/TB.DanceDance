@@ -18,6 +18,7 @@ import { VideoCard } from '../video-card/video-card';
           <div class="column is-one-third-desktop is-half-tablet">
             <app-video-card
               [video]="video"
+              [editable]="editable()"
               [shareable]="shareable()"
               [transferable]="transferable()"
               [deletable]="deletable()"
@@ -41,6 +42,8 @@ import { VideoCard } from '../video-card/video-card';
 export class VideoList {
   readonly videos = input.required<readonly VideoInformation[]>();
   readonly emptyMessage = input('No recordings yet.');
+  /** Show a per-card Edit action (owner-only, processed recordings). */
+  readonly editable = input(false);
   readonly shareable = input(false);
   readonly transferable = input(false);
   /** Show a per-card Delete action (owner-only). */

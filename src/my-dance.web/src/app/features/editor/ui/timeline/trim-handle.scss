@@ -1,0 +1,79 @@
+// The touch area is wider than what is drawn, and lies mostly outside the clip.
+:host {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 1.75rem;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+:host(.in) {
+  right: calc(100% - min(0.5rem, 25%));
+}
+
+:host(.out) {
+  left: calc(100% - min(0.5rem, 25%));
+}
+
+:host(:focus) {
+  outline: none;
+}
+
+.bar {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 14px;
+  background: var(--bulma-link);
+
+  &::after {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 2px;
+    height: 1.25rem;
+    border-radius: 1px;
+    background: #fff;
+    content: '';
+    translate: -50% -50%;
+  }
+}
+
+// Flush with the 3 px outline of the clip.
+:host(.in) .bar {
+  right: min(0.5rem, 25%);
+  border-radius: 6px 0 0 6px;
+}
+
+:host(.out) .bar {
+  left: min(0.5rem, 25%);
+  border-radius: 0 6px 6px 0;
+}
+
+:host(:focus-visible) .bar {
+  outline: 2px solid var(--bulma-text-strong);
+  outline-offset: 2px;
+}
+
+.length {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 4;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background: var(--bulma-text-strong);
+  color: var(--bulma-scheme-main);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+:host(.in) .length {
+  right: 0;
+}
+
+:host(.out) .length {
+  left: 0;
+}
