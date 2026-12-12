@@ -72,6 +72,7 @@ const ANNOUNCE_EVERY = 25;
   `,
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
+    '(window:pagehide)': 'onPageHide($event)',
   },
 })
 export class SaveDialog {
@@ -249,7 +250,7 @@ export class SaveDialog {
   }
 
   protected async signIn(): Promise<void> {
-    await this.flush()();
+    await Promise.all([this.flush()(), this.flow.discardBeforeLeaving()]);
     this.auth.login();
   }
 
@@ -272,6 +273,11 @@ export class SaveDialog {
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.busy()) event.preventDefault();
+  }
+
+  /** Angular does not clean up when the page goes; a page kept for Back stays as it is. */
+  protected onPageHide(event: PageTransitionEvent): void {
+    if (!event.persisted) void this.flow.discardPending();
   }
 
   private onOpened(): void {

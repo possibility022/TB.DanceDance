@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angul
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
 
+import { AccessService } from '../../../../core/api/access.service';
 import { ProduceUploadUrlRequest, UploadUrlResponse } from '../../../../core/api/api-models';
 import { BlobUploadService } from '../../../../core/api/blob-upload.service';
 import { UploadService } from '../../../../core/api/upload.service';
@@ -18,6 +19,12 @@ export interface SaveRequest {
   /** Null to only create the file. */
   readonly target: UploadTarget | null;
 }
+
+/** What the server says about a recording made earlier for this upload. */
+type Refreshed = { readonly sas: string } | 'gone' | 'uploaded';
+
+/** How long signing in again waits for the empty recording to be deleted. */
+const DELETE_BEFORE_LEAVING_MS = 2000;
 
 /** A recording that exists on the server, but whose file is not there yet. */
 interface PendingRecording {
@@ -36,6 +43,7 @@ export class SaveFlow {
   private readonly uploads = inject(UploadService);
   private readonly blobs = inject(BlobUploadService);
   private readonly videos = inject(VideosService);
+  private readonly access = inject(AccessService);
 
   private readonly currentStep = signal<SaveStep>('form');
   private readonly currentProblem = signal<SaveProblem | null>(null);
@@ -67,7 +75,7 @@ export class SaveFlow {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.cancel();
-      this.discardPending();
+      void this.discardPending();
     });
   }
 
@@ -107,7 +115,7 @@ export class SaveFlow {
     if (!this.busy()) return;
     this.controller?.abort();
     this.job()?.cancel();
-    this.discardPending();
+    void this.discardPending();
     this.currentStep.set('form');
   }
 
@@ -139,9 +147,11 @@ export class SaveFlow {
     const name = project.name.trim();
     const file = new File([blob], videoFileName(name), { type: 'video/webm' });
     const sas = await this.uploadUrl(file.name, name, project, target, signal);
-    await finished(this.blobs.upload(sas, file), signal, (percent) =>
-      this.uploadPercent.set(percent),
-    );
+    if (sas !== null) {
+      await finished(this.blobs.upload(sas, file), signal, (percent) =>
+        this.uploadPercent.set(percent),
+      );
+    }
     this.pending = null;
   }
 
@@ -151,12 +161,16 @@ export class SaveFlow {
     project: EditorProject,
     target: UploadTarget,
     signal: AbortSignal,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const pending = this.pending;
     if (pending?.name === name && pending.targetKey === target.key) {
       const refreshed = await this.refresh(pending.videoId);
       signal.throwIfAborted();
-      if (refreshed) return refreshed;
+      // The upload before had finished; only its answer was lost.
+      if (refreshed === 'uploaded') return null;
+      if (refreshed !== 'gone') return refreshed.sas;
+      // It is not ours to delete any more.
+      this.pending = null;
     }
     this.discardPending();
 
@@ -172,35 +186,62 @@ export class SaveFlow {
     const { videoId, sas } = complete(await firstValueFrom(this.uploads.produceUploadUrl(request)));
     if (signal.aborted) {
       // Not through `pending`, which may already belong to the next save.
-      this.deleteRecording(videoId);
+      void this.deleteRecording(videoId);
       throw signal.reason;
     }
     this.pending = { videoId, name, targetKey: target.key };
     return sas;
   }
 
-  /** The old address may have expired. Null when the recording no longer exists. */
-  private async refresh(videoId: string): Promise<string | null> {
+  /**
+   * The old address may have expired. Rejects when the user is signed out: the recording is then
+   * kept, as deleting it would fail too.
+   */
+  private async refresh(videoId: string): Promise<Refreshed> {
     try {
-      return complete(await firstValueFrom(this.uploads.refreshUploadUrl(videoId))).sas;
+      return { sas: complete(await firstValueFrom(this.uploads.refreshUploadUrl(videoId))).sas };
     } catch (error) {
-      // The API answers 401 for a recording it does not know. If the user is really signed out,
-      // creating a new one fails in the same way.
-      const isGone = error instanceof HttpErrorResponse && [401, 404].includes(error.status);
-      if (isGone) return null;
+      const status = error instanceof HttpErrorResponse ? error.status : 0;
+      // 403: somebody else's, which ours cannot be; 404: unknown or no access.
+      if (status === 403 || status === 404) return 'gone';
+      if (status === 409) return 'uploaded';
+      if (status === 401 && (await this.isSignedIn())) return 'gone';
       throw error;
     }
   }
 
-  private discardPending(): void {
-    if (this.pending) this.deleteRecording(this.pending.videoId);
+  /** Older servers answer 401 also for a recording they do not know. Another request tells. */
+  private async isSignedIn(): Promise<boolean> {
+    try {
+      await firstValueFrom(this.access.getMyAccess());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Deletes the recording that waits for its file, if there is one. Resolves when that is done,
+   * or failed. For when the page is about to go away.
+   */
+  discardPending(): Promise<void> {
+    const pending = this.pending;
     this.pending = null;
+    return pending ? this.deleteRecording(pending.videoId) : Promise.resolve();
+  }
+
+  /** Before signing in again, which leaves the page. Waits a little for the deletion. */
+  async discardBeforeLeaving(): Promise<void> {
+    const wait = new Promise<void>((resolve) => setTimeout(resolve, DELETE_BEFORE_LEAVING_MS));
+    await Promise.race([this.discardPending(), wait]);
   }
 
   /** Without its file a recording would stay in the user's list as "Processing" for ever. */
-  private deleteRecording(videoId: string): void {
+  private deleteRecording(videoId: string): Promise<void> {
     // Nothing more can be done when this fails.
-    this.videos.deleteVideo(videoId).subscribe({ error: () => undefined });
+    return new Promise((resolve) =>
+      this.videos.deleteVideo(videoId).subscribe({ complete: resolve, error: () => resolve() }),
+    );
   }
 
   private fileFor(project: EditorProject): Blob | null {

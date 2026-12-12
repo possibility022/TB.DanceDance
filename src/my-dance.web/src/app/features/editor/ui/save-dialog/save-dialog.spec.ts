@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -338,6 +339,26 @@ describe('SaveDialog', () => {
     await t.click('Sign in again');
     expect(t.flush).toHaveBeenCalledTimes(2);
     expect(t.auth.login).toHaveBeenCalled();
+  });
+
+  it('deletes the empty recording before signing in, and when the page goes', async () => {
+    const t = await setUp();
+    t.blobs.upload.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    await t.open();
+    await t.click('Save to Dance Dance');
+    await t.finish();
+    expect(t.videos.deleteVideo).not.toHaveBeenCalled();
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    expect(t.videos.deleteVideo).not.toHaveBeenCalled();
+    await t.click('Sign in again');
+    expect(t.videos.deleteVideo).toHaveBeenCalledExactlyOnceWith('v');
+    expect(t.auth.login).toHaveBeenCalled();
+
+    await t.click('Change settings');
+    await t.click('Save to Dance Dance');
+    await t.finish();
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+    expect(t.videos.deleteVideo).toHaveBeenCalledTimes(2);
   });
 
   it('names a recording that is gone and can remove its clips', async () => {

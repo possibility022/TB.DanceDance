@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 
 import { SharingWithType, UploadUrlResponse } from '../../../../core/api/api-models';
+import { AccessService } from '../../../../core/api/access.service';
 import { BlobUploadService } from '../../../../core/api/blob-upload.service';
 import { UploadService } from '../../../../core/api/upload.service';
 import { VideosService } from '../../../../core/api/videos.service';
@@ -73,6 +74,7 @@ function setUp() {
   };
   const blobs = { upload: vi.fn((_: string, __: File): Observable<number> => of(50, 100)) };
   const videos = { deleteVideo: vi.fn((_: string): Observable<void> => of(undefined)) };
+  const access = { getMyAccess: vi.fn((): Observable<unknown> => of({})) };
   TestBed.configureTestingModule({
     providers: [
       SaveFlow,
@@ -80,6 +82,7 @@ function setUp() {
       { provide: UploadService, useValue: uploads },
       { provide: BlobUploadService, useValue: blobs },
       { provide: VideosService, useValue: videos },
+      { provide: AccessService, useValue: access },
     ],
   });
   const flow = TestBed.inject(SaveFlow);
@@ -90,7 +93,19 @@ function setUp() {
     exports.at(-1)?.resolve(file);
     await run;
   };
-  return { flow, file, save, exports, progress, cancelExport, exporter, uploads, blobs, videos };
+  return {
+    flow,
+    file,
+    save,
+    exports,
+    progress,
+    cancelExport,
+    exporter,
+    uploads,
+    blobs,
+    videos,
+    access,
+  };
 }
 
 describe('SaveFlow', () => {
@@ -195,13 +210,64 @@ describe('SaveFlow', () => {
       expect(t.videos.deleteVideo).not.toHaveBeenCalled();
     });
 
-    it.each([401, 404])('makes a new recording when the first is gone (%i)', async (status) => {
+    // 401 is what servers before the fix answer for an unknown recording, while signed in.
+    it.each([401, 403, 404])(
+      'makes a new recording when the first is gone (%i)',
+      async (status) => {
+        const t = await failedUpload();
+        t.uploads.refreshUploadUrl.mockReturnValueOnce(httpError(status));
+        await t.flow.retry();
+        expect(t.flow.step()).toBe('done');
+        expect(t.blobs.upload.mock.calls[1][0]).toBe('sas2');
+        expect(t.exporter.start).toHaveBeenCalledTimes(1);
+        expect(t.videos.deleteVideo).not.toHaveBeenCalled();
+      },
+    );
+
+    it('is done when the upload before had gone through after all (409)', async () => {
       const t = await failedUpload();
-      t.uploads.refreshUploadUrl.mockReturnValueOnce(httpError(status));
+      t.uploads.refreshUploadUrl.mockReturnValueOnce(httpError(409));
       await t.flow.retry();
       expect(t.flow.step()).toBe('done');
-      expect(t.blobs.upload.mock.calls[1][0]).toBe('sas2');
-      expect(t.exporter.start).toHaveBeenCalledTimes(1);
+      expect(t.uploads.produceUploadUrl).toHaveBeenCalledTimes(1);
+      expect(t.blobs.upload).toHaveBeenCalledTimes(1);
+      TestBed.resetTestingModule();
+      expect(t.videos.deleteVideo).not.toHaveBeenCalled();
+    });
+
+    it('keeps the recording when signed out, and uses it after signing in', async () => {
+      const t = await failedUpload();
+      t.uploads.refreshUploadUrl.mockReturnValueOnce(httpError(401));
+      t.access.getMyAccess.mockReturnValueOnce(httpError(401));
+      await t.flow.retry();
+      expect(t.flow.step()).toBe('failed');
+      expect(t.flow.problem()?.signedOut).toBe(true);
+      expect(t.videos.deleteVideo).not.toHaveBeenCalled();
+      expect(t.uploads.produceUploadUrl).toHaveBeenCalledTimes(1);
+
+      await t.flow.retry();
+      expect(t.flow.step()).toBe('done');
+      expect(t.blobs.upload.mock.calls[1][0]).toBe('v1-fresh');
+    });
+
+    it('deletes the empty recording before signing in again', async () => {
+      const t = await failedUpload();
+      await t.flow.discardBeforeLeaving();
+      expect(t.videos.deleteVideo).toHaveBeenCalledExactlyOnceWith('v1');
+    });
+
+    it('does not wait long for a deletion before signing in again', async () => {
+      vi.useFakeTimers();
+      try {
+        const t = await failedUpload();
+        t.videos.deleteVideo.mockReturnValueOnce(NEVER);
+        const leaving = t.flow.discardBeforeLeaving();
+        await vi.advanceTimersByTimeAsync(2000);
+        await leaving;
+        expect(t.videos.deleteVideo).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('keeps the recording for later when the connection is still down', async () => {
