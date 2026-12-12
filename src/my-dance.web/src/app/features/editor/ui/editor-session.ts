@@ -156,11 +156,11 @@ export class EditorSession {
   }
 
   updateClip(clipId: string, patch: ClipPatch, group?: string): void {
-    this.apply(updateClip(this.project(), clipId, patch), group);
+    this.apply(updateClip(this.project(), clipId, patch), group && `${clipId} ${group}`);
   }
 
   trimClip(clipId: string, patch: TrimPatch, group?: string): void {
-    this.apply(trimClip(this.project(), clipId, patch), group);
+    this.apply(trimClip(this.project(), clipId, patch), group && `${clipId} ${group}`);
   }
 
   /** Cuts the clip under the playhead, whichever clip is selected. */

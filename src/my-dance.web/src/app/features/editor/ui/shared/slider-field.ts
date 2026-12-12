@@ -22,6 +22,8 @@ let nextId = 0;
       [attr.aria-valuetext]="text()"
       (input)="moved.emit($any($event.target).valueAsNumber)"
       (change)="released.emit()"
+      (pointerup)="released.emit()"
+      (blur)="released.emit()"
     />
   `,
   styles: `
@@ -66,7 +68,7 @@ export class SliderField {
   readonly disabled = input(false);
   /** Many times during one drag. */
   readonly moved = output<number>();
-  /** The end of a drag or key press. */
+  /** The end of a drag or key press. A drag back to the start value has no `change`. */
   readonly released = output<void>();
 
   readonly id = `editor-slider-${nextId++}`;

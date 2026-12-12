@@ -83,6 +83,29 @@ describe('ClipPanel', () => {
     expect(clip().volume).toBe(1);
   });
 
+  // Dragging back to where it started fires no `change`.
+  it('ends the undo step when a drag ends without a change', () => {
+    open(projectWith({}, {}));
+    const volume = control('Volume');
+    input(volume, '50', false);
+    input(volume, '100', false);
+    volume.dispatchEvent(new Event('pointerup'));
+    input(volume, '30', false);
+    volume.dispatchEvent(new Event('change'));
+    opened.session.undo();
+    expect(clip().volume).toBe(1);
+    expect(opened.session.canUndo()).toBe(true);
+  });
+
+  it('keeps slider changes of different clips apart', () => {
+    open(projectWith({}, {}));
+    const [first, second] = opened.session.project().clips;
+    opened.session.updateClip(first.id, { volume: 0.5 }, 'volume');
+    opened.session.updateClip(second.id, { volume: 0.2 }, 'volume');
+    opened.session.undo();
+    expect(opened.session.project().clips.map((c) => c.volume)).toEqual([0.5, 1]);
+  });
+
   it('offers the position only when zoomed in, and resets', () => {
     open(projectWith({}));
     expect(el.textContent).not.toContain('Left or right');
