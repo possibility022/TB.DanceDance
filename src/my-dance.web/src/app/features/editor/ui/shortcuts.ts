@@ -21,15 +21,20 @@ export const SHORTCUTS = {
 export function handleShortcut(event: KeyboardEvent, session: EditorSession): boolean {
   const drag = session.activeDrag();
   if (drag) {
-    if (event.key === 'Escape') drag.cancel();
-    // Deleting the clip that is being dragged would not end well.
-    return true;
+    if (event.key === 'Escape') {
+      drag.cancel();
+      return true;
+    }
+    // Deleting the clip that is being dragged would not end well. Tab and the browser's keys still work.
+    return findCommand(event) !== null;
   }
   if (session.dialog() || event.defaultPrevented || event.isComposing || event.altKey) return false;
-  if (isUsedByFocusedElement(event)) return false;
 
   const command = findCommand(event);
   if (!command) return false;
+  if (isLeftToFocused(focusKind(event.target), event.key, event.ctrlKey || event.metaKey)) {
+    return false;
+  }
   if (!event.repeat || command.repeats) command.run(session);
   return true;
 }
@@ -78,15 +83,40 @@ function findCommand(event: KeyboardEvent): Command | null {
   }
 }
 
-const VALUE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+/**
+ * - `text`: typing goes there.
+ * - `control`: a checkbox, switch, radio, range or select, which uses keys that are not obvious.
+ * - `button`: buttons, links and summaries, which use Space and Enter.
+ */
+export type FocusKind = 'text' | 'control' | 'button' | 'other';
 
-function isUsedByFocusedElement({ target, key }: KeyboardEvent): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.matches('textarea, select')) return true;
+const CONTROL_INPUTS = ['checkbox', 'radio', 'range', 'color', 'file'];
+const BUTTON_INPUTS = ['button', 'submit', 'reset'];
+
+export function focusKind(target: EventTarget | null): FocusKind {
+  if (!(target instanceof HTMLElement)) return 'other';
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return 'text';
   if (target instanceof HTMLInputElement) {
-    if (target.type === 'range') return VALUE_KEYS.includes(key);
-    if (target.type === 'radio') return key === ' ' || VALUE_KEYS.includes(key);
-    return target.type === 'checkbox' ? key === ' ' : true;
+    if (BUTTON_INPUTS.includes(target.type)) return 'button';
+    return CONTROL_INPUTS.includes(target.type) ? 'control' : 'text';
   }
-  return key === ' ' && target.closest('button, a[href], summary') !== null;
+  if (target instanceof HTMLSelectElement) return 'control';
+  return target.closest('button, a[href], summary') ? 'button' : 'other';
+}
+
+/**
+ * True when an editor command must not take `key` from the focused element. In a form control
+ * only Ctrl/Cmd shortcuts stay with the editor: Delete in a switch must not delete the clip.
+ */
+export function isLeftToFocused(kind: FocusKind, key: string, withCtrlOrCmd: boolean): boolean {
+  switch (kind) {
+    case 'text':
+      return true;
+    case 'control':
+      return !withCtrlOrCmd;
+    case 'button':
+      return key === ' ' || key === 'Enter';
+    case 'other':
+      return false;
+  }
 }
