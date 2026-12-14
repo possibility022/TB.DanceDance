@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { BlockBlobClient, StoragePipelineOptions } from '@azure/storage-blob';
 import { vi } from 'vitest';
 
 import { BLOCK_BLOB_CLIENT_FACTORY, BlobUploadService, UploadClient } from './blob-upload.service';
@@ -138,5 +139,45 @@ describe('BlobUploadService', () => {
     await Promise.resolve();
 
     expect(errored).toBe(false);
+  });
+});
+
+/**
+ * Runs the real SDK chunking over a fake transport that behaves like the
+ * browser's fetch client: a request reports its bytes only once it is finished.
+ */
+describe('BlobUploadService with the Azure SDK', () => {
+  type Transport = NonNullable<StoragePipelineOptions['httpClient']>;
+
+  const fetchLike: Transport = {
+    sendRequest: async (request) => {
+      const sent = Number(request.headers.get('content-length'));
+      request.onUploadProgress?.({ loadedBytes: sent });
+      return { request, status: 201, headers: request.headers };
+    },
+  };
+
+  it('reports progress while a video is still being sent', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: BLOCK_BLOB_CLIENT_FACTORY,
+          useValue: (sasUrl: string) =>
+            new BlockBlobClient(sasUrl, undefined, { httpClient: fetchLike }),
+        },
+      ],
+    });
+    // Tests resolve the SDK's Node build, which takes bytes where the browser takes a File.
+    const bytes = 20 * 1024 * 1024;
+    const file = Object.assign(new Uint8Array(bytes), { size: bytes, type: 'video/mp4' });
+    const emissions: number[] = [];
+
+    await new Promise<void>((resolve, reject) => {
+      TestBed.inject(BlobUploadService)
+        .upload(SAS, file as unknown as File)
+        .subscribe({ next: (p) => emissions.push(p), error: reject, complete: resolve });
+    });
+
+    expect(emissions).toEqual([20, 40, 60, 80, 100, 100]);
   });
 });

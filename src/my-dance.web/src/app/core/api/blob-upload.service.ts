@@ -16,14 +16,23 @@ export const BLOCK_BLOB_CLIENT_FACTORY = new InjectionToken<(sasUrl: string) => 
 );
 
 /**
+ * Size of one uploaded block, and the largest file still sent in one request.
+ * In the browser the SDK sends through `fetch`, which cannot report bytes as
+ * they leave, so progress only moves when a request finishes. The SDK's default
+ * sends files up to 256 MB in one request: the bar stayed at 0% until the end.
+ */
+const BLOCK_BYTES = 4 * 1024 * 1024;
+
+/**
  * Uploads a file directly to Azure Blob Storage using a SAS URL issued by the
  * API. Targets the storage host (not our API), so the OIDC interceptor's
  * secureRoutes does not attach a bearer token.
  *
  * Delegates to the Azure SDK's {@link BlockBlobClient.uploadData}, which chunks
- * large files into blocks, uploads them in parallel, and commits the block list
- * automatically. Emits overall progress as a whole-number percentage and
- * completes once the blob is committed. Unsubscribing aborts the upload.
+ * files into blocks, uploads them in parallel, and commits the block list
+ * automatically. Emits overall progress as a whole-number percentage, one step
+ * per finished block, and completes once the blob is committed. Unsubscribing
+ * aborts the upload.
  */
 @Injectable({ providedIn: 'root' })
 export class BlobUploadService {
@@ -37,6 +46,8 @@ export class BlobUploadService {
       client
         .uploadData(file, {
           abortSignal: controller.signal,
+          blockSize: BLOCK_BYTES,
+          maxSingleShotSize: BLOCK_BYTES,
           blobHTTPHeaders: { blobContentType: file.type || 'application/octet-stream' },
           onProgress: ({ loadedBytes }) => {
             subscriber.next(file.size > 0 ? Math.round((100 * loadedBytes) / file.size) : 100);
