@@ -54,6 +54,12 @@ describe('VideoList', () => {
     expect(el.querySelectorAll('.video-card__transfer')).toHaveLength(2);
   });
 
+  it('passes the editable flag down so owner cards show the Edit action', async () => {
+    const ownerVideos = VIDEOS.map((v) => ({ ...v, converted: true, blobId: 'b', isOwner: true }));
+    const el = (await setup({ videos: ownerVideos, editable: true })).nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.video-card__edit')).toHaveLength(2);
+  });
+
   it('passes the addable flag down so owner cards show the Add action', async () => {
     const ownerVideos = VIDEOS.map((v) => ({ ...v, isOwner: true }));
     const el = (await setup({ videos: ownerVideos, addable: true })).nativeElement as HTMLElement;

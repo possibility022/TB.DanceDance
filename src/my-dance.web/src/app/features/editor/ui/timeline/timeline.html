@@ -1,0 +1,69 @@
+<app-timeline-toolbar />
+<div class="scroller" #scroller (scroll)="view.onScroll()">
+  @if (clips().length > 0) {
+    <div
+      class="strip"
+      [style.width.px]="view.width()"
+      [style.transform]="view.shift() ? 'translateX(' + view.shift() + 'px)' : null"
+    >
+      <div class="lane">
+        <app-ruler />
+        <ol class="track" (click)="onBackgroundClick($event)">
+          @for (item of clips(); track item.entry.clip.id) {
+            <li
+              [class.is-selected]="item.selected"
+              [class.is-dragged]="reorder.clipId() === item.entry.clip.id"
+              [style.left.px]="item.left"
+              [style.width.px]="item.width"
+              [style.transform]="
+                reorder.clipId() === item.entry.clip.id
+                  ? 'translateX(' + reorder.offset() + 'px)'
+                  : null
+              "
+            >
+              <app-timeline-clip
+                [clip]="item.entry.clip"
+                [source]="item.source"
+                [scale]="view.scale()"
+                [from]="item.from"
+                [to]="item.to"
+              />
+              <button
+                type="button"
+                class="clip"
+                [attr.aria-label]="item.summary"
+                [attr.aria-pressed]="item.selected"
+                (click)="onClipClick($event, item.entry)"
+                (pointerdown)="reorder.onPointerDown($event, item.entry.clip.id)"
+                (pointermove)="reorder.onPointerMove($event)"
+                (pointerup)="reorder.onPointerUp()"
+                (pointercancel)="reorder.stop()"
+                (contextmenu)="$event.preventDefault()"
+              ></button>
+              @if (item.selected && !reorder.clipId()) {
+                <app-trim-handle
+                  edge="in"
+                  [clip]="item.entry.clip"
+                  [source]="item.source"
+                  [place]="item.entry.index + 1"
+                />
+                <app-trim-handle
+                  edge="out"
+                  [clip]="item.entry.clip"
+                  [source]="item.source"
+                  [place]="item.entry.index + 1"
+                />
+              }
+            </li>
+          }
+        </ol>
+        @if (reorder.marker() !== null) {
+          <span class="drop-marker" [style.left.px]="reorder.marker()! * view.scale()"></span>
+        }
+        <app-playhead />
+      </div>
+    </div>
+  } @else {
+    <p class="empty">Your clips appear here.</p>
+  }
+</div>

@@ -37,6 +37,14 @@
             <div class="navbar-dropdown">
               <a
                 class="navbar-item"
+                routerLink="/editor"
+                routerLinkActive="is-active"
+                (click)="closeMenu()"
+              >
+                Edits
+              </a>
+              <a
+                class="navbar-item"
                 routerLink="transfers"
                 routerLinkActive="is-active"
                 (click)="closeMenu()"

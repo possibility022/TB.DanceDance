@@ -38,10 +38,7 @@ export class VideosService {
   }
 
   /** Owner-only: change who may see this recording's comments. */
-  updateCommentSettings(
-    videoId: string,
-    request: UpdateCommentSettingsRequest,
-  ): Observable<void> {
+  updateCommentSettings(videoId: string, request: UpdateCommentSettingsRequest): Observable<void> {
     return this.api.post<void>(
       `/api/videos/${encodeURIComponent(videoId)}/comment-settings`,
       request,
@@ -50,10 +47,12 @@ export class VideosService {
 
   /**
    * Stream URL for a recording. The `<video>` element cannot send an auth
-   * header, so the access token is carried as a query parameter.
+   * header, so the access token is carried as a query parameter. Callers that
+   * can send the header leave the token out.
    */
-  streamUrl(blobId: string, accessToken: string): string {
-    const token = new HttpParams().set('token', accessToken).toString();
-    return `${this.api.url(`/api/videos/${encodeURIComponent(blobId)}/stream`)}?${token}`;
+  streamUrl(blobId: string, accessToken?: string): string {
+    const url = this.api.url(`/api/videos/${encodeURIComponent(blobId)}/stream`);
+    if (accessToken === undefined) return url;
+    return `${url}?${new HttpParams().set('token', accessToken).toString()}`;
   }
 }

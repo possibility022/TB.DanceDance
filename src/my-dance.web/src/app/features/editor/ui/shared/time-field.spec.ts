@@ -1,0 +1,52 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TimeField } from './time-field';
+
+describe('TimeField', () => {
+  let fixture: ComponentFixture<TimeField>;
+  let changed: ReturnType<typeof vi.fn<(time: number) => void>>;
+  const field = () => (fixture.nativeElement as HTMLElement).querySelector('input')!;
+  const type = (text: string) => {
+    field().value = text;
+    field().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    field().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(TimeField);
+    fixture.componentRef.setInput('label', 'Start');
+    fixture.componentRef.setInput('value', 1.2345);
+    changed = vi.fn<(time: number) => void>();
+    fixture.componentInstance.changed.subscribe(changed);
+    fixture.detectChanges();
+  });
+
+  it('shows the time and reports a new one', () => {
+    expect(field().value).toBe('0:01.23');
+    type('1:05');
+    expect(changed).toHaveBeenCalledWith(65);
+  });
+
+  it('keeps the exact value when the rounded text is left as it is', () => {
+    type('0:01.23');
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('shows the old time again when the limits gave it back', () => {
+    type('99');
+    expect(field().value).toBe('0:01.23');
+  });
+
+  it('explains what to type, and stops when the value changes from elsewhere', () => {
+    type('soon');
+    expect(changed).not.toHaveBeenCalled();
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain('1:23.5');
+    fixture.componentRef.setInput('value', 2);
+    fixture.detectChanges();
+    expect(field().value).toBe('0:02.00');
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+  });
+});

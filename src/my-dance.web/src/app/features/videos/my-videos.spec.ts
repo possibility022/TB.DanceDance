@@ -58,6 +58,16 @@ describe('MyVideos', () => {
     expect(c.items()).toHaveLength(2);
   });
 
+  it('offers Edit on owned, processed recordings', async () => {
+    const items = [
+      { videoId: 'v1', blobId: 'b1', converted: true, isOwner: true },
+      { videoId: 'v2', blobId: 'b2', converted: true, isOwner: false },
+    ];
+    const el = (await setup(of({ items, totalCount: 2 }))).nativeElement as HTMLElement;
+    const links = [...el.querySelectorAll('.video-card__edit')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/editor/new?from=b1']);
+  });
+
   it('enters the failed state on error', async () => {
     const c = (await setup(throwError(() => new Error('boom')))).componentInstance;
     expect(c.failed()).toBe(true);

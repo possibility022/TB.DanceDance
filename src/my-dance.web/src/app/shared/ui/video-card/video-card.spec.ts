@@ -16,6 +16,7 @@ const CONVERTED: VideoInformation = {
 async function setup(
   video: VideoInformation,
   inputs: Partial<{
+    editable: boolean;
     shareable: boolean;
     transferable: boolean;
     deletable: boolean;
@@ -117,6 +118,23 @@ describe('VideoCard', () => {
     button.click();
 
     expect(emitted).toEqual([CONVERTED]);
+  });
+
+  it('links Edit to a new edit of this recording', async () => {
+    const el = (await setup({ ...CONVERTED, isOwner: true }, { editable: true }))
+      .nativeElement as HTMLElement;
+    const edit = el.querySelector('.video-card__edit');
+    expect(edit?.textContent).toContain('Edit');
+    expect(edit?.getAttribute('href')).toBe('/editor/new?from=blob1');
+  });
+
+  it.each<[string, VideoInformation, boolean]>([
+    ['not editable', { ...CONVERTED, isOwner: true }, false],
+    ['not the owner', { ...CONVERTED, isOwner: false }, true],
+    ['still processing', { ...CONVERTED, isOwner: true, converted: false }, true],
+  ])('hides Edit when %s', async (_, video, editable) => {
+    const el = (await setup(video, { editable })).nativeElement as HTMLElement;
+    expect(el.querySelector('.video-card__edit')).toBeNull();
   });
 
   it('shows the Delete action only when deletable and the user owns the video', async () => {

@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ViewportScroller } from '@angular/common';
 import { Observable, forkJoin, map } from 'rxjs';
@@ -32,7 +32,7 @@ const SIBLINGS_PAGE_SIZE = 100;
 
 @Component({
   selector: 'app-video-player',
-  imports: [LongDatePipe, CommentsSection, VideoList],
+  imports: [RouterLink, LongDatePipe, CommentsSection, VideoList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './video-player.html',
   styles: `

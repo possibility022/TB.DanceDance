@@ -1,8 +1,11 @@
 <app-navbar />
 
-<main class="section">
-  <div class="container">
-    <router-outlet />
+<main [class.section]="!fullWidth()">
+  <div [class.container]="!fullWidth()">
+    <router-outlet
+      #outlet="outlet"
+      (activate)="fullWidth.set(outlet.activatedRouteData['fullWidth'] === true)"
+    />
   </div>
 </main>
 

@@ -111,6 +111,8 @@ Angular 22, standalone components, signals, zoneless, OnPush. See `src/my-dance.
 - `src/app/core/api/` holds the typed API layer: `ApiClient` (base URL from runtime config) plus one service per capability area (videos, groups, events, comments, sharing, access, upload). Models mirror the backend schema in `api-models.ts`.
 - Per-environment config is loaded at runtime from `config.json` (`ConfigService` + `APP_INITIALIZER`); localhost defaults apply when absent.
 - Routing is in `src/app/app.routes.ts` (lazy, functional guards). Stable URLs: `/callback` and `/shared/:linkId`.
+- The video editor (`src/app/features/editor/`, spec in `specs/013-video-editor/`) runs entirely in the browser: no backend code, drafts in IndexedDB.
+  Its `model/`, `media/`, `audio/` and `render/` folders stay free of Angular services and components, because the export worker uses them too.
 
 ### Frontend (legacy React — `src/frontend`, being retired)
 

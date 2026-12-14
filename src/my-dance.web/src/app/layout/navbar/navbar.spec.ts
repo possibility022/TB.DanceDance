@@ -95,6 +95,14 @@ describe('Navbar', () => {
       expect(logout).toHaveBeenCalledTimes(1);
     });
 
+    it('shows an "Edits" link when signed in', () => {
+      authed.set(true);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('a[href="/editor"]')?.textContent).toContain('Edits');
+    });
+
     it('shows a "Manage groups" link under Access when signed in', () => {
       authed.set(true);
       fixture.detectChanges();

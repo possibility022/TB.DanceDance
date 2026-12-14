@@ -16,13 +16,7 @@ import { AccessService } from '../../core/api/access.service';
 import { BlobUploadService } from '../../core/api/blob-upload.service';
 import { UploadService } from '../../core/api/upload.service';
 import { ProduceUploadUrlRequest, SharingWithType } from '../../core/api/api-models';
-
-interface UploadTarget {
-  readonly key: string;
-  readonly label: string;
-  readonly type: SharingWithType;
-  readonly sharedWith?: string;
-}
+import { PRIVATE_TARGET, UploadTarget, loadUploadTargets } from './upload-targets';
 
 interface FileRow {
   readonly id: string;
@@ -69,9 +63,7 @@ export class UploadDialog {
   readonly today = new Date().toISOString().slice(0, 10);
 
   readonly targetsLoading = signal(true);
-  readonly targets = signal<readonly UploadTarget[]>([
-    { key: 'private', label: 'Private library', type: SharingWithType.Private },
-  ]);
+  readonly targets = signal<readonly UploadTarget[]>([PRIVATE_TARGET]);
 
   readonly stage = signal<Stage>('form');
   readonly files = signal<readonly File[]>([]);
@@ -110,28 +102,11 @@ export class UploadDialog {
 
   loadTargets(): void {
     this.targetsLoading.set(true);
-    this.access
-      .getMyAccess()
+    loadUploadTargets(this.access)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
-          const groups = (response.assigned?.groups ?? []).map<UploadTarget>((group) => ({
-            key: `g:${group.id}`,
-            label: `Group: ${group.name}`,
-            type: SharingWithType.Group,
-            sharedWith: group.id ?? '',
-          }));
-          const events = (response.assigned?.events ?? []).map<UploadTarget>((event) => ({
-            key: `e:${event.id}`,
-            label: `Event: ${event.name}`,
-            type: SharingWithType.Event,
-            sharedWith: event.id ?? '',
-          }));
-          this.targets.set([
-            { key: 'private', label: 'Private library', type: SharingWithType.Private },
-            ...groups,
-            ...events,
-          ]);
+        next: (targets) => {
+          this.targets.set(targets);
           this.targetsLoading.set(false);
           if (this.open()) {
             this.ensureAndApplyPreselected();
