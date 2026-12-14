@@ -91,7 +91,7 @@ public class VideoServiceTests : BaseTestClass
     }
 
     [Fact]
-    public async Task GetSharingLink_ForExistingVideo_ReturnsContext_FromUploaderService()
+    public async Task GetUploadLinkToResumeAsync_Uploader_ReturnsContext_FromUploaderService()
     {
         var user = new UserDataBuilder().Build();
         var video = new VideoDataBuilder().OwnedBy(user).WithSourceBlobId("src-123").Build();
@@ -101,7 +101,9 @@ public class VideoServiceTests : BaseTestClass
         var sas = new SharedBlob { BlobId = video.SourceBlobId, Sas = new Uri("https://example/sas"), ExpiresAt = DateTimeOffset.UtcNow.AddHours(1) };
         uploaderService.GetUploadSasUri(video.SourceBlobId).Returns(sas);
 
-        var ctx = await videoService.GetSharingLink(video.Id, TestContext.Current.CancellationToken);
+        var result = await videoService.GetUploadLinkToResumeAsync(video.Id, user.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(RefreshUploadUrlStatus.Issued, result.Status);
+        var ctx = result.Upload;
         Assert.NotNull(ctx);
         Assert.Equal(video.Id, ctx!.VideoId);
         Assert.Equal(video.SourceBlobId, ctx.SourceBlobId);
@@ -109,10 +111,11 @@ public class VideoServiceTests : BaseTestClass
     }
 
     [Fact]
-    public async Task GetSharingLink_ForExistingVideo_ReturnsNull_WhenVideoMissing()
+    public async Task GetUploadLinkToResumeAsync_ReturnsNotFound_WhenVideoMissing()
     {
-        var ctx = await videoService.GetSharingLink(Guid.NewGuid(), TestContext.Current.CancellationToken);
-        Assert.Null(ctx);
+        var result = await videoService.GetUploadLinkToResumeAsync(Guid.NewGuid(), TestDataBuilder.RandomUserId(), TestContext.Current.CancellationToken);
+        Assert.Equal(RefreshUploadUrlStatus.NotFound, result.Status);
+        Assert.Null(result.Upload);
     }
 
     [Fact]

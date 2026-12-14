@@ -22,6 +22,24 @@ public enum DeleteVideoResult
     RollbackPending
 }
 
+/// <summary>
+/// Outcome of asking for a new upload URL to resume an interrupted upload, mapped by the endpoint
+/// to 200 / 403 / 404 / 409.
+/// </summary>
+public enum RefreshUploadUrlStatus
+{
+    /// <summary>A new upload SAS for the video's source blob was issued.</summary>
+    Issued,
+    /// <summary>No video with this id, or the user can't see it (existence is not revealed).</summary>
+    NotFound,
+    /// <summary>The user can see the video but did not upload it.</summary>
+    Forbidden,
+    /// <summary>The video is already converted, so its upload is finished.</summary>
+    AlreadyConverted
+}
+
+public record RefreshUploadUrlResult(RefreshUploadUrlStatus Status, UploadContext? Upload = null);
+
 public interface IVideoService
 {
     Task<Stream> OpenStream(string blobName, CancellationToken cancellationToken);
@@ -37,7 +55,12 @@ public interface IVideoService
     Task<UploadContext> GetSharingLink(string userId, string name, string fileName, SharingWithType sharingWithType,
         Guid? sharedWith, CancellationToken cancellationToken);
 
-    Task<UploadContext?> GetSharingLink(Guid videoId,CancellationToken cancellationToken);
+    /// <summary>
+    /// Issues a new upload SAS for the source blob of an existing video, so its uploader can resume an
+    /// interrupted upload. Only the user who uploaded the video gets one, and only while the video is
+    /// not converted yet.
+    /// </summary>
+    Task<RefreshUploadUrlResult> GetUploadLinkToResumeAsync(Guid videoId, string userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Updates the comment visibility setting for a video. Only the video owner can update this setting.

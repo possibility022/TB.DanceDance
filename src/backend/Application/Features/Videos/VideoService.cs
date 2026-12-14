@@ -65,22 +65,36 @@ public class VideoService : IVideoService
         return true;
     }
 
-    public async Task<UploadContext?> GetSharingLink(Guid videoId, CancellationToken cancellationToken)
+    public async Task<RefreshUploadUrlResult> GetUploadLinkToResumeAsync(Guid videoId, string userId, CancellationToken cancellationToken)
     {
         var video = await dbContext.Videos.FirstOrDefaultAsync(r => r.Id == videoId, cancellationToken: cancellationToken);
-        
+
         if (video is null)
-            return null;
+            return new RefreshUploadUrlResult(RefreshUploadUrlStatus.NotFound);
+
+        // The SAS can write to and read the original upload, so only the person who uploaded it may
+        // get one. UploadedByUserId rather than OwnerUserId: this is for resuming one's own upload, and
+        // a transfer changes the owner without making the new owner the one holding the file.
+        if (video.UploadedByUserId != userId)
+        {
+            // Users who can watch the video are told it isn't theirs; anyone else gets not-found.
+            var canSee = await accessService.DoesUserHasAccessAsync(videoId, userId, cancellationToken);
+            return new RefreshUploadUrlResult(canSee ? RefreshUploadUrlStatus.Forbidden : RefreshUploadUrlStatus.NotFound);
+        }
+
+        // A converted video was fully uploaded: there is nothing left to resume.
+        if (video.Converted)
+            return new RefreshUploadUrlResult(RefreshUploadUrlStatus.AlreadyConverted);
 
         var sas = videoUploaderService.GetUploadSasUri(video.SourceBlobId);
 
-        return new UploadContext()
+        return new RefreshUploadUrlResult(RefreshUploadUrlStatus.Issued, new UploadContext()
         {
             Sas = sas.Sas,
             VideoId = video.Id,
             SourceBlobId = video.SourceBlobId,
             ExpireAt = sas.ExpiresAt
-        };
+        });
     }
 
     public async Task<UploadContext> GetSharingLink(string userId, string name, string fileName, SharingWithType sharingWithType, Guid? sharedWith, CancellationToken cancellationToken)
