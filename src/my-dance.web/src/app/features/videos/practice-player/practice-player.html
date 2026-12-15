@@ -1,0 +1,123 @@
+<div class="stage">
+  <video
+    #video
+    class="video"
+    playsinline
+    controlsList="nodownload"
+    preload="metadata"
+    [src]="src()"
+    [attr.poster]="poster()"
+    [attr.aria-label]="label() || null"
+    (click)="togglePlay()"
+    (contextmenu)="$event.preventDefault()"
+    (loadedmetadata)="onMetadata()"
+    (durationchange)="onMetadata()"
+    (timeupdate)="onTimeUpdate()"
+    (play)="onPlay()"
+    (pause)="onPause()"
+    (ended)="onEnded()"
+    (waiting)="onWaiting()"
+    (canplay)="onCanPlay()"
+    (playing)="onCanPlay()"
+    (seeked)="onCanPlay()"
+    (error)="onError()"
+    (ratechange)="onRateChange()"
+    (volumechange)="onVolumeChange()"
+  >
+    Your browser doesn’t support embedded video.
+  </video>
+  @if (failed()) {
+    <div class="overlay" role="alert">
+      <p>We couldn’t play this recording.</p>
+      <button type="button" class="button is-small" (click)="retry()">Try again</button>
+    </div>
+  } @else if (buffering()) {
+    <div class="overlay is-waiting" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="is-sr-only">Loading</span>
+    </div>
+  }
+</div>
+
+<div class="controls">
+  <input
+    class="position"
+    type="range"
+    aria-label="Position"
+    min="0"
+    step="0.01"
+    [max]="duration()"
+    [value]="time()"
+    [disabled]="!ready()"
+    [attr.aria-valuetext]="positionText()"
+    (input)="seekTo($any($event.target).valueAsNumber)"
+    (keydown)="onSliderKeydown($event)"
+  />
+
+  <div class="bar">
+    <div class="transport" role="group" aria-label="Playback">
+      <app-tool-button
+        icon="frameBack"
+        label="One frame back"
+        [shortcut]="shortcuts.frame"
+        [unavailable]="!ready()"
+        (pressed)="stepFrames(-1)"
+      />
+      <button
+        type="button"
+        class="play"
+        [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+        [title]="(playing() ? 'Pause' : 'Play') + ' (' + shortcuts.play + ')'"
+        (click)="togglePlay()"
+      >
+        <app-icon [name]="playing() ? 'pause' : 'play'" />
+      </button>
+      <app-tool-button
+        icon="frameForward"
+        label="One frame forward"
+        [shortcut]="shortcuts.frame"
+        [unavailable]="!ready()"
+        (pressed)="stepFrames(1)"
+      />
+      <p class="clock">
+        <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
+        <span class="total">/ {{ formatTime(duration()) }}</span>
+      </p>
+    </div>
+
+    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
+
+    <div class="extras">
+      <app-tool-button
+        [icon]="muted() ? 'muted' : 'volume'"
+        [label]="muted() ? 'Sound on' : 'Sound off'"
+        [shortcut]="shortcuts.mute"
+        (pressed)="toggleMute()"
+      />
+      @if (canFullscreen()) {
+        <app-tool-button
+          [icon]="fullscreen() ? 'exitFullscreen' : 'fullscreen'"
+          [label]="fullscreen() ? 'Leave full screen' : 'Full screen'"
+          [shortcut]="shortcuts.fullscreen"
+          (pressed)="toggleFullscreen()"
+        />
+      }
+    </div>
+  </div>
+</div>
+
+<p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
+
+<details class="shortcuts">
+  <summary>Keyboard shortcuts</summary>
+  <dl>
+    @for (item of shortcutList; track item.text) {
+      <div>
+        <dt>{{ item.text }}</dt>
+        <dd>
+          <kbd>{{ item.keys }}</kbd>
+        </dd>
+      </div>
+    }
+  </dl>
+</details>
