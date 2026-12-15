@@ -24,13 +24,23 @@ const ICONS = {
   rotate: 'M19 12a7 7 0 1 1-2.5-5.4M20 3v5h-5',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
+  loop: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+  loopStart: 'M10 4H6v16h4M14 9l3 3-3 3',
+  loopEnd: 'M14 4h4v16h-4M10 9l-3 3 3 3',
+  volume: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
+  muted: 'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',
+  fullscreen: 'M8 3H4v4M16 3h4v4M4 17v4h4M20 17v4h-4',
+  exitFullscreen: 'M8 3v4H4M16 3v4h4M4 17h4v4M20 17h-4v4',
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
-/** Decoration only: the control around it carries the name. */
+/**
+ * Decoration only: the control around it carries the name. The editor began with it and still
+ * uses its first name, `app-editor-icon`.
+ */
 @Component({
-  selector: 'app-editor-icon',
+  selector: 'app-icon, app-editor-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'aria-hidden': 'true' },
   template: `
@@ -57,7 +67,7 @@ export type IconName = keyof typeof ICONS;
     }
   `,
 })
-export class EditorIcon {
+export class Icon {
   readonly name = input.required<IconName>();
   readonly path = computed(() => ICONS[this.name()]);
 }

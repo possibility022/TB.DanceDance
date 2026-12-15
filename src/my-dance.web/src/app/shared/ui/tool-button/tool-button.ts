@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { EditorIcon, IconName } from './icon';
+import { Icon, IconName } from '../icon/icon';
 
 /**
  * A quiet button with an icon. It stays focusable while unavailable, so pressing Undo for the last
@@ -8,7 +8,7 @@ import { EditorIcon, IconName } from './icon';
  */
 @Component({
   selector: 'app-tool-button',
-  imports: [EditorIcon],
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -20,7 +20,7 @@ import { EditorIcon, IconName } from './icon';
       [attr.aria-disabled]="unavailable() ? 'true' : null"
       (click)="press()"
     >
-      <app-editor-icon [name]="icon()" />
+      <app-icon [name]="icon()" />
       @if (showLabel()) {
         <span>{{ label() }}</span>
       }

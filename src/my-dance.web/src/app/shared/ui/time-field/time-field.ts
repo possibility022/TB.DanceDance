@@ -7,7 +7,7 @@ import {
   output,
 } from '@angular/core';
 
-import { formatExactTime, parseTime } from './time-text';
+import { formatExactTime, parseTime } from '../../playback/time-text';
 
 let nextId = 0;
 
@@ -41,7 +41,7 @@ let nextId = 0;
       [disabled]="!playheadUsable()"
       (click)="atPlayhead.emit()"
     >
-      {{ label() }} at playhead
+      {{ buttonText() }}
     </button>
   `,
   styles: `
@@ -79,10 +79,13 @@ export class TimeField {
   readonly label = input.required<string>();
   readonly value = input.required<number>();
   readonly playheadUsable = input(true);
+  /** The button that takes the time from the playhead. */
+  readonly buttonLabel = input('');
   readonly changed = output<number>();
   readonly atPlayhead = output<void>();
 
-  readonly id = `editor-time-${nextId++}`;
+  readonly id = `time-field-${nextId++}`;
+  readonly buttonText = computed(() => this.buttonLabel() || `${this.label()} at playhead`);
   readonly formatted = computed(() => formatExactTime(this.value()));
   readonly text = linkedSignal(() => this.formatted());
   readonly invalid = linkedSignal({ source: this.formatted, computation: () => false });

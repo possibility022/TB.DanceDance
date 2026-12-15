@@ -49,4 +49,12 @@ describe('TimeField', () => {
     expect(field().value).toBe('0:02.00');
     expect(field().getAttribute('aria-invalid')).toBeNull();
   });
+
+  it('names the playhead button after the field unless told otherwise', () => {
+    const button = () => (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    expect(button().textContent?.trim()).toBe('Start at playhead');
+    fixture.componentRef.setInput('buttonLabel', 'Start at current time');
+    fixture.detectChanges();
+    expect(button().textContent?.trim()).toBe('Start at current time');
+  });
 });
