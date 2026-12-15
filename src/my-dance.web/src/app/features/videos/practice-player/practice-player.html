@@ -53,6 +53,11 @@
     (input)="seekTo($any($event.target).valueAsNumber)"
     (keydown)="onSliderKeydown($event)"
   />
+  <div class="loop-strip" aria-hidden="true">
+    @if (loopMark(); as mark) {
+      <span class="loop-part" [style.left.%]="mark.left" [style.width.%]="mark.width"></span>
+    }
+  </div>
 
   <div class="bar">
     <div class="transport" role="group" aria-label="Playback">
@@ -89,6 +94,14 @@
 
     <div class="extras">
       <app-tool-button
+        icon="loop"
+        label="Loop"
+        [shortcut]="shortcuts.loop"
+        [toggled]="loopEnabled()"
+        [unavailable]="!ready()"
+        (pressed)="toggleLoop()"
+      />
+      <app-tool-button
         [icon]="muted() ? 'muted' : 'volume'"
         [label]="muted() ? 'Sound on' : 'Sound off'"
         [shortcut]="shortcuts.mute"
@@ -105,6 +118,18 @@
     </div>
   </div>
 </div>
+
+<app-loop-panel
+  class="loop-panel"
+  [enabled]="loopEnabled()"
+  [range]="loopRange()"
+  [available]="ready()"
+  (enabledChange)="setLoopEnabled($event)"
+  (startChange)="setLoopStartAt($event)"
+  (endChange)="setLoopEndAt($event)"
+  (markStart)="markLoopStart()"
+  (markEnd)="markLoopEnd()"
+/>
 
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
 

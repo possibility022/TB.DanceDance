@@ -18,6 +18,7 @@ import { Icon, IconName } from '../icon/icon';
       [title]="tooltip()"
       [attr.aria-label]="showLabel() ? null : label()"
       [attr.aria-disabled]="unavailable() ? 'true' : null"
+      [attr.aria-pressed]="toggled()"
       (click)="press()"
     >
       <app-icon [name]="icon()" />
@@ -51,6 +52,10 @@ import { Icon, IconName } from '../icon/icon';
     .tool:not([aria-disabled]):hover {
       background: var(--bulma-background-hover);
     }
+    .tool[aria-pressed='true'] {
+      background: var(--bulma-link-light);
+      color: var(--bulma-link-dark);
+    }
     .tool:not([aria-disabled]):active {
       background: var(--bulma-background-active);
     }
@@ -77,6 +82,8 @@ export class ToolButton {
   /** Shown in the tooltip. */
   readonly shortcut = input('');
   readonly unavailable = input(false);
+  /** For a button that turns something on and off; null for one that does something. */
+  readonly toggled = input<boolean | null>(null);
   readonly pressed = output<void>();
 
   readonly tooltip = computed(() =>

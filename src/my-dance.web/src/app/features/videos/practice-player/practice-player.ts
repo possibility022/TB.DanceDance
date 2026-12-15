@@ -27,7 +27,16 @@ import {
   rateLabel,
   stepRate,
 } from '../../../shared/playback/playback-rate';
-import { formatTime } from '../../../shared/playback/time-text';
+import {
+  LoopMedia,
+  LoopRange,
+  LoopRunner,
+  fitLoop,
+  fullRange,
+  setLoopEnd,
+  setLoopStart,
+} from '../../../shared/playback/practice-loop';
+import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
 import {
@@ -36,6 +45,7 @@ import {
   SHORTCUT_LIST,
   handlePlayerShortcut,
 } from './player-shortcuts';
+import { LoopPanel } from './loop-panel';
 import { SpeedControl } from './speed-control';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
@@ -48,11 +58,12 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 /**
  * A player for learning steps: its own controls in place of the browser's, a speed between
- * quarter and double, steps of one frame or one second, and keyboard shortcuts.
+ * quarter and double, steps of one frame or one second, a part that repeats, and keyboard
+ * shortcuts.
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, SpeedControl, ToolButton],
+  imports: [Icon, LoopPanel, SpeedControl, ToolButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
   styleUrl: './practice-player.scss',
@@ -89,11 +100,23 @@ export class PracticePlayer implements PlayerCommands {
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
   readonly announcement = signal('');
 
+  readonly loopEnabled = signal(false);
+  /** The whole recording until a part is chosen. */
+  readonly loopRange = signal<LoopRange>({ start: 0, end: 0 });
+  /** Where the loop is on the position slider, in percent. */
+  readonly loopMark = computed(() => {
+    const duration = this.duration();
+    if (!this.loopEnabled() || duration <= 0) return null;
+    const { start, end } = this.loopRange();
+    return { left: (start / duration) * 100, width: ((end - start) / duration) * 100 };
+  });
+
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
     () => `${formatTime(this.time())} of ${formatTime(this.duration())}`,
   );
 
+  private readonly loop = new LoopRunner(lazyMedia(() => this.video));
   private frameRequest: number | null = null;
   private lastFrame: FrameReport | null = null;
   private bufferingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -198,6 +221,44 @@ export class PracticePlayer implements PlayerCommands {
     (this.video as AppleVideo).webkitEnterFullscreen?.();
   }
 
+  // --- Loop ---
+
+  setLoopEnabled(enabled: boolean): void {
+    if (enabled && !this.ready()) return;
+    this.loopEnabled.set(enabled);
+    this.syncLoop();
+  }
+
+  toggleLoop(): void {
+    if (!this.ready()) return;
+    this.setLoopEnabled(!this.loopEnabled());
+    this.announce(this.loopEnabled() ? `Loop on. ${this.loopText()}` : 'Loop off');
+  }
+
+  setLoopStartAt(time: number): void {
+    if (!this.ready()) return;
+    this.loopRange.set(setLoopStart(this.loopRange(), time, this.duration()));
+    this.setLoopEnabled(true);
+  }
+
+  setLoopEndAt(time: number): void {
+    if (!this.ready()) return;
+    this.loopRange.set(setLoopEnd(this.loopRange(), time, this.duration()));
+    this.setLoopEnabled(true);
+  }
+
+  markLoopStart(): void {
+    if (!this.ready()) return;
+    this.setLoopStartAt(this.video.currentTime);
+    this.announce(`Loop on. ${this.loopText()}`);
+  }
+
+  markLoopEnd(): void {
+    if (!this.ready()) return;
+    this.setLoopEndAt(this.video.currentTime);
+    this.announce(`Loop on. ${this.loopText()}`);
+  }
+
   // --- Keys ---
 
   onKeydown(event: KeyboardEvent): void {
@@ -219,12 +280,18 @@ export class PracticePlayer implements PlayerCommands {
 
   onMetadata(): void {
     const duration = this.video.duration;
-    this.duration.set(Number.isFinite(duration) && duration > 0 ? duration : 0);
+    const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
+    this.duration.set(length);
+    const range = this.loopRange();
+    this.loopRange.set(range.end > range.start ? fitLoop(range, length) : fullRange(length));
+    this.syncLoop();
     this.applyRate();
   }
 
   onTimeUpdate(): void {
-    this.time.set(this.video.currentTime);
+    const time = this.video.currentTime;
+    this.time.set(time);
+    this.loop.check(time);
   }
 
   onPlay(): void {
@@ -241,6 +308,7 @@ export class PracticePlayer implements PlayerCommands {
 
   onEnded(): void {
     this.onPause();
+    this.loop.ended();
   }
 
   onWaiting(): void {
@@ -302,6 +370,19 @@ export class PracticePlayer implements PlayerCommands {
     this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
+    // Another recording has other steps.
+    this.loopEnabled.set(false);
+    this.loopRange.set({ start: 0, end: 0 });
+    this.syncLoop();
+  }
+
+  private syncLoop(): void {
+    this.loop.configure({ enabled: this.loopEnabled(), range: this.loopRange() });
+  }
+
+  private loopText(): string {
+    const { start, end } = this.loopRange();
+    return `From ${formatExactTime(start)} to ${formatExactTime(end)}`;
   }
 
   /** The time of every shown frame: a smooth clock, and the length of a frame for the steps. */
@@ -332,9 +413,30 @@ export class PracticePlayer implements PlayerCommands {
     }
     this.lastFrame = frame;
     this.time.set(frame.mediaTime);
+    this.loop.check(frame.mediaTime);
   }
 
   private announce(text: string): void {
     this.announcement.set(text);
   }
+}
+
+/** The loop gets the <video> once it is there. */
+function lazyMedia(video: () => HTMLVideoElement): LoopMedia {
+  return {
+    get currentTime() {
+      return video().currentTime;
+    },
+    set currentTime(time: number) {
+      video().currentTime = time;
+    },
+    get paused() {
+      return video().paused;
+    },
+    get seeking() {
+      return video().seeking;
+    },
+    play: () => video().play(),
+    pause: () => video().pause(),
+  };
 }

@@ -10,6 +10,9 @@ export interface PlayerCommands {
   slower(): void;
   faster(): void;
   normalSpeed(): void;
+  markLoopStart(): void;
+  markLoopEnd(): void;
+  toggleLoop(): void;
   toggleMute(): void;
   toggleFullscreen(): void;
 }
@@ -23,6 +26,9 @@ export const PLAYER_SHORTCUTS = {
   slower: '-',
   faster: '+',
   normal: 'R',
+  loopStart: '[',
+  loopEnd: ']',
+  loop: 'L',
   mute: 'M',
   fullscreen: 'F',
 } as const;
@@ -34,6 +40,9 @@ export const SHORTCUT_LIST: readonly { readonly text: string; readonly keys: str
   { text: 'Go to the start or the end', keys: PLAYER_SHORTCUTS.ends },
   { text: 'Slower or faster', keys: `${PLAYER_SHORTCUTS.slower} ${PLAYER_SHORTCUTS.faster}` },
   { text: 'Normal speed', keys: PLAYER_SHORTCUTS.normal },
+  { text: 'Loop from here', keys: PLAYER_SHORTCUTS.loopStart },
+  { text: 'Loop up to here', keys: PLAYER_SHORTCUTS.loopEnd },
+  { text: 'Loop on or off', keys: PLAYER_SHORTCUTS.loop },
   { text: 'Sound on or off', keys: PLAYER_SHORTCUTS.mute },
   { text: 'Full screen', keys: PLAYER_SHORTCUTS.fullscreen },
 ];
@@ -88,6 +97,12 @@ function findCommand(event: KeyboardEvent): Command | null {
       return { run: (c) => c.faster(), repeats: true };
     case 'r':
       return { run: (c) => c.normalSpeed() };
+    case '[':
+      return { run: (c) => c.markLoopStart() };
+    case ']':
+      return { run: (c) => c.markLoopEnd() };
+    case 'l':
+      return { run: (c) => c.toggleLoop() };
     case 'm':
       return { run: (c) => c.toggleMute() };
     case 'f':

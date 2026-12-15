@@ -14,6 +14,9 @@ function fakeCommands(): FakeCommands {
     slower: vi.fn(),
     faster: vi.fn(),
     normalSpeed: vi.fn(),
+    markLoopStart: vi.fn(),
+    markLoopEnd: vi.fn(),
+    toggleLoop: vi.fn(),
     toggleMute: vi.fn(),
     toggleFullscreen: vi.fn(),
   };
@@ -50,6 +53,10 @@ describe('handlePlayerShortcut', () => {
     ['+', 'faster'],
     ['=', 'faster'],
     ['r', 'normalSpeed'],
+    ['[', 'markLoopStart'],
+    [']', 'markLoopEnd'],
+    ['l', 'toggleLoop'],
+    ['L', 'toggleLoop'],
     ['m', 'toggleMute'],
     ['f', 'toggleFullscreen'],
   ] as const)('%s runs %s', (key, command) => {
@@ -67,7 +74,7 @@ describe('handlePlayerShortcut', () => {
   it('leaves other keys and the browser shortcuts alone', () => {
     expect(press('x')).toBe(false);
     expect(press('f', { ctrlKey: true })).toBe(false);
-    expect(press('m', { altKey: true })).toBe(false);
+    expect(press('l', { altKey: true })).toBe(false);
     expect(commands.toggleFullscreen).not.toHaveBeenCalled();
   });
 
