@@ -1,6 +1,10 @@
-﻿using Azure.Storage.Blobs;
+﻿using Azure;
+using Azure.Storage;
+using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using Azure.Storage.Blobs.Specialized;
 using Azure.Storage.Sas;
+using Domain.Exceptions;
 using Domain.Models;
 using Domain.Services;
 
@@ -113,5 +117,110 @@ public class BlobDataService : IBlobDataService
     {
         var client = container.GetBlobClient(blobId);
         return client.DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// Size of the blocks a non-seekable stream is cut into by <see cref="UploadAsync"/>. With
+    /// <see cref="UploadConcurrency"/> it bounds the memory one upload takes.
+    /// </summary>
+    private const int UploadTransferBytes = 4 * 1024 * 1024;
+    private const int UploadConcurrency = 2;
+
+    public Task<BlobWriteResult> UploadAsync(string blobId, Stream content, string? contentType, CancellationToken cancellationToken)
+    {
+        var client = container.GetBlockBlobClient(blobId);
+        var options = new BlobUploadOptions
+        {
+            HttpHeaders = ToHttpHeaders(contentType),
+            TransferOptions = new StorageTransferOptions
+            {
+                InitialTransferSize = UploadTransferBytes,
+                MaximumTransferSize = UploadTransferBytes,
+                MaximumConcurrency = UploadConcurrency
+            }
+        };
+
+        return Translate(async () =>
+        {
+            var response = await client.UploadAsync(content, options, cancellationToken);
+            return new BlobWriteResult(response.Value.ETag.ToString("H"), response.Value.LastModified);
+        });
+    }
+
+    public Task StageBlockAsync(string blobId, string blockId, Stream content, CancellationToken cancellationToken)
+    {
+        var client = container.GetBlockBlobClient(blobId);
+        return Translate(async () =>
+        {
+            await client.StageBlockAsync(blockId, content, options: null, cancellationToken);
+            return true;
+        });
+    }
+
+    public Task<BlobWriteResult> CommitBlockListAsync(string blobId, IReadOnlyList<string> blockIds, string? contentType, CancellationToken cancellationToken)
+    {
+        var client = container.GetBlockBlobClient(blobId);
+        var options = new CommitBlockListOptions { HttpHeaders = ToHttpHeaders(contentType) };
+        return Translate(async () =>
+        {
+            var response = await client.CommitBlockListAsync(blockIds, options, cancellationToken);
+            return new BlobWriteResult(response.Value.ETag.ToString("H"), response.Value.LastModified);
+        });
+    }
+
+    public Task<StoredBlockList> GetBlockListAsync(string blobId, BlockListFilter filter, CancellationToken cancellationToken)
+    {
+        var client = container.GetBlockBlobClient(blobId);
+        var types = filter switch
+        {
+            BlockListFilter.Committed => BlockListTypes.Committed,
+            BlockListFilter.Uncommitted => BlockListTypes.Uncommitted,
+            _ => BlockListTypes.All
+        };
+
+        return Translate(async () =>
+        {
+            var list = (await client.GetBlockListAsync(types, cancellationToken: cancellationToken)).Value;
+            // Storage reports an ETag even while only uncommitted blocks exist; describe the blob
+            // only once something is committed.
+            var committed = list.CommittedBlocks.Any();
+            return new StoredBlockList(
+                list.CommittedBlocks.Select(b => new StoredBlock(b.Name, b.SizeLong)).ToList(),
+                list.UncommittedBlocks.Select(b => new StoredBlock(b.Name, b.SizeLong)).ToList(),
+                committed ? list.ETag.ToString("H") : null,
+                committed ? list.LastModified : null,
+                committed ? list.BlobContentLength : null);
+        });
+    }
+
+    public Task<StoredBlobProperties> GetPropertiesAsync(string blobId, CancellationToken cancellationToken)
+    {
+        var client = container.GetBlockBlobClient(blobId);
+        return Translate(async () =>
+        {
+            var properties = (await client.GetPropertiesAsync(cancellationToken: cancellationToken)).Value;
+            return new StoredBlobProperties(
+                properties.ContentLength,
+                properties.ContentType,
+                properties.ETag.ToString("H"),
+                properties.LastModified);
+        });
+    }
+
+    private static BlobHttpHeaders? ToHttpHeaders(string? contentType) =>
+        string.IsNullOrEmpty(contentType) ? null : new BlobHttpHeaders { ContentType = contentType };
+
+    private static async Task<T> Translate<T>(Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (RequestFailedException ex)
+        {
+            // The SDK's message also lists the response headers; the first line is enough.
+            var message = ex.Message.Split('\n', 2)[0].Trim();
+            throw new BlobStorageException(ex.Status, ex.ErrorCode, message, ex);
+        }
     }
 }
