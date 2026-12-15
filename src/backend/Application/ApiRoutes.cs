@@ -130,4 +130,19 @@ public static class ApiRoutes
         public const string Redeem = $"{Base}/{{linkId}}/redeem";
         public const string Revoke = $"{Base}/{{linkId}}";
     }
+
+    public static class AnonymousLink
+    {
+        private const string Base = $"{ApiBase}/anonymous-links";
+
+        // Admin: create/list per target, revoke by the link's (non-secret) id.
+        public const string ForGroup = $"{ApiBase}/groups/{{groupId:guid}}/anonymous-links";
+        public const string ForEvent = $"{ApiBase}/events/{{eventId:guid}}/anonymous-links";
+        public const string Revoke = $"{Base}/{{linkId:guid}}";
+
+        // Anonymous: addressed by the secret token from the link URL.
+        public const string GetInfo = $"{Base}/view/{{token}}";
+        public const string Videos = $"{Base}/view/{{token}}/videos";
+        public const string GetVideoStream = $"{Base}/view/{{token}}/videos/{{videoId:guid}}/stream";
+    }
 }
