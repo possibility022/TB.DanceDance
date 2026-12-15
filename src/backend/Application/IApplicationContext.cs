@@ -21,6 +21,7 @@ public interface IApplicationContext
     DbSet<Comment> Comments { get; }
     DbSet<Competition> Competitions { get; }
     DbSet<InviteLink> InviteLinks { get; }
+    DbSet<AnonymousShareLink> AnonymousShareLinks { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
