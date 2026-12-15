@@ -1,3 +1,4 @@
+import { rateLabel } from '../../../../shared/playback/playback-rate';
 import { Clip } from '../../model/project';
 import { TimelineEntry, clipDuration } from '../../model/timeline';
 
@@ -33,7 +34,7 @@ export function clipBadges(clip: Clip): string[] {
 }
 
 export function speedLabel(speed: number): string {
-  return `${Math.round(speed * 100) / 100}x`;
+  return rateLabel(speed);
 }
 
 function isSilent(clip: Clip): boolean {
