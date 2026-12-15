@@ -8,6 +8,8 @@ public static class VideosModule
     {
         public IServiceCollection AddVideosFeature()
         {
+            services.AddOptions<UploadOptions>().BindConfiguration(UploadOptions.Position);
+
             services.AddScoped<IVideoService, VideoService>();
             services.AddScoped<IVideoUploaderService, VideoUploaderService>();
             services.AddScoped<IThumbnailUrlService, ThumbnailUrlService>();
