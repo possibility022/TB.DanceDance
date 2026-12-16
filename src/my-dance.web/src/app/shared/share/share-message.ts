@@ -1,5 +1,5 @@
 /** The kinds of shareable link the app generates. */
-export type ShareKind = 'video' | 'competition' | 'group' | 'event' | 'transfer';
+export type ShareKind = 'video' | 'competition' | 'group' | 'event' | 'transfer' | 'recordings';
 
 /**
  * Builds a warm, ready-to-send message naming what's being shared and including the link,
@@ -25,6 +25,10 @@ export function buildShareMessage(kind: ShareKind, title: string | undefined, ur
       return name
         ? `Hey! I'd like to invite you to “${name}”. Join using this link:\n${url}`
         : `Hey! I'd like to invite you to an event. Join using this link:\n${url}`;
+    case 'recordings':
+      return name
+        ? `Hey! I'm sharing the recordings of “${name}” with you. Watch them here, no account needed:\n${url}`
+        : `Hey! I'm sharing some recordings with you. Watch them here, no account needed:\n${url}`;
     case 'transfer':
       return name
         ? `Hey! I'd like to give you the recording “${name}”. Open this link to take ownership:\n${url}`

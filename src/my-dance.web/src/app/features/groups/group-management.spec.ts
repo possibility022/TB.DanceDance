@@ -5,6 +5,7 @@ import { GroupManagement } from './group-management';
 import { GroupsService } from '../../core/api/groups.service';
 import { AccessService } from '../../core/api/access.service';
 import { InviteLinksService } from '../../core/api/invite-links.service';
+import { AnonymousLinksService } from '../../core/api/anonymous-links.service';
 
 interface Overrides {
   admins?: { userId?: string; firstName?: string; lastName?: string; email?: string }[];
@@ -45,12 +46,19 @@ function createFixture(overrides: Overrides = {}) {
     revoke: vi.fn(() => of(void 0)),
   };
 
+  const anonymousLinks = {
+    list: vi.fn(() => of({ links: [] })),
+    create: vi.fn(() => of({ id: 'a1', url: 'https://example.test/view/token' })),
+    revoke: vi.fn(() => of(void 0)),
+  };
+
   TestBed.configureTestingModule({
     imports: [GroupManagement],
     providers: [
       { provide: GroupsService, useValue: groups },
       { provide: AccessService, useValue: access },
       { provide: InviteLinksService, useValue: inviteLinks },
+      { provide: AnonymousLinksService, useValue: anonymousLinks },
     ],
   });
 

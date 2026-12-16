@@ -25,11 +25,19 @@ import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
 import { AccessRequests } from '../access/access-requests';
+import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manager';
 
 /** Per-group admin screen: pending requests, members, admins, and invite links. Admin-only (server-enforced). */
 @Component({
   selector: 'app-group-management',
-  imports: [ReactiveFormsModule, AccessRequests, SeasonRangePipe, LongDatePipe, CopyLink],
+  imports: [
+    ReactiveFormsModule,
+    AccessRequests,
+    SeasonRangePipe,
+    LongDatePipe,
+    CopyLink,
+    AnonymousLinksManager,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './group-management.html',
 })
