@@ -1,0 +1,72 @@
+.anonymous-view__video {
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+}
+
+.anonymous-view__list {
+  list-style: none;
+  margin-left: 0;
+}
+
+.anonymous-view__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--bulma-scheme-main);
+  border: 1px solid var(--bulma-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.anonymous-view__item:hover,
+.anonymous-view__item.is-selected {
+  border-color: var(--bulma-primary);
+}
+
+.anonymous-view__item:focus-visible {
+  outline: 3px solid var(--bulma-link);
+  outline-offset: 2px;
+}
+
+.anonymous-view__thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: #1f2430;
+}
+
+.anonymous-view__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.anonymous-view__duration {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.anonymous-view__name {
+  padding: 0 0.75rem;
+  font-weight: 600;
+}
+
+.anonymous-view__date {
+  padding: 0 0.75rem 0.75rem;
+  font-size: 0.75rem;
+}
