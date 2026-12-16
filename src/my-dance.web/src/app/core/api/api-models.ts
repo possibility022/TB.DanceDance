@@ -216,6 +216,57 @@ export interface SharedVideoItem {
     recordedDateTime?: Date;
 }
 
+export interface CreateAnonymousShareLinkRequest {
+    /** Number of days until the link expires (1-365). Default 30. */
+    expirationDays?: number;
+    /** Optional label, shown only to admins (max 100 characters). */
+    name?: string | undefined;
+}
+
+export interface AnonymousShareLinkResponse {
+    id?: string;
+    groupId?: string | undefined;
+    eventId?: string | undefined;
+    name?: string | undefined;
+    createdByName?: string;
+    createdAt?: Date;
+    expireAt?: Date;
+    revokedAt?: Date | undefined;
+    /** Active / Expired / Revoked. */
+    status?: string;
+}
+
+/** Returned only by the create call: the server keeps just a hash of the token in the url. */
+export interface CreatedAnonymousShareLinkResponse extends AnonymousShareLinkResponse {
+    url?: string;
+}
+
+export interface ListAnonymousShareLinksResponse {
+    links?: AnonymousShareLinkResponse[];
+}
+
+export interface AnonymousShareInfoResponse {
+    /** "Group" or "Event". */
+    targetType?: string;
+    name?: string;
+    expireAt?: Date;
+}
+
+export interface PagedResponseOfAnonymousSharedVideo {
+    items?: AnonymousSharedVideo[];
+    totalCount?: number;
+    pageNumber?: number;
+    pageSize?: number;
+}
+
+export interface AnonymousSharedVideo {
+    videoId?: string;
+    name?: string;
+    recordedDateTime?: Date;
+    duration?: string | undefined;
+    thumbnailUrl?: string | undefined;
+}
+
 export interface AddGroupAdminRequest {
     userId?: string;
 }
