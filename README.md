@@ -61,6 +61,33 @@ The response JSON contains `access_token`. Send it to the API as a bearer token:
 `Authorization: Bearer <access_token>`. A ready-to-run sample lives in
 `src/backend/Application/httpRequests/token.http`.
 
+## Video upload mode (`Upload:Mode`)
+
+By default clients (web and mobile) upload the original video file straight to Blob Storage with a
+SAS URL that the API issues (`POST /api/videos/upload`, `GET /api/videos/upload/{videoId}`). Where
+clients cannot reach Blob Storage but the API can, switch the API to relay uploads:
+
+| Setting (env var) | Default | Meaning |
+|---|---|---|
+| `Upload:Mode` (`Upload__Mode`) | `Direct` | `Direct`: the upload URL is a SAS URL. `ProxyThroughApi`: the upload URL points at the API, which writes what it receives to Blob Storage. |
+| `Upload:PublicBaseUrl` (`Upload__PublicBaseUrl`) | empty | Public address of the API used in proxy upload URLs, e.g. `https://api.example.com`. Empty: the scheme and host of the request asking for the URL. Set it behind a reverse proxy that changes them. |
+| `Upload:MaxProxyRequestBodyBytes` | 4000 MiB | Largest body of one proxied request. Clients send 4 MB blocks. |
+
+Set them as environment variables or in `appsettings.<Environment>.json`. Not in `appsettings.json`:
+`Program.cs` adds that file again after the environment variables, so its values would win.
+
+In `ProxyThroughApi` mode the API returns `https://<api>/api/videos/upload/proxy/<token>` in the
+same `sas` field. That URL answers the part of the Blob REST API the clients' Azure SDK uses (Put
+Block, Put Block List, Put Blob, Get Block List, Get Blob Properties), so the web and mobile apps
+upload to it unchanged, with progress per block and resumable uploads. The request bodies are
+streamed to Blob Storage, never held in memory whole. The token replaces the SAS signature: it names
+the video and the uploader, expires with the URL, and is signed with ASP.NET Core Data Protection.
+API instances behind one address must share the Data Protection key ring, and it must survive
+restarts (the compose file keeps it in the `dataProtectionKeys` volume), otherwise open upload URLs
+stop working and clients have to ask for new ones. Any reverse proxy in front of the API must
+accept request bodies of at least 4 MB (e.g. nginx `client_max_body_size`). After the upload the
+process is the same in both modes: the converter picks up the video once its blob is committed.
+
 ## Mobile App
 
 The mobile app is not included in the docker-compose environment. To run it, you need to open the solution in an IDE (like Rider or Visual Studio) and run the `TB.DanceDance.Mobile` project targeting your desired platform (Android, iOS, etc.).

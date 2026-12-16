@@ -24,9 +24,11 @@ export const BLOCK_BLOB_CLIENT_FACTORY = new InjectionToken<(sasUrl: string) => 
 const BLOCK_BYTES = 4 * 1024 * 1024;
 
 /**
- * Uploads a file directly to Azure Blob Storage using a SAS URL issued by the
- * API. Targets the storage host (not our API), so the OIDC interceptor's
- * secureRoutes does not attach a bearer token.
+ * Uploads a file to Azure Blob Storage using a SAS URL issued by the API. When
+ * the API runs with `Upload:Mode=ProxyThroughApi`, the URL points at the API
+ * instead, which speaks the same blob protocol and relays to storage; nothing
+ * changes here. The SDK sends through `fetch`, not Angular's HttpClient, so the
+ * OIDC interceptor never attaches a bearer token: the URL itself authorizes.
  *
  * Delegates to the Azure SDK's {@link BlockBlobClient.uploadData}, which chunks
  * files into blocks, uploads them in parallel, and commits the block list

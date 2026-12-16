@@ -1,5 +1,6 @@
 ﻿using Application.Extensions;
 using Application.Features.AccessManagement;
+using Application.Features.Videos.UploadProxy;
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
@@ -45,12 +46,15 @@ public class ProduceUploadUrlEndpoint : Endpoint<ProduceUploadUrlRequest, Produc
 {
     private readonly IAccessService accessService;
     private readonly IVideoService videoService;
+    private readonly IUploadUrlProvider uploadUrls;
     private readonly ILogger<ProduceUploadUrlEndpoint> logger;
 
-    public ProduceUploadUrlEndpoint(IAccessService accessService, IVideoService videoService, ILogger<ProduceUploadUrlEndpoint> logger)
+    public ProduceUploadUrlEndpoint(IAccessService accessService, IVideoService videoService,
+        IUploadUrlProvider uploadUrls, ILogger<ProduceUploadUrlEndpoint> logger)
     {
         this.accessService = accessService;
         this.videoService = videoService;
+        this.uploadUrls = uploadUrls;
         this.logger = logger;
     }
 
@@ -108,7 +112,9 @@ public class ProduceUploadUrlEndpoint : Endpoint<ProduceUploadUrlRequest, Produc
         return await Send.OkAsync(
             new ProduceUploadUrlResponse()
             {
-                VideoId = sharedBlob.VideoId, Sas = sharedBlob.Sas.ToString(), ExpireAt = sharedBlob.ExpireAt
+                VideoId = sharedBlob.VideoId,
+                Sas = uploadUrls.GetUploadUrl(sharedBlob, user, HttpContext.Request),
+                ExpireAt = sharedBlob.ExpireAt
             }, ct);
     }
 }
