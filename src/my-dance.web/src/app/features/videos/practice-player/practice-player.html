@@ -16,6 +16,7 @@
     (play)="onPlay()"
     (pause)="onPause()"
     (ended)="onEnded()"
+    (seeking)="onSeeking()"
     (waiting)="onWaiting()"
     (canplay)="onCanPlay()"
     (playing)="onCanPlay()"
@@ -26,6 +27,13 @@
   >
     Your browser doesn’t support embedded video.
   </video>
+  @if (loopWait().waiting) {
+    <div class="overlay is-countdown">
+      <p class="count" aria-hidden="true">{{ loopWait().secondsLeft }}</p>
+      <p>Next repeat in {{ loopWait().secondsLeft }} s</p>
+      <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
+    </div>
+  }
   @if (failed()) {
     <div class="overlay" role="alert">
       <p>We couldn’t play this recording.</p>
@@ -71,11 +79,11 @@
       <button
         type="button"
         class="play"
-        [attr.aria-label]="playing() ? 'Pause' : 'Play'"
-        [title]="(playing() ? 'Pause' : 'Play') + ' (' + shortcuts.play + ')'"
+        [attr.aria-label]="shownPlaying() ? 'Pause' : 'Play'"
+        [title]="(shownPlaying() ? 'Pause' : 'Play') + ' (' + shortcuts.play + ')'"
         (click)="togglePlay()"
       >
-        <app-icon [name]="playing() ? 'pause' : 'play'" />
+        <app-icon [name]="shownPlaying() ? 'pause' : 'play'" />
       </button>
       <app-tool-button
         icon="frameForward"
@@ -124,11 +132,13 @@
   [enabled]="loopEnabled()"
   [range]="loopRange()"
   [available]="ready()"
+  [pauseSeconds]="loopPause()"
   (enabledChange)="setLoopEnabled($event)"
   (startChange)="setLoopStartAt($event)"
   (endChange)="setLoopEndAt($event)"
   (markStart)="markLoopStart()"
   (markEnd)="markLoopEnd()"
+  (pauseChange)="setLoopPause($event)"
 />
 
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>

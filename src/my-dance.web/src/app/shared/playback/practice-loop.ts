@@ -10,6 +10,13 @@ export const MIN_LOOP_SECONDS = 0.1;
  * frame after the end would show for a moment.
  */
 export const LOOP_END_TOLERANCE = 0.03;
+/** The longest wait before the next repeat, in whole seconds. */
+export const MAX_LOOP_PAUSE_SECONDS = 10;
+/** The waits on offer: none, then every second up to the longest. */
+export const LOOP_PAUSE_CHOICES: readonly number[] = Array.from(
+  { length: MAX_LOOP_PAUSE_SECONDS + 1 },
+  (_, seconds) => seconds,
+);
 
 /** Seconds in the recording. `start` is always before `end`. */
 export interface LoopRange {
@@ -74,6 +81,12 @@ export function isInLoop(time: number, range: LoopRange, tolerance = LOOP_END_TO
   return time >= range.start - tolerance && time < range.end - tolerance;
 }
 
+/** Whole seconds from 0 to MAX_LOOP_PAUSE_SECONDS; 0 for anything that is not a number. */
+export function clampPause(seconds: number): number {
+  if (!Number.isFinite(seconds)) return 0;
+  return clamp(Math.round(seconds), 0, MAX_LOOP_PAUSE_SECONDS);
+}
+
 /** The parts of a <video> element the loop uses. */
 export interface LoopMedia {
   currentTime: number;
@@ -87,39 +100,120 @@ export interface LoopMedia {
 export interface LoopSettings {
   readonly enabled: boolean;
   readonly range: LoopRange;
+  /** Seconds the video stands still at the start of the loop before it plays it again. */
+  readonly pauseSeconds?: number;
 }
 
+/** The wait before the next repeat, for a countdown. */
+export interface LoopWait {
+  readonly waiting: boolean;
+  /** Whole seconds until the loop plays again; 0 when not waiting. */
+  readonly secondsLeft: number;
+}
+
+const NOT_WAITING: LoopWait = { waiting: false, secondsLeft: 0 };
+
 /**
- * Sends playback back to the start of the loop. Feed it the time of every shown frame
- * (requestVideoFrameCallback) or every `timeupdate`, and the `ended` event.
+ * Sends playback back to the start of the loop, after a pause when one is set: the video stands
+ * at the start of the loop and counts down, then plays again. Feed it the time of every shown
+ * frame (requestVideoFrameCallback) or every `timeupdate`, and the `ended` event. Anything the
+ * person does to playback meanwhile should end the wait with `cancelWait()`.
  */
 export class LoopRunner {
   private settings: LoopSettings = { enabled: false, range: { start: 0, end: 0 } };
+  private wait: LoopWait = NOT_WAITING;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly media: LoopMedia) {}
+  constructor(
+    private readonly media: LoopMedia,
+    private readonly waitChanged: (wait: LoopWait) => void = () => undefined,
+  ) {}
 
   get enabled(): boolean {
     return this.settings.enabled;
   }
 
-  configure(settings: LoopSettings): void {
-    this.settings = settings;
+  get waiting(): boolean {
+    return this.wait.waiting;
   }
 
-  /** While playing: starts the loop again at its end. Paused or seeking, nothing moves. */
+  configure(settings: LoopSettings): void {
+    this.settings = settings;
+    if (!settings.enabled) this.cancelWait();
+  }
+
+  /** While playing: starts the loop again at its end. Paused, seeking or waiting, nothing moves. */
   check(time: number): void {
-    if (!this.settings.enabled || this.media.paused || this.media.seeking) return;
+    if (!this.settings.enabled || this.wait.waiting) return;
+    if (this.media.paused || this.media.seeking) return;
     if (shouldRestart(time, this.settings.range)) this.restart();
   }
 
   /** The recording itself ended. A loop that ends there goes on. */
   ended(): void {
-    if (this.settings.enabled) this.restart();
+    if (this.settings.enabled && !this.wait.waiting) this.restart();
+  }
+
+  /** Ends the wait and plays the loop now. */
+  skipWait(): void {
+    if (!this.wait.waiting) return;
+    this.cancelWait();
+    this.media.currentTime = this.settings.range.start;
+    void this.playQuietly();
+  }
+
+  /** Ends the wait and leaves the video where it is, paused. */
+  cancelWait(): void {
+    if (!this.wait.waiting) return;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.setWait(NOT_WAITING);
+  }
+
+  /** For a player that goes away during a wait. */
+  dispose(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  /**
+   * True when a seek to `time` during the wait came from somewhere else than the loop, which
+   * itself only goes to the start.
+   */
+  isForeignSeek(time: number): boolean {
+    return this.wait.waiting && Math.abs(time - this.settings.range.start) > LOOP_END_TOLERANCE;
   }
 
   private restart(): void {
+    const pause = clampPause(this.settings.pauseSeconds ?? 0);
     this.media.currentTime = this.settings.range.start;
-    if (this.media.paused) void this.playQuietly();
+    if (pause === 0) {
+      if (this.media.paused) void this.playQuietly();
+      return;
+    }
+    this.media.pause();
+    this.setWait({ waiting: true, secondsLeft: pause });
+    this.tick();
+  }
+
+  private tick(): void {
+    this.timer = setTimeout(() => {
+      const secondsLeft = this.wait.secondsLeft - 1;
+      if (secondsLeft > 0) {
+        this.setWait({ waiting: true, secondsLeft });
+        this.tick();
+        return;
+      }
+      this.timer = undefined;
+      // Not waiting any more before play(), so its `play` event does not look like the person's.
+      this.setWait(NOT_WAITING);
+      void this.playQuietly();
+    }, 1000);
+  }
+
+  private setWait(wait: LoopWait): void {
+    this.wait = wait;
+    this.waitChanged(wait);
   }
 
   /** A refused play() (autoplay rules) leaves the video paused, which the player shows anyway. */

@@ -31,6 +31,8 @@ import {
   LoopMedia,
   LoopRange,
   LoopRunner,
+  LoopWait,
+  clampPause,
   fitLoop,
   fullRange,
   setLoopEnd,
@@ -58,8 +60,8 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 /**
  * A player for learning steps: its own controls in place of the browser's, a speed between
- * quarter and double, steps of one frame or one second, a part that repeats, and keyboard
- * shortcuts.
+ * quarter and double, steps of one frame or one second, a part that repeats with time to get
+ * ready in between, and keyboard shortcuts.
  */
 @Component({
   selector: 'app-practice-player',
@@ -103,6 +105,11 @@ export class PracticePlayer implements PlayerCommands {
   readonly loopEnabled = signal(false);
   /** The whole recording until a part is chosen. */
   readonly loopRange = signal<LoopRange>({ start: 0, end: 0 });
+  /** Seconds between repeats. Stays for the next recording, like the speed. */
+  readonly loopPause = signal(0);
+  readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
+  /** During the pause between repeats the video stands, but the loop goes on. */
+  readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
   /** Where the loop is on the position slider, in percent. */
   readonly loopMark = computed(() => {
     const duration = this.duration();
@@ -116,7 +123,10 @@ export class PracticePlayer implements PlayerCommands {
     () => `${formatTime(this.time())} of ${formatTime(this.duration())}`,
   );
 
-  private readonly loop = new LoopRunner(lazyMedia(() => this.video));
+  private readonly loop = new LoopRunner(
+    lazyMedia(() => this.video),
+    (wait) => this.onLoopWait(wait),
+  );
   private frameRequest: number | null = null;
   private lastFrame: FrameReport | null = null;
   private bufferingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -137,6 +147,7 @@ export class PracticePlayer implements PlayerCommands {
       );
     });
     inject(DestroyRef).onDestroy(() => {
+      this.loop.dispose();
       this.stopWatchingFrames();
       clearTimeout(this.bufferingTimer);
     });
@@ -149,6 +160,11 @@ export class PracticePlayer implements PlayerCommands {
   // --- Commands ---
 
   togglePlay(): void {
+    // Pause during the pause between repeats: the loop stops.
+    if (this.loop.waiting) {
+      this.loop.cancelWait();
+      return;
+    }
     const video = this.video;
     if (video.paused || video.ended) void this.play();
     else video.pause();
@@ -156,6 +172,7 @@ export class PracticePlayer implements PlayerCommands {
 
   seekTo(time: number): void {
     if (!this.ready() || !Number.isFinite(time)) return;
+    this.loop.cancelWait();
     const target = Math.min(this.duration(), Math.max(0, time));
     this.video.currentTime = target;
     this.time.set(target);
@@ -237,14 +254,26 @@ export class PracticePlayer implements PlayerCommands {
 
   setLoopStartAt(time: number): void {
     if (!this.ready()) return;
+    this.loop.cancelWait();
     this.loopRange.set(setLoopStart(this.loopRange(), time, this.duration()));
     this.setLoopEnabled(true);
   }
 
   setLoopEndAt(time: number): void {
     if (!this.ready()) return;
+    this.loop.cancelWait();
     this.loopRange.set(setLoopEnd(this.loopRange(), time, this.duration()));
     this.setLoopEnabled(true);
+  }
+
+  setLoopPause(seconds: number): void {
+    this.loopPause.set(clampPause(seconds));
+    this.syncLoop();
+  }
+
+  /** Plays the next repeat now instead of at the end of the countdown. */
+  skipWait(): void {
+    this.loop.skipWait();
   }
 
   markLoopStart(): void {
@@ -295,6 +324,8 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onPlay(): void {
+    // Played from somewhere else, as the iPhone's full screen player: the person goes on now.
+    this.loop.cancelWait();
     this.playing.set(true);
     this.failed.set(false);
     this.watchFrames();
@@ -309,6 +340,10 @@ export class PracticePlayer implements PlayerCommands {
   onEnded(): void {
     this.onPause();
     this.loop.ended();
+  }
+
+  onSeeking(): void {
+    if (this.loop.isForeignSeek(this.video.currentTime)) this.loop.cancelWait();
   }
 
   onWaiting(): void {
@@ -377,7 +412,17 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   private syncLoop(): void {
-    this.loop.configure({ enabled: this.loopEnabled(), range: this.loopRange() });
+    this.loop.configure({
+      enabled: this.loopEnabled(),
+      range: this.loopRange(),
+      pauseSeconds: this.loopPause(),
+    });
+  }
+
+  private onLoopWait(wait: LoopWait): void {
+    const started = wait.waiting && !this.loopWait().waiting;
+    this.loopWait.set(wait);
+    if (started) this.announce(`Pause. Next repeat in ${wait.secondsLeft} seconds`);
   }
 
   private loopText(): string {

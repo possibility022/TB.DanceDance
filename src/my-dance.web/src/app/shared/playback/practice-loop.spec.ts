@@ -1,8 +1,12 @@
 import {
   LOOP_END_TOLERANCE,
+  LOOP_PAUSE_CHOICES,
   LoopMedia,
   LoopRunner,
+  LoopWait,
+  MAX_LOOP_PAUSE_SECONDS,
   MIN_LOOP_SECONDS,
+  clampPause,
   fitLoop,
   fullRange,
   isInLoop,
@@ -226,5 +230,113 @@ describe('LoopRunner', () => {
     runner.ended();
     await Promise.resolve();
     expect(media.paused).toBe(true);
+  });
+});
+
+describe('clampPause', () => {
+  it.each([
+    [0, 0],
+    [3, 3],
+    [2.6, 3],
+    [-1, 0],
+    [42, MAX_LOOP_PAUSE_SECONDS],
+    [NaN, 0],
+  ])('%s becomes %s', (seconds, expected) => {
+    expect(clampPause(seconds)).toBe(expected);
+  });
+
+  it('offers every whole second up to the longest wait', () => {
+    expect(LOOP_PAUSE_CHOICES[0]).toBe(0);
+    expect(LOOP_PAUSE_CHOICES.at(-1)).toBe(MAX_LOOP_PAUSE_SECONDS);
+    expect(LOOP_PAUSE_CHOICES).toHaveLength(MAX_LOOP_PAUSE_SECONDS + 1);
+  });
+});
+
+describe('LoopRunner with a pause', () => {
+  let media: FakeMedia;
+  let waits: LoopWait[];
+  let runner: LoopRunner;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    media = new FakeMedia();
+    waits = [];
+    runner = new LoopRunner(media, (wait) => waits.push(wait));
+    runner.configure({ enabled: true, range: { start: 2, end: 5 }, pauseSeconds: 3 });
+    media.paused = false;
+    media.currentTime = 5;
+    runner.check(5);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('stands still at the start of the loop and counts down', () => {
+    expect(media.pause).toHaveBeenCalled();
+    expect(media.currentTime).toBe(2);
+    expect(runner.waiting).toBe(true);
+    expect(waits.at(-1)).toEqual({ waiting: true, secondsLeft: 3 });
+    vi.advanceTimersByTime(1000);
+    expect(waits.at(-1)).toEqual({ waiting: true, secondsLeft: 2 });
+    vi.advanceTimersByTime(1000);
+    expect(waits.at(-1)).toEqual({ waiting: true, secondsLeft: 1 });
+    expect(media.play).not.toHaveBeenCalled();
+  });
+
+  it('plays the loop again when the countdown is over', () => {
+    vi.advanceTimersByTime(3000);
+    expect(waits.at(-1)).toEqual({ waiting: false, secondsLeft: 0 });
+    expect(runner.waiting).toBe(false);
+    expect(media.play).toHaveBeenCalledTimes(1);
+    expect(media.paused).toBe(false);
+  });
+
+  it('does not start a second wait while it waits', () => {
+    media.paused = false;
+    runner.check(5);
+    runner.ended();
+    expect(waits.filter((wait) => wait.secondsLeft === 3)).toHaveLength(1);
+  });
+
+  it('stops waiting, paused, when cancelled', () => {
+    runner.cancelWait();
+    vi.advanceTimersByTime(5000);
+    expect(runner.waiting).toBe(false);
+    expect(media.play).not.toHaveBeenCalled();
+    expect(media.paused).toBe(true);
+  });
+
+  it('plays at once when the wait is skipped', () => {
+    media.currentTime = 2.2;
+    runner.skipWait();
+    expect(media.currentTime).toBe(2);
+    expect(media.play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(media.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting when the loop is turned off', () => {
+    runner.configure({ enabled: false, range: { start: 2, end: 5 }, pauseSeconds: 3 });
+    vi.advanceTimersByTime(5000);
+    expect(runner.waiting).toBe(false);
+    expect(media.play).not.toHaveBeenCalled();
+  });
+
+  it('tells its own seek to the start from a seek somewhere else', () => {
+    expect(runner.isForeignSeek(2)).toBe(false);
+    expect(runner.isForeignSeek(4)).toBe(true);
+    runner.cancelWait();
+    expect(runner.isForeignSeek(4)).toBe(false);
+  });
+
+  it('waits after the recording itself ended too', () => {
+    runner.cancelWait();
+    media.paused = true;
+    runner.ended();
+    expect(runner.waiting).toBe(true);
+  });
+
+  it('forgets its timer when disposed', () => {
+    runner.dispose();
+    vi.advanceTimersByTime(5000);
+    expect(media.play).not.toHaveBeenCalled();
   });
 });

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { LoopRange } from '../../../shared/playback/practice-loop';
+import { LOOP_PAUSE_CHOICES, LoopRange } from '../../../shared/playback/practice-loop';
 import { TimeField } from '../../../shared/ui/time-field/time-field';
 import { PLAYER_SHORTCUTS } from './player-shortcuts';
 
 let nextId = 0;
 
-/** Which part repeats: on or off, and where it starts and ends. */
+/** Which part repeats: on or off, where it starts and ends, and the pause between repeats. */
 @Component({
   selector: 'app-loop-panel',
   imports: [TimeField],
@@ -44,6 +44,18 @@ let nextId = 0;
           (changed)="endChange.emit($event)"
           (atPlayhead)="markEnd.emit()"
         />
+        <div class="pause">
+          <label [for]="id + '-pause'">Pause between repeats</label>
+          <div class="select is-small">
+            <select [id]="id + '-pause'" (change)="choosePause($any($event.target).value)">
+              @for (seconds of pauseChoices; track seconds) {
+                <option [value]="seconds" [selected]="seconds === pauseSeconds()">
+                  {{ seconds === 0 ? 'No pause' : seconds + ' s' }}
+                </option>
+              }
+            </select>
+          </div>
+        </div>
       </div>
     </fieldset>
   `,
@@ -85,8 +97,24 @@ let nextId = 0;
     }
     .times {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 12rem));
+      grid-template-columns: repeat(3, minmax(0, 12rem));
       gap: 0.75rem;
+    }
+    .pause label {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 0.8125rem;
+    }
+    @media (pointer: coarse) {
+      .pause .select.is-small select {
+        height: 2.5rem;
+        font-size: 1rem;
+      }
+    }
+    @media (max-width: 599px) {
+      .times {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     @media (max-width: 359px) {
       .times {
@@ -100,19 +128,28 @@ export class LoopPanel {
   readonly range = input.required<LoopRange>();
   /** False until the length of the recording is known. */
   readonly available = input(true);
+  readonly pauseSeconds = input(0);
   readonly enabledChange = output<boolean>();
   readonly startChange = output<number>();
   readonly endChange = output<number>();
   readonly markStart = output<void>();
   readonly markEnd = output<void>();
+  readonly pauseChange = output<number>();
 
   readonly id = `loop-panel-${nextId++}`;
   readonly shortcuts = PLAYER_SHORTCUTS;
+  readonly pauseChoices = LOOP_PAUSE_CHOICES;
   readonly summary = computed(() => {
     const { start, end } = this.range();
     const length = `${(Math.round((end - start) * 10) / 10).toFixed(1)} s`;
+    const pause = this.pauseSeconds();
+    const between = pause > 0 ? `, with ${pause} s to get ready between repeats` : '';
     return this.enabled()
-      ? `Repeats ${length} over and over.`
-      : `Off. Turn it on to repeat ${length} over and over.`;
+      ? `Repeats ${length} over and over${between}.`
+      : `Off. Turn it on to repeat ${length} over and over${between}.`;
   });
+
+  choosePause(value: string): void {
+    this.pauseChange.emit(Number(value));
+  }
 }
