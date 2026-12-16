@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { Clip, ProjectSource } from '../../model/project';
 import { clipDuration, formatTime } from '../../model/timeline';
 import { EditorSession } from '../editor-session';
-import { TimeField } from '../shared/time-field';
+import { TimeField } from '../../../../shared/ui/time-field/time-field';
 import { PanelSection } from './panel-section';
 
 @Component({

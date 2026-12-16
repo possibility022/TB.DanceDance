@@ -10,7 +10,7 @@ import {
 } from '../../model/project';
 import { EditorSession } from '../editor-session';
 import { Choice, ChoiceOption } from '../shared/choice';
-import { TimeField } from '../shared/time-field';
+import { TimeField } from '../../../../shared/ui/time-field/time-field';
 
 const POSITIONS: readonly ChoiceOption<CaptionPosition>[] = [
   { value: 'top', label: 'Top' },

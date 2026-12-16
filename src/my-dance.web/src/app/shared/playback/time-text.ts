@@ -1,3 +1,16 @@
+/** Times as people read and type them. Plain TypeScript without Angular. */
+
+/** "m:ss.d", or "h:mm:ss.d" from one hour. Rounds down, like a clock. */
+export function formatTime(seconds: number): string {
+  // The small addition keeps 2.3 from showing as 2.2.
+  const tenths = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds * 10 + 1e-5)) : 0;
+  const whole = Math.floor(tenths / 10);
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor(whole / 60) % 60;
+  const rest = `${String(whole % 60).padStart(2, '0')}.${tenths % 10}`;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`;
+}
+
 /** Understands "83.5", "1:23.5" and "1:02:03.5". Null when the text is not a time. */
 export function parseTime(text: string): number | null {
   const match = /^(?:(?:(\d+):)?(\d+):)?(\d+(?:[.,]\d*)?)$/.exec(text.trim());

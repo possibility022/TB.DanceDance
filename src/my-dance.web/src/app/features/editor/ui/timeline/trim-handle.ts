@@ -10,7 +10,7 @@ import {
 import { Clip, MIN_CLIP_SECONDS, ProjectSource } from '../../model/project';
 import { clipDuration, formatTime, frameDuration } from '../../model/timeline';
 import { EditorSession } from '../editor-session';
-import { formatExactTime } from '../shared/time-text';
+import { formatExactTime } from '../../../../shared/playback/time-text';
 import { TimelineView } from './timeline-view';
 
 interface Drag {

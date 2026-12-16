@@ -1,4 +1,5 @@
 ﻿using Application.Extensions;
+using Application.Features.Videos.UploadProxy;
 using FastEndpoints;
 using TB.DanceDance.API.Contracts.Features.Videos;
 using Void = FastEndpoints.Void;
@@ -6,16 +7,18 @@ using Void = FastEndpoints.Void;
 namespace Application.Features.Videos.Endpoints.Videos;
 
 /// <summary>
-/// Gives the uploader of a video a new upload SAS for its source blob, so an interrupted upload can be
-/// resumed. Only the uploader gets one, and only until the video is converted.
+/// Gives the uploader of a video a new upload URL for its source blob (a SAS, or a proxy URL in
+/// Upload:Mode = ProxyThroughApi), so an interrupted upload can be resumed. Only the uploader gets one, and only until the video is converted.
 /// </summary>
 public class RefreshUploadUrlEndpoint : EndpointWithoutRequest<RefreshUploadUrlResponse>
 {
     private readonly IVideoService videoService;
+    private readonly IUploadUrlProvider uploadUrls;
 
-    public RefreshUploadUrlEndpoint(IVideoService videoService)
+    public RefreshUploadUrlEndpoint(IVideoService videoService, IUploadUrlProvider uploadUrls)
     {
         this.videoService = videoService;
+        this.uploadUrls = uploadUrls;
     }
 
     public override void Configure()
@@ -46,7 +49,9 @@ public class RefreshUploadUrlEndpoint : EndpointWithoutRequest<RefreshUploadUrlR
         return await Send.OkAsync(
             new RefreshUploadUrlResponse()
             {
-                Sas = upload.Sas.ToString(), VideoId = upload.VideoId, ExpireAt = upload.ExpireAt
+                Sas = uploadUrls.GetUploadUrl(upload, user, HttpContext.Request),
+                VideoId = upload.VideoId,
+                ExpireAt = upload.ExpireAt
             }, ct);
     }
 }

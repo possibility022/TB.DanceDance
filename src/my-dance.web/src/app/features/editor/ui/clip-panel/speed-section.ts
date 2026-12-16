@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import { PLAYBACK_RATE_PRESETS, rateLabel } from '../../../../shared/playback/playback-rate';
 import { Clip, MAX_SPEED, MIN_SPEED } from '../../model/project';
 import { EditorSession } from '../editor-session';
 import { Choice } from '../shared/choice';
 import { speedLabel } from '../timeline/clip-summary';
 import { PanelSection } from './panel-section';
 
-const PRESETS = [0.25, 0.5, 0.75, 1, 1.5, 2].map((value) => ({ value, label: `${value}x` }));
+const PRESETS = PLAYBACK_RATE_PRESETS.map((value) => ({ value, label: rateLabel(value) }));
 
 @Component({
   selector: 'app-speed-section',

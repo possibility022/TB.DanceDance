@@ -1,13 +1,15 @@
 /** The editable document. Plain JSON: it is stored as a draft and posted to the export worker. */
 
+import { MAX_PLAYBACK_RATE, MIN_PLAYBACK_RATE } from '../../../shared/playback/playback-rate';
+
 export type AspectRatio = '16:9' | '9:16' | '1:1' | '4:3';
 export type Rotation = 0 | 90 | 180 | 270;
 export type CaptionPosition = 'top' | 'middle' | 'bottom';
 export type CaptionSize = 'small' | 'medium' | 'large';
 
 export const MIN_CLIP_SECONDS = 0.1;
-export const MIN_SPEED = 0.25;
-export const MAX_SPEED = 2;
+export const MIN_SPEED = MIN_PLAYBACK_RATE;
+export const MAX_SPEED = MAX_PLAYBACK_RATE;
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 4;
 export const MAX_CAPTION_LENGTH = 200;

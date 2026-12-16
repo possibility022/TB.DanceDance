@@ -1,0 +1,158 @@
+<div class="stage">
+  <video
+    #video
+    class="video"
+    playsinline
+    controlsList="nodownload"
+    preload="metadata"
+    [src]="src()"
+    [attr.poster]="poster()"
+    [attr.aria-label]="label() || null"
+    (click)="togglePlay()"
+    (contextmenu)="$event.preventDefault()"
+    (loadedmetadata)="onMetadata()"
+    (durationchange)="onMetadata()"
+    (timeupdate)="onTimeUpdate()"
+    (play)="onPlay()"
+    (pause)="onPause()"
+    (ended)="onEnded()"
+    (seeking)="onSeeking()"
+    (waiting)="onWaiting()"
+    (canplay)="onCanPlay()"
+    (playing)="onCanPlay()"
+    (seeked)="onCanPlay()"
+    (error)="onError()"
+    (ratechange)="onRateChange()"
+    (volumechange)="onVolumeChange()"
+  >
+    Your browser doesn’t support embedded video.
+  </video>
+  @if (loopWait().waiting) {
+    <div class="overlay is-countdown">
+      <p class="count" aria-hidden="true">{{ loopWait().secondsLeft }}</p>
+      <p>Next repeat in {{ loopWait().secondsLeft }} s</p>
+      <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
+    </div>
+  }
+  @if (failed()) {
+    <div class="overlay" role="alert">
+      <p>We couldn’t play this recording.</p>
+      <button type="button" class="button is-small" (click)="retry()">Try again</button>
+    </div>
+  } @else if (buffering()) {
+    <div class="overlay is-waiting" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="is-sr-only">Loading</span>
+    </div>
+  }
+</div>
+
+<div class="controls">
+  <input
+    class="position"
+    type="range"
+    aria-label="Position"
+    min="0"
+    step="0.01"
+    [max]="duration()"
+    [value]="time()"
+    [disabled]="!ready()"
+    [attr.aria-valuetext]="positionText()"
+    (input)="seekTo($any($event.target).valueAsNumber)"
+    (keydown)="onSliderKeydown($event)"
+  />
+  <div class="loop-strip" aria-hidden="true">
+    @if (loopMark(); as mark) {
+      <span class="loop-part" [style.left.%]="mark.left" [style.width.%]="mark.width"></span>
+    }
+  </div>
+
+  <div class="bar">
+    <div class="transport" role="group" aria-label="Playback">
+      <app-tool-button
+        icon="frameBack"
+        label="One frame back"
+        [shortcut]="shortcuts.frame"
+        [unavailable]="!ready()"
+        (pressed)="stepFrames(-1)"
+      />
+      <button
+        type="button"
+        class="play"
+        [attr.aria-label]="shownPlaying() ? 'Pause' : 'Play'"
+        [title]="(shownPlaying() ? 'Pause' : 'Play') + ' (' + shortcuts.play + ')'"
+        (click)="togglePlay()"
+      >
+        <app-icon [name]="shownPlaying() ? 'pause' : 'play'" />
+      </button>
+      <app-tool-button
+        icon="frameForward"
+        label="One frame forward"
+        [shortcut]="shortcuts.frame"
+        [unavailable]="!ready()"
+        (pressed)="stepFrames(1)"
+      />
+      <p class="clock">
+        <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
+        <span class="total">/ {{ formatTime(duration()) }}</span>
+      </p>
+    </div>
+
+    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
+
+    <div class="extras">
+      <app-tool-button
+        icon="loop"
+        label="Loop"
+        [shortcut]="shortcuts.loop"
+        [toggled]="loopEnabled()"
+        [unavailable]="!ready()"
+        (pressed)="toggleLoop()"
+      />
+      <app-tool-button
+        [icon]="muted() ? 'muted' : 'volume'"
+        [label]="muted() ? 'Sound on' : 'Sound off'"
+        [shortcut]="shortcuts.mute"
+        (pressed)="toggleMute()"
+      />
+      @if (canFullscreen()) {
+        <app-tool-button
+          [icon]="fullscreen() ? 'exitFullscreen' : 'fullscreen'"
+          [label]="fullscreen() ? 'Leave full screen' : 'Full screen'"
+          [shortcut]="shortcuts.fullscreen"
+          (pressed)="toggleFullscreen()"
+        />
+      }
+    </div>
+  </div>
+</div>
+
+<app-loop-panel
+  class="loop-panel"
+  [enabled]="loopEnabled()"
+  [range]="loopRange()"
+  [available]="ready()"
+  [pauseSeconds]="loopPause()"
+  (enabledChange)="setLoopEnabled($event)"
+  (startChange)="setLoopStartAt($event)"
+  (endChange)="setLoopEndAt($event)"
+  (markStart)="markLoopStart()"
+  (markEnd)="markLoopEnd()"
+  (pauseChange)="setLoopPause($event)"
+/>
+
+<p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
+
+<details class="shortcuts">
+  <summary>Keyboard shortcuts</summary>
+  <dl>
+    @for (item of shortcutList; track item.text) {
+      <div>
+        <dt>{{ item.text }}</dt>
+        <dd>
+          <kbd>{{ item.keys }}</kbd>
+        </dd>
+      </div>
+    }
+  </dl>
+</details>

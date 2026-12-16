@@ -24,6 +24,7 @@ import { CommentResponse, VideoInformation } from '../../core/api/api-models';
 import { CommentEdit, CommentReport, CommentsSection } from '../comments/comments-section';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { VideoList } from '../../shared/ui/video-list/video-list';
+import { PracticePlayer } from './practice-player/practice-player';
 
 export type SidebarTab = 'comments' | 'recordings';
 
@@ -32,18 +33,9 @@ const SIBLINGS_PAGE_SIZE = 100;
 
 @Component({
   selector: 'app-video-player',
-  imports: [RouterLink, LongDatePipe, CommentsSection, VideoList],
+  imports: [RouterLink, LongDatePipe, CommentsSection, VideoList, PracticePlayer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './video-player.html',
-  styles: `
-    /* Same placeholder fallback as video cards: visible behind the poster/frame
-       until either loads, so there's no black flash before metadata resolves. */
-    .video-player__video {
-      background:
-        radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.34), transparent 24%),
-        linear-gradient(135deg, #20314f 0%, #2f6f73 56%, #f0b35a 100%);
-    }
-  `,
 })
 export class VideoPlayer {
   /** Bound from the route `:blobId` param via withComponentInputBinding(). */

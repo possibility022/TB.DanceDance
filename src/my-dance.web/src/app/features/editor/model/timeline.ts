@@ -2,6 +2,9 @@
 
 import { AspectRatio, Caption, Clip, EditorProject, OutputSettings } from './project';
 
+/** It used to live here; the video player shows the same clock. */
+export { formatTime } from '../../../shared/playback/time-text';
+
 export interface TimelineEntry {
   readonly clip: Clip;
   readonly index: number;
@@ -85,17 +88,6 @@ export function outputSize(output: OutputSettings): { width: number; height: num
 
 export function frameDuration(output: OutputSettings): number {
   return 1 / output.fps;
-}
-
-/** "m:ss.d", or "h:mm:ss.d" from one hour. Rounds down, like a clock. */
-export function formatTime(seconds: number): string {
-  // The small addition keeps 2.3 from showing as 2.2.
-  const tenths = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds * 10 + 1e-5)) : 0;
-  const whole = Math.floor(tenths / 10);
-  const h = Math.floor(whole / 3600);
-  const m = Math.floor(whole / 60) % 60;
-  const rest = `${String(whole % 60).padStart(2, '0')}.${tenths % 10}`;
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`;
 }
 
 function toEven(value: number): number {

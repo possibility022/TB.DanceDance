@@ -41,6 +41,7 @@ public static class ApiRoutes
         public const string Delete = $"{Base}/{{videoId:guid}}";
         public const string GetUploadUrl = $"{Base}/upload";
         public const string RefreshUploadUrl = $"{Base}/upload/{{videoId:guid}}";
+        public const string UploadProxy = $"{Base}/upload/proxy/{{token}}";
         public const string UpdateCommentSettings = $"{Base}/{{videoId:guid}}/comment-settings";
     }
 
