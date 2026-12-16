@@ -110,7 +110,7 @@ Angular 22, standalone components, signals, zoneless, OnPush. See `src/my-dance.
 - OIDC is configured in `src/app/core/auth/` via `angular-auth-oidc-client` (Authorization Code + PKCE, refresh-token renew); the bearer token is attached by the library's `authInterceptor` (secureRoutes = API base URL).
 - `src/app/core/api/` holds the typed API layer: `ApiClient` (base URL from runtime config) plus one service per capability area (videos, groups, events, comments, sharing, access, upload). Models mirror the backend schema in `api-models.ts`.
 - Per-environment config is loaded at runtime from `config.json` (`ConfigService` + `APP_INITIALIZER`); localhost defaults apply when absent.
-- Routing is in `src/app/app.routes.ts` (lazy, functional guards). Stable URLs: `/callback` and `/shared/:linkId`.
+- Routing is in `src/app/app.routes.ts` (lazy, functional guards). Stable URLs: `/callback`, `/shared/:linkId` and `/view/:token` (anonymous group/event links, `specs/014-anonymous-share-links/`).
 - The video editor (`src/app/features/editor/`, spec in `specs/013-video-editor/`) runs entirely in the browser: no backend code, drafts in IndexedDB.
   Its `model/`, `media/`, `audio/` and `render/` folders stay free of Angular services and components, because the export worker uses them too.
 
