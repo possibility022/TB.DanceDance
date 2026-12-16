@@ -129,14 +129,7 @@ export class AnonymousView implements OnInit {
   play(video: AnonymousSharedVideo): void {
     this.selected.set(video);
     // Take keyboard and screen reader users to the player that just appeared above the list.
-    afterNextRender(
-      () => {
-        const title = this.playerTitle()?.nativeElement;
-        title?.focus();
-        title?.scrollIntoView?.({ block: 'start' });
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.playerTitle()?.nativeElement.focus(), { injector: this.injector });
   }
 
   duration(video: AnonymousSharedVideo): string {
