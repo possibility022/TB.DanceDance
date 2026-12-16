@@ -75,19 +75,7 @@
   </header>
 
   @if (streamUrl(); as src) {
-    <video
-      class="is-block video-player__video"
-      style="width: 100%; max-height: 70vh"
-      controls
-      controlsList="nodownload"
-      preload="metadata"
-      [src]="src"
-      [attr.poster]="posterUrl()"
-      [attr.aria-label]="'Recording: ' + video.name"
-      (contextmenu)="$event.preventDefault()"
-    >
-      Your browser doesn’t support embedded video.
-    </video>
+    <app-practice-player [src]="src" [poster]="posterUrl()" [label]="'Recording: ' + video.name" />
   } @else {
     <div class="notification is-warning is-light">
       This recording is still processing and isn’t playable yet. Check back shortly.

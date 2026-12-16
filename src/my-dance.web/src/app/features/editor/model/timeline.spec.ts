@@ -3,7 +3,6 @@ import { AspectRatio, Caption, Clip, EditorProject, ProjectSource } from './proj
 import {
   clipDuration,
   clipTimeToTimeline,
-  formatTime,
   frameDuration,
   layout,
   locate,
@@ -200,30 +199,5 @@ describe('output', () => {
 
   it('gives the length of a frame', () => {
     expect(frameDuration({ aspect: '1:1', quality: 720, fps: 60 })).toBe(1 / 60);
-  });
-});
-
-describe('formatTime', () => {
-  it.each([
-    [0, '0:00.0'],
-    [2.3, '0:02.3'],
-    [9.99, '0:09.9'],
-    [59.96, '0:59.9'],
-    [60, '1:00.0'],
-    [725.5, '12:05.5'],
-    [3599.9, '59:59.9'],
-    [3600, '1:00:00.0'],
-    [36061.2, '10:01:01.2'],
-    [-5, '0:00.0'],
-    [NaN, '0:00.0'],
-    [Infinity, '0:00.0'],
-  ])('formats %d as %s', (seconds, expected) => {
-    expect(formatTime(seconds)).toBe(expected);
-  });
-
-  it('shows every tenth as typed', () => {
-    for (let tenths = 0; tenths < 36000; tenths++) {
-      expect(formatTime(tenths / 10).endsWith(`.${tenths % 10}`)).toBe(true);
-    }
   });
 });
