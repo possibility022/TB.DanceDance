@@ -15,6 +15,7 @@ public static class VideosModule
             // the key ring (the API container persists it in /home/app/.aspnet/DataProtection-Keys).
             services.AddDataProtection();
             services.AddSingleton<IUploadProxyTokenService, UploadProxyTokenService>();
+            services.AddSingleton<IUploadUrlProvider, UploadUrlProvider>();
 
             services.AddScoped<IVideoService, VideoService>();
             services.AddScoped<IVideoUploaderService, VideoUploaderService>();
