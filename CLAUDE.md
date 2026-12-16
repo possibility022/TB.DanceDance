@@ -122,7 +122,7 @@ Angular 22, standalone components, signals, zoneless, OnPush. See `src/my-dance.
 
 ### Video Processing Pipeline
 
-1. Client uploads directly to Azure Blob Storage (SAS URL provided by API).
+1. Client uploads directly to Azure Blob Storage (SAS URL provided by API). With `Upload:Mode=ProxyThroughApi` the URL points at the API instead (`UploadProxyEndpoint`, which speaks the Blob REST subset the SDKs use and relays to storage); clients don't change. See README.
 2. API records a pending conversion job in the database.
 3. Converter daemon polls the API, downloads the blob, runs FFmpeg, uploads the result, and marks the job complete.
 
