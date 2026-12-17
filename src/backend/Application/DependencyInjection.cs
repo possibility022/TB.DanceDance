@@ -1,4 +1,5 @@
 using Application.Features.AccessManagement;
+using Application.Features.AnonymousSharing;
 using Application.Features.Events;
 using Application.Features.Invites;
 using Application.Features.Sharing;
@@ -40,6 +41,7 @@ public static class DependencyInjection
             services.AddVideosFeature();
             services.AddCompetitionsFeature();
             services.AddInvitesFeature();
+            services.AddAnonymousSharingFeature();
 
             // FastEndpoints discovery. The endpoint classes live in this (Application) assembly, so
             // point discovery at it explicitly rather than relying on AppDomain scanning.

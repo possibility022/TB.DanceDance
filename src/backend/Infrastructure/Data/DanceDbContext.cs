@@ -35,6 +35,7 @@ public class DanceDbContext : DbContext, IApplicationContext
     public DbSet<Comment> Comments { get; set; }
     public DbSet<Competition> Competitions { get; set; }
     public DbSet<InviteLink> InviteLinks { get; set; }
+    public DbSet<AnonymousShareLink> AnonymousShareLinks { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -275,6 +276,55 @@ public class DanceDbContext : DbContext, IApplicationContext
             .WithMany()
             .HasForeignKey(r => r.RedeemedByUserId)
             .IsRequired(false);
+
+        // Anonymous share link configuration (same schema as SharedLink/InviteLink). The check
+        // constraint also caps the lifetime at the one-year hard limit; hours rather than days so
+        // daylight saving time in the session time zone can't shift the bound.
+        modelBuilder.Entity<AnonymousShareLink>()
+            .ToTable("AnonymousShareLinks", Schemas.Access, t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_AnonymousShareLinks_GroupOrEvent",
+                    "(\"GroupId\" IS NOT NULL) <> (\"EventId\" IS NOT NULL)");
+                t.HasCheckConstraint(
+                    "CK_AnonymousShareLinks_Lifetime",
+                    "\"ExpireAt\" > \"CreatedAt\" AND \"ExpireAt\" <= \"CreatedAt\" + INTERVAL '8760 hours'");
+            });
+
+        modelBuilder.Entity<AnonymousShareLink>()
+            .Property(l => l.TokenHash)
+            .HasMaxLength(64)
+            .IsRequired();
+
+        modelBuilder.Entity<AnonymousShareLink>()
+            .HasIndex(l => l.TokenHash)
+            .IsUnique();
+
+        modelBuilder.Entity<AnonymousShareLink>()
+            .Property(l => l.Name)
+            .HasMaxLength(AnonymousShareLink.MaxNameLength)
+            .IsRequired(false);
+
+        // Deleting the target group/event removes its links.
+        modelBuilder.Entity<AnonymousShareLink>()
+            .HasOne(l => l.Group)
+            .WithMany()
+            .HasForeignKey(l => l.GroupId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<AnonymousShareLink>()
+            .HasOne(l => l.Event)
+            .WithMany()
+            .HasForeignKey(l => l.EventId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<AnonymousShareLink>()
+            .HasOne(l => l.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(l => l.CreatedBy)
+            .IsRequired();
 
         base.OnModelCreating(modelBuilder);
     }

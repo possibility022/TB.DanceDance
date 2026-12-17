@@ -22,6 +22,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/sharing/shared-link-viewer').then((m) => m.SharedLinkViewer),
   },
+  {
+    // Stable public URL — read-only links to a whole group's/event's recordings, for people
+    // without an account. Deliberately NO auth guard.
+    path: 'view/:token',
+    title: 'Shared recordings · Dance Dance',
+    loadComponent: () =>
+      import('./features/anonymous-links/anonymous-view').then((m) => m.AnonymousView),
+  },
 
   // --- Authenticated ---
   {

@@ -30,6 +30,15 @@ describe('buildShareMessage', () => {
     );
   });
 
+  it('builds messages for a group/event recordings link with and without a title', () => {
+    expect(buildShareMessage('recordings', 'Beginners', url)).toBe(
+      `Hey! I'm sharing the recordings of “Beginners” with you. Watch them here, no account needed:\n${url}`,
+    );
+    expect(buildShareMessage('recordings', undefined, url)).toBe(
+      `Hey! I'm sharing some recordings with you. Watch them here, no account needed:\n${url}`,
+    );
+  });
+
   it('builds event invite messages with and without a title', () => {
     expect(buildShareMessage('event', 'Summer Camp 2026', url)).toBe(
       `Hey! I'd like to invite you to “Summer Camp 2026”. Join using this link:\n${url}`,

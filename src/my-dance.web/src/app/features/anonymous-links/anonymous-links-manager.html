@@ -1,0 +1,123 @@
+<section class="box" [attr.aria-labelledby]="idPrefix() + '-title'">
+  <h2 class="title is-5" [id]="idPrefix() + '-title'">Links for people without an account</h2>
+  <p class="block">
+    Anyone with such a link can watch all recordings of this {{ target() }} without signing in. They
+    can't comment, edit anything or see who is in the {{ target() }}. For security the full link is
+    shown only once, right after you create it.
+  </p>
+
+  <form [formGroup]="form" (ngSubmit)="create()">
+    <div class="field is-grouped is-grouped-multiline">
+      <div class="control">
+        <label class="label" [for]="idPrefix() + '-expiration'">Valid for</label>
+        <div class="select">
+          <select [id]="idPrefix() + '-expiration'" formControlName="expirationDays">
+            @for (option of expirationOptions; track option.days) {
+              <option [ngValue]="option.days">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="control is-expanded">
+        <label class="label" [for]="idPrefix() + '-name'">Name (optional)</label>
+        <input
+          class="input"
+          type="text"
+          formControlName="name"
+          autocomplete="off"
+          placeholder="e.g. Parents"
+          [id]="idPrefix() + '-name'"
+          [attr.maxlength]="maxNameLength"
+          [attr.aria-describedby]="idPrefix() + '-name-help'"
+        />
+        <p class="help" [id]="idPrefix() + '-name-help'">
+          Only admins see it, to tell links apart.
+        </p>
+      </div>
+    </div>
+    <button
+      type="submit"
+      class="button is-primary"
+      [class.is-loading]="creating()"
+      [disabled]="form.invalid || creating()"
+    >
+      Create link
+    </button>
+    @if (createError(); as message) {
+      <p class="help is-danger" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  @if (newLink(); as link) {
+    <div
+      #newLinkBox
+      class="notification is-success is-light mt-3"
+      role="status"
+      tabindex="-1"
+      [attr.aria-labelledby]="idPrefix() + '-new-link-text'"
+    >
+      <p class="block" [id]="idPrefix() + '-new-link-text'">
+        Link created, valid until {{ link.expireAt | longDate }}. Copy it now: it won't be shown
+        again.
+      </p>
+      @if (link.url) {
+        <app-copy-link [url]="link.url" [message]="newLinkMessage()" />
+      }
+    </div>
+  }
+
+  @if (loading()) {
+    <progress class="progress is-primary mt-3" max="100" aria-label="Loading links">
+      Loading…
+    </progress>
+  } @else if (failed()) {
+    <div class="notification is-danger is-light mt-3" role="alert">
+      <p class="block">We couldn't load the links.</p>
+      <button type="button" class="button is-danger" (click)="load()">Try again</button>
+    </div>
+  } @else if (links().length === 0) {
+    <p class="has-text-grey mt-3">No links yet.</p>
+  } @else {
+    @if (revokeFailed()) {
+      <p class="help is-danger mt-3" role="alert">We couldn't revoke the link. Please try again.</p>
+    }
+    <div class="table-container mt-3">
+      <table class="table is-fullwidth is-striped">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Status</th>
+            <th scope="col">Created</th>
+            <th scope="col">Expires</th>
+            <th scope="col">Created by</th>
+            <th scope="col" class="has-text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (link of links(); track link.id) {
+            <tr>
+              <td>{{ link.name || '—' }}</td>
+              <td>{{ link.status }}</td>
+              <td>{{ link.createdAt | longDate }}</td>
+              <td>{{ link.expireAt | longDate }}</td>
+              <td>{{ link.createdByName || '—' }}</td>
+              <td class="has-text-right">
+                @if (link.status === 'Active') {
+                  <button
+                    type="button"
+                    class="button is-small is-danger is-light"
+                    [attr.aria-label]="revokeLabel(link)"
+                    [disabled]="processingLinkId() !== null"
+                    (click)="revoke(link)"
+                  >
+                    Revoke
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

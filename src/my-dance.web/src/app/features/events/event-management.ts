@@ -16,6 +16,7 @@ import { InviteLinkModel } from '../../core/api/api-models';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
+import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manager';
 
 /**
  * Minimal, invite-link-only admin screen for a single event (route: `events/:eventId/manage`).
@@ -24,7 +25,7 @@ import { buildShareMessage } from '../../shared/share/share-message';
  */
 @Component({
   selector: 'app-event-management',
-  imports: [LongDatePipe, CopyLink],
+  imports: [LongDatePipe, CopyLink, AnonymousLinksManager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './event-management.html',
 })

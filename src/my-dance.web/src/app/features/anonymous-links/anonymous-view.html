@@ -1,0 +1,115 @@
+@if (loading()) {
+  <progress class="progress is-primary" max="100" aria-label="Loading recordings">
+    Loading…
+  </progress>
+} @else if (failure(); as kind) {
+  <div class="notification is-danger is-light" role="alert">
+    @switch (kind) {
+      @case ('unavailable') {
+        <p class="block">This link isn’t available. It may have expired or been revoked.</p>
+      }
+      @case ('throttled') {
+        <p class="block">Too many requests right now. Please try again in a minute.</p>
+        <button type="button" class="button is-danger" (click)="load()">Try again</button>
+      }
+      @default {
+        <p class="block">We couldn’t load these recordings.</p>
+        <button type="button" class="button is-danger" (click)="load()">Try again</button>
+      }
+    }
+  </div>
+} @else if (info(); as info) {
+  <header class="block">
+    <h1 class="title">{{ info.name }}</h1>
+    <p class="subtitle is-6">
+      Recordings shared with you{{ info.targetType === 'Event' ? ' from this event' : '' }}. This
+      link works until {{ info.expireAt | longDate }}.
+    </p>
+  </header>
+
+  @if (selected(); as video) {
+    <section class="block anonymous-view__player" aria-labelledby="anonymous-view-player-title">
+      <h2 id="anonymous-view-player-title" class="title is-4 mb-1" tabindex="-1" #playerTitle>
+        {{ video.name || 'Untitled recording' }}
+      </h2>
+      <p class="is-size-7 mb-2">
+        {{ video.recordedDateTime | longDate }}
+        @if (duration(video)) {
+          · {{ duration(video) }}
+        }
+      </p>
+      @if (streamUrl(); as src) {
+        <video
+          class="is-block anonymous-view__video"
+          controls
+          preload="metadata"
+          [src]="src"
+          [attr.aria-label]="'Recording: ' + (video.name || 'Untitled recording')"
+        >
+          Your browser doesn’t support embedded video.
+        </video>
+      }
+    </section>
+  }
+
+  <section aria-labelledby="anonymous-view-list-title">
+    <h2 id="anonymous-view-list-title" class="title is-5">
+      Recordings <span class="has-text-weight-normal">({{ totalCount() }})</span>
+    </h2>
+
+    @if (videos().length === 0) {
+      <p>There are no recordings here yet.</p>
+    } @else {
+      <ul class="columns is-multiline anonymous-view__list">
+        @for (video of videos(); track video.videoId) {
+          <li class="column is-6-tablet is-4-desktop is-3-widescreen">
+            <button
+              type="button"
+              class="anonymous-view__item"
+              [class.is-selected]="selected()?.videoId === video.videoId"
+              [attr.aria-current]="selected()?.videoId === video.videoId ? 'true' : null"
+              (click)="play(video)"
+            >
+              <span class="anonymous-view__thumb">
+                @if (video.thumbnailUrl) {
+                  <img
+                    [src]="video.thumbnailUrl"
+                    alt=""
+                    width="320"
+                    height="180"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                  />
+                }
+                @if (duration(video)) {
+                  <span class="anonymous-view__duration">{{ duration(video) }}</span>
+                }
+              </span>
+              <span class="anonymous-view__name">{{ video.name || 'Untitled recording' }}</span>
+              <span class="anonymous-view__date">{{ video.recordedDateTime | longDate }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+
+      @if (canLoadMore()) {
+        <div class="has-text-centered block">
+          <button
+            type="button"
+            class="button"
+            [class.is-loading]="loadingMore()"
+            [disabled]="loadingMore()"
+            (click)="loadMore()"
+          >
+            Show more recordings
+          </button>
+          @if (loadMoreFailed()) {
+            <p class="help is-danger" role="alert">
+              We couldn’t load more recordings. Please try again.
+            </p>
+          }
+        </div>
+      }
+    }
+  </section>
+}
