@@ -187,3 +187,16 @@
     padding-inline: 1rem;
   }
 }
+
+/* The picture stays in view while the cards of the options scroll under it. */
+@media (max-width: 767px) and (orientation: portrait) {
+  :host(.has-options:not(:fullscreen)) .stage {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
+  :host(.has-options:not(:fullscreen)) .video {
+    max-height: 35vh;
+  }
+}

@@ -72,6 +72,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
   templateUrl: './practice-player.html',
   styleUrl: './practice-player.scss',
   host: {
+    '[class.has-options]': 'optionsOpen()',
     '(document:keydown)': 'onKeydown($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
