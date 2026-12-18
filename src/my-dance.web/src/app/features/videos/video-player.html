@@ -75,7 +75,12 @@
   </header>
 
   @if (streamUrl(); as src) {
-    <app-practice-player [src]="src" [poster]="posterUrl()" [label]="'Recording: ' + video.name" />
+    <app-practice-player
+      [src]="src"
+      [poster]="posterUrl()"
+      [label]="'Recording: ' + video.name"
+      [videoId]="video.videoId ?? null"
+    />
   } @else {
     <div class="notification is-warning is-light">
       This recording is still processing and isn’t playable yet. Check back shortly.

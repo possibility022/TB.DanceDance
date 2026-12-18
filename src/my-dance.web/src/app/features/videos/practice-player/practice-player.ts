@@ -39,6 +39,7 @@ import {
   setLoopStart,
 } from '../../../shared/playback/practice-loop';
 import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
+import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
 import {
@@ -81,7 +82,10 @@ export class PracticePlayer implements PlayerCommands {
   readonly poster = input<string | null>(null);
   /** The name of the video for screen readers. */
   readonly label = input('');
+  /** What the settings are remembered under, for example the id of the video. Null: not remembered. */
+  readonly videoId = input<string | null>(null);
 
+  private readonly store = inject(LoopStore);
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
@@ -96,7 +100,7 @@ export class PracticePlayer implements PlayerCommands {
   readonly buffering = signal(false);
   readonly failed = signal(false);
   readonly muted = signal(false);
-  /** Stays when the next recording is opened, which is how people practise a whole routine. */
+  /** Normal for each recording; the speed chosen in the options is remembered per recording. */
   readonly rate = signal(NORMAL_PLAYBACK_RATE);
   readonly fullscreen = signal(false);
   readonly canFullscreen = signal(false);
@@ -111,7 +115,7 @@ export class PracticePlayer implements PlayerCommands {
   readonly loopEnabled = signal(false);
   /** The whole recording until a part is chosen. */
   readonly loopRange = signal<LoopRange>({ start: 0, end: 0 });
-  /** Seconds between repeats. Stays for the next recording, like the speed. */
+  /** Seconds between repeats. */
   readonly loopPause = signal(0);
   readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
   /** During the pause between repeats the video stands, but the loop goes on. */
@@ -133,6 +137,8 @@ export class PracticePlayer implements PlayerCommands {
     lazyMedia(() => this.video),
     (wait) => this.onLoopWait(wait),
   );
+  /** What was last read from or written to the store, to save only real changes. */
+  private storedText: string | null = null;
   private frameRequest: number | null = null;
   private lastFrame: FrameReport | null = null;
   private bufferingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -167,6 +173,7 @@ export class PracticePlayer implements PlayerCommands {
 
   toggleOptions(): void {
     this.optionsOpen.update((open) => !open);
+    if (this.optionsOpen()) this.loadSaved();
     this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
   }
 
@@ -213,6 +220,7 @@ export class PracticePlayer implements PlayerCommands {
     if (next === null) return;
     this.rate.set(next);
     this.applyRate();
+    this.persist();
   }
 
   slower(): void {
@@ -233,6 +241,7 @@ export class PracticePlayer implements PlayerCommands {
   toggleMute(): void {
     this.video.muted = !this.video.muted;
     this.muted.set(this.video.muted);
+    this.persist();
   }
 
   toggleFullscreen(): void {
@@ -255,6 +264,7 @@ export class PracticePlayer implements PlayerCommands {
     if (enabled && !this.ready()) return;
     this.loopEnabled.set(enabled);
     this.syncLoop();
+    this.persist();
   }
 
   toggleLoop(): void {
@@ -280,6 +290,7 @@ export class PracticePlayer implements PlayerCommands {
   setLoopPause(seconds: number): void {
     this.loopPause.set(clampPause(seconds));
     this.syncLoop();
+    this.persist();
   }
 
   /** Plays the next repeat now instead of at the end of the countdown. */
@@ -326,6 +337,7 @@ export class PracticePlayer implements PlayerCommands {
     this.loopRange.set(range.end > range.start ? fitLoop(range, length) : fullRange(length));
     this.syncLoop();
     this.applyRate();
+    this.video.muted = this.muted();
   }
 
   onTimeUpdate(): void {
@@ -416,11 +428,55 @@ export class PracticePlayer implements PlayerCommands {
     this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
+    // A recording opens at normal speed with the sound on, with only its loop remembered.
     this.optionsOpen.set(false);
-    // Another recording has other steps.
-    this.loopEnabled.set(false);
-    this.loopRange.set({ start: 0, end: 0 });
+    this.rate.set(NORMAL_PLAYBACK_RATE);
+    this.muted.set(false);
+    const id = this.videoId();
+    const saved = id ? this.store.get(id) : null;
+    this.storedText = saved ? settingsText(saved) : null;
+    this.loopEnabled.set(saved?.enabled ?? false);
+    this.loopRange.set(saved?.range ?? { start: 0, end: 0 });
+    this.loopPause.set(saved?.pauseSeconds ?? 0);
     this.syncLoop();
+  }
+
+  /** The options open: everything remembered about this recording applies, speed and sound too. */
+  private loadSaved(): void {
+    const id = this.videoId();
+    const saved = id ? this.store.get(id) : null;
+    if (!saved) return;
+    this.storedText = settingsText(saved);
+    if (saved.range) {
+      this.loopRange.set(this.ready() ? fitLoop(saved.range, this.duration()) : saved.range);
+    }
+    this.loopEnabled.set(saved.enabled);
+    this.loopPause.set(saved.pauseSeconds);
+    this.rate.set(saved.rate);
+    this.muted.set(saved.muted);
+    this.syncLoop();
+    if (this.ready()) {
+      this.applyRate();
+      this.video.muted = saved.muted;
+    }
+  }
+
+  /** In the options only, and only when something differs from what is stored. */
+  private persist(): void {
+    const id = this.videoId();
+    if (!id || !this.optionsOpen()) return;
+    const range = this.loopRange();
+    const settings: SavedSettings = {
+      range: range.end > range.start ? range : null,
+      enabled: this.loopEnabled(),
+      pauseSeconds: this.loopPause(),
+      rate: this.rate(),
+      muted: this.muted(),
+    };
+    const text = settingsText(settings);
+    if (text === this.storedText) return;
+    this.storedText = text;
+    this.store.save(id, settings);
   }
 
   private syncLoop(): void {
@@ -476,6 +532,10 @@ export class PracticePlayer implements PlayerCommands {
   private announce(text: string): void {
     this.announcement.set(text);
   }
+}
+
+function settingsText(settings: SavedSettings): string {
+  return JSON.stringify(settings);
 }
 
 /** The loop gets the <video> once it is there. */

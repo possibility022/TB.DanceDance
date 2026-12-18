@@ -63,6 +63,7 @@ describe('PracticePlayer', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     fixture = TestBed.createComponent(PracticePlayer);
     fixture.componentRef.setInput('src', SRC);
     fixture.componentRef.setInput('poster', 'https://thumbs.example/abc.jpg');
@@ -218,13 +219,13 @@ describe('PracticePlayer', () => {
       expect(button('Faster').getAttribute('aria-disabled')).toBe('true');
     });
 
-    it('stays when the next recording opens', () => {
+    it('is normal again when the next recording opens', () => {
       click('Slower');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
       render();
       video.dispatchEvent(new Event('loadedmetadata'));
       render();
-      expect(video.playbackRate).toBe(0.95);
+      expect(video.playbackRate).toBe(1);
     });
 
     it('follows a change made outside the player', () => {
