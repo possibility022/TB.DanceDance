@@ -142,8 +142,7 @@
     (enabledChange)="setLoopEnabled($event)"
     (startChange)="setLoopStartAt($event)"
     (endChange)="setLoopEndAt($event)"
-    (markStart)="markLoopStart()"
-    (markEnd)="markLoopEnd()"
+    (nudge)="nudgeLoop($event.part, $event.seconds)"
     (pauseChange)="setLoopPause($event)"
   />
 

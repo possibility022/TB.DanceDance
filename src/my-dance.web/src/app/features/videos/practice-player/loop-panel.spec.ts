@@ -31,22 +31,22 @@ describe('LoopPanel', () => {
     expect(el.querySelector(`label[for="${toggle.id}"]`)?.textContent).toBe('Repeat a part');
   });
 
-  it('reports the switch, the marks and the pause', () => {
+  it('reports the switch, the nudges and the pause', () => {
     const enabled = vi.fn();
-    const markStart = vi.fn();
+    const nudge = vi.fn();
     const pause = vi.fn();
     fixture.componentInstance.enabledChange.subscribe(enabled);
-    fixture.componentInstance.markStart.subscribe(markStart);
+    fixture.componentInstance.nudge.subscribe(nudge);
     fixture.componentInstance.pauseChange.subscribe(pause);
 
     el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
-    el.querySelector<HTMLButtonElement>('app-time-field button')!.click();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Loop end 1 second later"]')!.click();
     const select = el.querySelector<HTMLSelectElement>('select')!;
     select.value = '4';
     select.dispatchEvent(new Event('change'));
 
     expect(enabled).toHaveBeenCalledWith(true);
-    expect(markStart).toHaveBeenCalled();
+    expect(nudge).toHaveBeenCalledWith({ part: 'end', seconds: 1 });
     expect(pause).toHaveBeenCalledWith(4);
   });
 

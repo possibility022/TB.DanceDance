@@ -28,22 +28,32 @@ let nextId = 0;
       </div>
       <p class="summary" [id]="id + '-summary'">{{ summary() }}</p>
       <div class="times">
-        <app-time-field
-          label="Loop start"
-          [buttonLabel]="'Start here'"
-          [value]="range().start"
-          [playheadUsable]="available()"
-          (changed)="startChange.emit($event)"
-          (atPlayhead)="markStart.emit()"
-        />
-        <app-time-field
-          label="Loop end"
-          [buttonLabel]="'End here'"
-          [value]="range().end"
-          [playheadUsable]="available()"
-          (changed)="endChange.emit($event)"
-          (atPlayhead)="markEnd.emit()"
-        />
+        @for (part of parts; track part) {
+          <div class="edge">
+            <app-time-field
+              [label]="part === 'start' ? 'Loop start' : 'Loop end'"
+              [showButton]="false"
+              [value]="part === 'start' ? range().start : range().end"
+              (changed)="part === 'start' ? startChange.emit($event) : endChange.emit($event)"
+            />
+            <div
+              class="nudges"
+              role="group"
+              [attr.aria-label]="part === 'start' ? 'Move the loop start' : 'Move the loop end'"
+            >
+              @for (step of nudges; track step.seconds) {
+                <button
+                  type="button"
+                  class="button is-small"
+                  [attr.aria-label]="(part === 'start' ? 'Loop start ' : 'Loop end ') + step.words"
+                  (click)="nudge.emit({ part, seconds: step.seconds })"
+                >
+                  {{ step.text }}
+                </button>
+              }
+            </div>
+          </div>
+        }
         <div class="pause">
           <label [for]="id + '-pause'">Pause between repeats</label>
           <div class="select is-small">
@@ -100,6 +110,20 @@ let nextId = 0;
       grid-template-columns: repeat(3, minmax(0, 12rem));
       gap: 0.75rem;
     }
+    .nudges {
+      display: flex;
+      gap: 0.25rem;
+    }
+    .nudges .button {
+      flex: 1;
+      padding-inline: 0.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (pointer: coarse) {
+      .nudges .button {
+        height: 2.75rem;
+      }
+    }
     .pause label {
       display: block;
       margin-bottom: 0.25rem;
@@ -132,9 +156,17 @@ export class LoopPanel {
   readonly enabledChange = output<boolean>();
   readonly startChange = output<number>();
   readonly endChange = output<number>();
-  readonly markStart = output<void>();
-  readonly markEnd = output<void>();
+  /** An edge moved by a little: a nudge button. */
+  readonly nudge = output<{ part: 'start' | 'end'; seconds: number }>();
   readonly pauseChange = output<number>();
+
+  readonly parts = ['start', 'end'] as const;
+  readonly nudges = [
+    { seconds: -1, text: '−1 s', words: '1 second earlier' },
+    { seconds: -0.1, text: '−0.1', words: '0.1 second earlier' },
+    { seconds: 0.1, text: '+0.1', words: '0.1 second later' },
+    { seconds: 1, text: '+1 s', words: '1 second later' },
+  ] as const;
 
   readonly id = `loop-panel-${nextId++}`;
   readonly shortcuts = PLAYER_SHORTCUTS;

@@ -914,6 +914,20 @@ describe('PracticePlayer', () => {
       });
     });
 
+    describe('nudging an edge from the options', () => {
+      it('moves the edge, shows the frame and saves', () => {
+        seed('v1');
+        openPlayer('v1');
+        click('Options');
+        click('Loop start 1 second later');
+        expect(fixture.componentInstance.loopRange().start).toBe(5);
+        expect(video.currentTime).toBe(5);
+        expect(store().get('v1')?.range?.start).toBe(5);
+        click('Loop end 0.1 second earlier');
+        expect(fixture.componentInstance.loopRange().end).toBeCloseTo(7.9);
+      });
+    });
+
     describe('storage that does not work', () => {
       it('plays on with damaged data', () => {
         localStorage.setItem(STORAGE_KEY, '{{{ not json');
