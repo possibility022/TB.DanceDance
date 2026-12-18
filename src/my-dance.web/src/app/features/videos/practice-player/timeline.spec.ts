@@ -441,6 +441,29 @@ describe('Timeline', () => {
       expect(rangeDone).not.toHaveBeenCalled();
     });
 
+    it('lets a second pointer neither take over nor end a drag', () => {
+      pointer(handle('Loop start'), 'pointerdown', 40);
+      pointer(handle('Loop end'), 'pointerdown', 80, { pointerId: 2 });
+      pointer(timeline(), 'pointermove', 60, { pointerId: 2 });
+      expect(rangeChange).not.toHaveBeenCalled();
+      pointer(timeline(), 'pointermove', 60);
+      expect(lastChange().range.start).toBe(6);
+    });
+
+    it('says when the thumb is taken and let go', () => {
+      const start = vi.fn();
+      const end = vi.fn();
+      fixture.componentInstance.scrubStart.subscribe(start);
+      fixture.componentInstance.scrubEnd.subscribe(end);
+      pointer(thumb(), 'pointerdown', 20);
+      expect(start).toHaveBeenCalledTimes(1);
+      pointer(timeline(), 'pointerup', 20);
+      expect(end).toHaveBeenCalledTimes(1);
+      pointer(thumb(), 'pointerdown', 20);
+      pointer(timeline(), 'pointercancel', 20);
+      expect(end).toHaveBeenCalledTimes(2);
+    });
+
     it('says nothing when the pointer comes back to where the edge was', () => {
       pointer(handle('Loop start'), 'pointerdown', 40);
       pointer(timeline(), 'pointermove', 40);

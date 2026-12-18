@@ -139,6 +139,9 @@ export class PracticePlayer implements PlayerCommands {
   );
   /** The saved settings apply when the options open the first time for a recording, not again. */
   private savedApplied = false;
+  /** The thumb is being dragged: the clock follows it, not the video. */
+  private scrubbing = false;
+  private resumeAfterScrub = false;
 
   /** The person chose the sound before the options opened: that wins over the saved one. */
   private soundChosen = false;
@@ -321,6 +324,23 @@ export class PracticePlayer implements PlayerCommands {
     this.announce(`Loop on. ${this.loopText()}`);
   }
 
+  /** The thumb is taken: playback waits, so it does not fight the hand or the loop. */
+  onScrubStart(): void {
+    this.resumeAfterScrub = !this.video.paused;
+    this.scrubbing = true;
+    this.loop.cancelWait();
+    this.video.pause();
+  }
+
+  /** The thumb is let go: playback goes on from there if it was playing. */
+  onScrubEnd(): void {
+    if (!this.scrubbing) return;
+    this.scrubbing = false;
+    this.time.set(this.video.currentTime);
+    if (this.resumeAfterScrub) void this.play();
+    this.resumeAfterScrub = false;
+  }
+
   // --- The part on the timeline ---
 
   /** The timeline changed the part: stops playback, shows the frame, turns the loop on. */
@@ -415,6 +435,7 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onTimeUpdate(): void {
+    if (this.scrubbing) return;
     const time = this.video.currentTime;
     this.time.set(time);
     this.loop.check(time);
@@ -504,6 +525,8 @@ export class PracticePlayer implements PlayerCommands {
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
     // A recording opens at normal speed with the sound on, with only its loop remembered.
+    this.scrubbing = false;
+    this.resumeAfterScrub = false;
     this.optionsOpen.set(false);
     this.savedApplied = false;
     this.soundChosen = false;
@@ -620,6 +643,7 @@ export class PracticePlayer implements PlayerCommands {
       if (seconds !== null) this.frameSeconds.set(seconds);
     }
     this.lastFrame = frame;
+    if (this.scrubbing) return;
     this.time.set(frame.mediaTime);
     this.loop.check(frame.mediaTime);
   }

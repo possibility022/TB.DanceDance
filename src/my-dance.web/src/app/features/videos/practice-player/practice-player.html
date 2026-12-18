@@ -85,6 +85,8 @@
     [showLoop]="loopEnabled() && rangeChosen()"
     [positionText]="positionText()"
     (seek)="seekTo($event)"
+    (scrubStart)="onScrubStart()"
+    (scrubEnd)="onScrubEnd()"
     (rangeChange)="onRangeChange($event)"
     (rangeDone)="onRangeDone($event)"
     (positionKey)="onSliderKeydown($event)"

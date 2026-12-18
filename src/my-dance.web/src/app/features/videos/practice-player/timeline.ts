@@ -131,6 +131,9 @@ export class Timeline {
   readonly rangeChange = output<RangeChange>();
   /** The change is finished: from a drag or from a key. */
   readonly rangeDone = output<'pointer' | 'key'>();
+  /** The thumb is taken and let go: playback waits while it is dragged. */
+  readonly scrubStart = output<void>();
+  readonly scrubEnd = output<void>();
   /** A key on the thumb, for the player to treat as it treats keys on the position. */
   readonly positionKey = output<KeyboardEvent>();
 
@@ -167,6 +170,8 @@ export class Timeline {
   down(event: PointerEvent, kind: DragKind): void {
     // The child that took it is the one that counts, not the timeline around it.
     if (kind !== 'track') event.stopPropagation();
+    // A second finger or button does not take over a drag that is going on.
+    if (this.drag || event.isPrimary === false) return;
     if (!this.ready() || (event.button ?? 0) !== 0) return;
     try {
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
@@ -183,6 +188,7 @@ export class Timeline {
     };
     // Nothing to select or scroll while dragging.
     event.preventDefault();
+    if (kind === 'scrub') this.scrubStart.emit();
     if (kind !== 'track' && kind !== 'band') (event.currentTarget as HTMLElement).focus?.();
   }
 
@@ -220,6 +226,7 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    if (drag.kind === 'scrub') this.scrubEnd.emit();
     // A tap on the part is a tap on the timeline: it goes there.
     if ((drag.kind === 'track' || drag.kind === 'band') && !drag.moved) this.seek.emit(drag.anchor);
     else if (drag.moved && drag.kind !== 'scrub') this.rangeDone.emit('pointer');
@@ -229,6 +236,7 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    if (drag.kind === 'scrub') this.scrubEnd.emit();
     if (drag.moved && drag.kind !== 'scrub') this.rangeDone.emit('pointer');
   }
 

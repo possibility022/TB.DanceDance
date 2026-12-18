@@ -514,6 +514,71 @@ describe('PracticePlayer', () => {
     });
   });
 
+  describe('scrubbing with the thumb', () => {
+    beforeEach(() => {
+      mockTrack();
+      void video.play();
+      render();
+    });
+
+    it('stops playback while it is held, and goes on when it is let go', () => {
+      pointer(thumb(), 'pointerdown', 20);
+      expect(media.pause).toHaveBeenCalled();
+      pointer(thumb(), 'pointermove', 150);
+      expect(video.currentTime).toBe(15);
+      media.play.mockClear();
+      pointer(thumb(), 'pointerup', 150);
+      expect(media.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays paused when it was paused', () => {
+      video.pause();
+      render();
+      media.play.mockClear();
+      pointer(thumb(), 'pointerdown', 20);
+      pointer(thumb(), 'pointerup', 20);
+      expect(media.play).not.toHaveBeenCalled();
+    });
+
+    it('leaves the clock to the thumb while it is held', () => {
+      pointer(thumb(), 'pointerdown', 20);
+      pointer(thumb(), 'pointermove', 150);
+      timeUpdate(3);
+      expect(fixture.componentInstance.time()).toBe(15);
+      pointer(thumb(), 'pointerup', 150);
+    });
+
+    it('does not restart the loop for a scrub past its end, until it is let go', () => {
+      timeUpdate(4);
+      press('[');
+      timeUpdate(8);
+      press(']');
+      video.currentTime = 12;
+      void video.play();
+      pointer(thumb(), 'pointerdown', 100);
+      pointer(thumb(), 'pointermove', 150);
+      timeUpdate(15);
+      expect(video.currentTime).toBe(15);
+      pointer(thumb(), 'pointerup', 150);
+      timeUpdate(15);
+      expect(video.currentTime).toBe(4);
+    });
+
+    it('ends a loop wait', () => {
+      vi.useFakeTimers();
+      setPause(3);
+      timeUpdate(4);
+      press('[');
+      timeUpdate(8);
+      press(']');
+      timeUpdate(8);
+      expect(el.querySelector('.is-countdown')).not.toBeNull();
+      pointer(thumb(), 'pointerdown', 20);
+      expect(el.querySelector('.is-countdown')).toBeNull();
+      pointer(thumb(), 'pointerup', 20);
+    });
+  });
+
   describe('accessibility', () => {
     it('names every control', () => {
       const controls = el.querySelectorAll<HTMLElement>('button, input, select');
