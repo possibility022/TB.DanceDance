@@ -43,13 +43,10 @@ import { formatExactTime, formatTime } from '../../../shared/playback/time-text'
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
-import {
-  PLAYER_SHORTCUTS,
-  PlayerCommands,
-  SHORTCUT_LIST,
-  handlePlayerShortcut,
-} from './player-shortcuts';
+import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
+import { OptionCard } from './option-card';
+import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
 import { RangeChange, Timeline } from './timeline';
 
@@ -70,7 +67,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, LoopPanel, SpeedControl, Timeline, ToolButton],
+  imports: [Icon, LoopPanel, OptionCard, ShortcutList, SpeedControl, Timeline, ToolButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
   styleUrl: './practice-player.scss',
@@ -93,7 +90,6 @@ export class PracticePlayer implements PlayerCommands {
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
 
   readonly shortcuts = PLAYER_SHORTCUTS;
-  readonly shortcutList = SHORTCUT_LIST;
   readonly formatTime = formatTime;
 
   readonly time = signal(0);

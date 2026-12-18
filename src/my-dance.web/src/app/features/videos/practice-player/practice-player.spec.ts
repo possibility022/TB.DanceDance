@@ -87,6 +87,14 @@ describe('PracticePlayer', () => {
     el.querySelector<HTMLElement>('.track')!.getBoundingClientRect = () =>
       ({ left: 0, right: 200, top: 0, bottom: 44, width: 200, height: 44, x: 0, y: 0 }) as DOMRect;
   };
+  const pauseText = () => el.querySelector('output.pause-value')!.textContent!.trim();
+  /** The pause is a stepper: press it until it shows the seconds. */
+  const setPause = (seconds: number) => {
+    for (let i = 0; i < 12 && pauseText() !== `${seconds} s`; i++) {
+      click(parseInt(pauseText(), 10) < seconds ? 'Longer pause' : 'Shorter pause');
+    }
+  };
+  const speedText = () => el.querySelector('app-speed-control output')!.textContent!.trim();
   const thumb = () => el.querySelector<HTMLElement>('[role="slider"][aria-label="Position"]')!;
   /** jsdom cannot capture a pointer either. */
   let capture: ReturnType<typeof vi.fn>;
@@ -230,10 +238,9 @@ describe('PracticePlayer', () => {
 
   describe('speed', () => {
     beforeEach(() => click('Options'));
-    const select = () => el.querySelector<HTMLSelectElement>('select[aria-label="Speed"]')!;
 
     it('starts at normal speed and keeps the pitch', () => {
-      expect(select().value).toBe('1');
+      expect(speedText()).toBe('1x');
       expect(video.playbackRate).toBe(1);
       expect(video.preservesPitch).toBe(true);
     });
@@ -244,13 +251,11 @@ describe('PracticePlayer', () => {
       click('Faster');
       click('Faster');
       expect(video.playbackRate).toBe(1.05);
-      expect(select().value).toBe('1.05');
+      expect(speedText()).toBe('1.05x');
     });
 
     it('takes one of the common speeds', () => {
-      select().value = '0.5';
-      select().dispatchEvent(new Event('change'));
-      render();
+      click('Speed 0.5x');
       expect(video.playbackRate).toBe(0.5);
       expect(video.defaultPlaybackRate).toBe(0.5);
     });
@@ -290,7 +295,7 @@ describe('PracticePlayer', () => {
       video.playbackRate = 1.5;
       video.dispatchEvent(new Event('ratechange'));
       render();
-      expect(select().value).toBe('1.5');
+      expect(speedText()).toBe('1.5x');
     });
   });
 
@@ -390,13 +395,11 @@ describe('PracticePlayer', () => {
     });
 
     describe('with a pause between repeats', () => {
-      const pauseSelect = () => el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
       const countdown = () => el.querySelector('.is-countdown');
 
       beforeEach(() => {
         vi.useFakeTimers();
-        pauseSelect().value = '3';
-        pauseSelect().dispatchEvent(new Event('change'));
+        setPause(3);
         timeUpdate(4);
         press('[');
         timeUpdate(8);
@@ -405,10 +408,14 @@ describe('PracticePlayer', () => {
         timeUpdate(8);
       });
 
-      it('offers no pause up to ten seconds', () => {
-        const options = [...pauseSelect().options].map((o) => o.textContent?.trim());
-        expect(options[0]).toBe('No pause');
-        expect(options.at(-1)).toBe('10 s');
+      it('goes from no pause up to ten seconds', () => {
+        setPause(0);
+        expect(pauseText()).toBe('0 s');
+        click('Shorter pause');
+        expect(pauseText()).toBe('0 s');
+        setPause(10);
+        click('Longer pause');
+        expect(pauseText()).toBe('10 s');
       });
 
       it('stands at the start of the part, counts down, then plays', () => {
@@ -528,7 +535,6 @@ describe('PracticePlayer', () => {
     const handle = (part: 'Loop start' | 'Loop end') =>
       el.querySelector<HTMLElement>(`[role="slider"][aria-label="${part}"]`)!;
     const live = () => el.querySelector('[aria-live="polite"]')?.textContent;
-    const speedSelect = () => el.querySelector<HTMLSelectElement>('select[aria-label="Speed"]')!;
     const optionsOpen = () => button('Options').getAttribute('aria-expanded') === 'true';
 
     /** A new player for a recording, as the page opens one. The one from the outer setup goes. */
@@ -561,7 +567,7 @@ describe('PracticePlayer', () => {
         expect(fixture.componentInstance.loopEnabled()).toBe(true);
         expect(fixture.componentInstance.loopPause()).toBe(2);
         expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
-        expect(el.querySelector<HTMLSelectElement>('app-loop-panel select')!.value).toBe('2');
+        expect(pauseText()).toBe('2 s');
         expect(fixture.componentInstance.rate()).toBe(1);
         expect(fixture.componentInstance.muted()).toBe(false);
         expect(video.playbackRate).toBe(1);
@@ -612,7 +618,7 @@ describe('PracticePlayer', () => {
         expect(fixture.componentInstance.rate()).toBe(0.5);
         expect(video.playbackRate).toBe(0.5);
         expect(video.defaultPlaybackRate).toBe(0.5);
-        expect(speedSelect().value).toBe('0.5');
+        expect(speedText()).toBe('0.5x');
         expect(video.muted).toBe(true);
         expect(button('Sound on')).toBeTruthy();
       });
@@ -774,9 +780,7 @@ describe('PracticePlayer', () => {
       it('saves the pause and the switch from the panel', () => {
         openPlayer('v1');
         click('Options');
-        const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
-        pause.value = '5';
-        pause.dispatchEvent(new Event('change'));
+        setPause(5);
         render();
         expect(store().get('v1')?.pauseSeconds).toBe(5);
         const box = el.querySelector<HTMLInputElement>('input[role="switch"]')!;
@@ -788,8 +792,7 @@ describe('PracticePlayer', () => {
       it('saves a speed taken from the list', () => {
         openPlayer('v1');
         click('Options');
-        speedSelect().value = '0.75';
-        speedSelect().dispatchEvent(new Event('change'));
+        click('Speed 0.75x');
         render();
         expect(store().get('v1')?.rate).toBe(0.75);
       });
@@ -827,8 +830,7 @@ describe('PracticePlayer', () => {
         const save = vi.spyOn(store(), 'save');
         press('r');
         press('r');
-        speedSelect().value = '0.5';
-        speedSelect().dispatchEvent(new Event('change'));
+        click('Speed 0.5x');
         render();
         // Back to 1 once, then to 0.5 from the list: the second 'r' changed nothing.
         expect(save).toHaveBeenCalledTimes(2);
@@ -1207,9 +1209,7 @@ describe('PracticePlayer', () => {
 
       it('ends a countdown', () => {
         vi.useFakeTimers();
-        const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
-        pause.value = '3';
-        pause.dispatchEvent(new Event('change'));
+        setPause(3);
         void video.play();
         timeUpdate(8);
         expect(el.querySelector('.is-countdown')).not.toBeNull();
@@ -1269,9 +1269,7 @@ describe('PracticePlayer', () => {
         'does nothing for a plain click on the %s handle',
         (name) => {
           vi.useFakeTimers();
-          const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
-          pause.value = '3';
-          pause.dispatchEvent(new Event('change'));
+          setPause(3);
           void video.play();
           timeUpdate(8);
           expect(el.querySelector('.is-countdown')).not.toBeNull();
@@ -1436,9 +1434,7 @@ describe('PracticePlayer', () => {
 
       it('ends a countdown', () => {
         vi.useFakeTimers();
-        const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
-        pause.value = '3';
-        pause.dispatchEvent(new Event('change'));
+        setPause(3);
         void video.play();
         timeUpdate(8);
         expect(el.querySelector('.is-countdown')).not.toBeNull();

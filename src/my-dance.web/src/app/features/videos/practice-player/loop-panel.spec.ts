@@ -41,13 +41,11 @@ describe('LoopPanel', () => {
 
     el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
     el.querySelector<HTMLButtonElement>('button[aria-label="Loop end 1 second later"]')!.click();
-    const select = el.querySelector<HTMLSelectElement>('select')!;
-    select.value = '4';
-    select.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('button[aria-label="Longer pause"]')!.click();
 
     expect(enabled).toHaveBeenCalledWith(true);
     expect(nudge).toHaveBeenCalledWith({ part: 'end', seconds: 1 });
-    expect(pause).toHaveBeenCalledWith(4);
+    expect(pause).toHaveBeenCalledWith(1);
   });
 
   it('cannot be used until the recording has loaded', () => {

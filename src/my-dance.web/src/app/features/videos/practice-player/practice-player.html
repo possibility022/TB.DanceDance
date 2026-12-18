@@ -145,29 +145,10 @@
     (nudge)="nudgeLoop($event.part, $event.seconds)"
     (pauseChange)="setLoopPause($event)"
   />
-
-  <div class="speed-row">
-    <span class="is-size-7" aria-hidden="true">Speed</span>
+  <app-option-card title="Speed">
     <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
-  </div>
-
-  <details class="shortcuts">
-    <summary>Keyboard shortcuts</summary>
-    <p class="is-size-7 mt-2">Speed keys work only while Options is open.</p>
-    <dl>
-      @for (item of shortcutList; track item.text) {
-        <div>
-          <dt>
-            {{ item.text }}
-            @if (item.optionsOnly) {
-              <span class="is-size-7">(Options)</span>
-            }
-          </dt>
-          <dd>
-            <kbd>{{ item.keys }}</kbd>
-          </dd>
-        </div>
-      }
-    </dl>
-  </details>
+  </app-option-card>
+  <app-option-card title="Shortcuts">
+    <app-shortcut-list />
+  </app-option-card>
 </section>
