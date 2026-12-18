@@ -1021,6 +1021,15 @@ describe('PracticePlayer', () => {
         expect(video.currentTime).toBe(9);
       });
 
+      it.each([{ altKey: true }, { ctrlKey: true }, { metaKey: true }])(
+        'leaves %o and an arrow to the browser',
+        (modifier) => {
+          const event = press('ArrowRight', modifier, handle('Loop start'));
+          expect(event.defaultPrevented).toBe(false);
+          expect(fixture.componentInstance.loopRange().start).toBe(4);
+        },
+      );
+
       it('moves by a tenth of a second, and by a second with Shift', () => {
         press('ArrowRight', {}, handle('Loop start'));
         expect(fixture.componentInstance.loopRange().start).toBeCloseTo(4.1);
@@ -1090,14 +1099,6 @@ describe('PracticePlayer', () => {
         // The saved sound was off; M turns it on.
         press('m', {}, handle('Loop start'));
         expect(video.muted).toBe(false);
-      });
-
-      it('ignores arrows with Ctrl, Alt or Cmd, without leaving them to the page', () => {
-        for (const mod of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
-          const event = press('ArrowRight', mod, handle('Loop start'));
-          expect(event.defaultPrevented).toBe(true);
-        }
-        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
       });
 
       it('ends a countdown', () => {

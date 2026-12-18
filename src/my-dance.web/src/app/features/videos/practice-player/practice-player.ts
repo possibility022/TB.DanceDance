@@ -425,8 +425,10 @@ export class PracticePlayer implements PlayerCommands {
   /** The arrows move an edge by a tenth of a second, with Shift by a second. */
   onHandleKeydown(event: KeyboardEvent, part: 'start' | 'end'): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    // Alt+Arrow is the browser's Back, Ctrl and Cmd are its own: not for the handle.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    if (!this.ready() || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!this.ready()) return;
     const step = event.shiftKey ? HANDLE_LONG_STEP_SECONDS : HANDLE_STEP_SECONDS;
     const range = this.loopRange();
     const edge = part === 'start' ? range.start : range.end;
