@@ -21,7 +21,7 @@
     (waiting)="onWaiting()"
     (canplay)="onCanPlay()"
     (playing)="onCanPlay()"
-    (seeked)="onCanPlay()"
+    (seeked)="onSeeked()"
     (error)="onError()"
     (ratechange)="onRateChange()"
     (volumechange)="onVolumeChange()"
@@ -40,9 +40,9 @@
       <p>We couldn’t play this recording.</p>
       <button type="button" class="button is-small" (click)="retry()">Try again</button>
     </div>
-  } @else if (!ready()) {
-    <div class="overlay is-loading" role="status">
-      <span class="spinner" aria-hidden="true"></span>
+  } @else if (loading()) {
+    <div class="overlay is-loading" aria-hidden="true">
+      <span class="spinner"></span>
       <span>Loading</span>
     </div>
   } @else if (buffering()) {
@@ -80,6 +80,7 @@
 </section>
 
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
+<p class="is-sr-only loading-status" role="status">{{ loading() ? 'Loading' : '' }}</p>
 
 <div class="dock" [class.is-loading]="!ready()">
   <app-timeline

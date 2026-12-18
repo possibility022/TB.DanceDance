@@ -130,6 +130,11 @@ export class PracticePlayer implements PlayerCommands {
     this.loopEnabled() && this.rangeChosen() ? 'Back to start of loop' : 'Back to start',
   );
 
+  /** Something has arrived, or play was pressed: Loading must not hang on a browser that waits. */
+  private readonly loadSettled = signal(false);
+  /** The recording is on its way and its length is not known yet. */
+  readonly loading = computed(() => !this.ready() && !this.loadSettled() && !this.failed());
+
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
     () => `${formatTime(this.time())} of ${formatTime(this.duration())}`,
@@ -428,6 +433,7 @@ export class PracticePlayer implements PlayerCommands {
     const duration = this.video.duration;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
     this.duration.set(length);
+    if (this.video.readyState > 0) this.loadSettled.set(true);
     // retry() reloads and reports a duration that is not there yet: what was set stays.
     if (length === 0) return;
     const range = this.loopRange();
@@ -438,6 +444,15 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onProgress(): void {
+    this.updateBuffered();
+  }
+
+  onSeeked(): void {
+    this.onCanPlay();
+    this.updateBuffered();
+  }
+
+  private updateBuffered(): void {
     const ranges = this.video.buffered;
     const time = this.video.currentTime;
     let end = 0;
@@ -451,12 +466,14 @@ export class PracticePlayer implements PlayerCommands {
     if (this.scrubbing) return;
     const time = this.video.currentTime;
     this.time.set(time);
+    this.updateBuffered();
     this.loop.check(time);
   }
 
   onPlay(): void {
     // Played from somewhere else, as the iPhone's full screen player: the person goes on now.
     this.loop.cancelWait();
+    this.loadSettled.set(true);
     this.playing.set(true);
     this.failed.set(false);
     this.watchFrames();
@@ -540,6 +557,7 @@ export class PracticePlayer implements PlayerCommands {
     // A recording opens at normal speed with the sound on, with only its loop remembered.
     this.scrubbing = false;
     this.resumeAfterScrub = false;
+    this.loadSettled.set(false);
     this.optionsOpen.set(false);
     this.savedApplied = false;
     this.soundChosen = false;

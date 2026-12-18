@@ -506,8 +506,8 @@ describe('PracticePlayer', () => {
     it('says Loading until the length is known, then stops', () => {
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob9'));
       render();
-      const status = el.querySelector('.is-loading[role="status"]');
-      expect(status?.textContent).toContain('Loading');
+      expect(el.querySelector('.is-loading')?.textContent).toContain('Loading');
+      expect(el.querySelector('.loading-status')?.textContent).toBe('Loading');
       video.dispatchEvent(new Event('loadedmetadata'));
       render();
       expect(el.querySelector('.is-loading')).toBeNull();
@@ -576,6 +576,62 @@ describe('PracticePlayer', () => {
       pointer(thumb(), 'pointerdown', 20);
       expect(el.querySelector('.is-countdown')).toBeNull();
       pointer(thumb(), 'pointerup', 20);
+    });
+  });
+
+  describe('loading that does not finish', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'slow'));
+      render();
+    });
+    const overlay = () => el.querySelector('.overlay.is-loading');
+    const status = () => el.querySelector('.loading-status')!.textContent;
+
+    it('has a live region that is always there and says Loading, then nothing', () => {
+      expect(status()).toBe('Loading');
+      Object.defineProperty(video, 'duration', { get: () => 20, configurable: true });
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      expect(status()).toBe('');
+    });
+
+    it('takes the overlay away when the browser has data but no length', () => {
+      Object.defineProperty(video, 'duration', { get: () => NaN, configurable: true });
+      Object.defineProperty(video, 'readyState', { get: () => 1, configurable: true });
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      expect(overlay()).toBeNull();
+      expect(status()).toBe('');
+      expect(el.querySelector('.dock')!.classList.contains('is-loading')).toBe(true);
+    });
+
+    it('takes the overlay away when play is pressed', () => {
+      expect(overlay()).not.toBeNull();
+      click('Play');
+      expect(overlay()).toBeNull();
+    });
+  });
+
+  describe('the loaded part of the timeline', () => {
+    const buffer = (end: number) =>
+      Object.defineProperty(video, 'buffered', {
+        get: () => ({ length: 1, start: () => 0, end: () => end }),
+        configurable: true,
+      });
+    const loaded = () => el.querySelector<HTMLElement>('.buffered')!.style.width;
+
+    it('follows the loading, after a seek and while playing', () => {
+      buffer(10);
+      video.dispatchEvent(new Event('progress'));
+      render();
+      expect(loaded()).toBe('50%');
+      buffer(14);
+      video.dispatchEvent(new Event('seeked'));
+      render();
+      expect(loaded()).toBe('70%');
+      buffer(16);
+      timeUpdate(1);
+      expect(loaded()).toBe('80%');
     });
   });
 
@@ -1613,9 +1669,7 @@ describe('PracticePlayer', () => {
       beforeEach(() => unload());
 
       it('shows Loading over the picture and no other overlay', () => {
-        expect(el.querySelector('.overlay.is-loading[role="status"]')?.textContent).toContain(
-          'Loading',
-        );
+        expect(el.querySelector('.overlay.is-loading')?.textContent).toContain('Loading');
         expect(el.querySelector('[role="alert"]')).toBeNull();
       });
 
