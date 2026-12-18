@@ -67,7 +67,9 @@
 }
 
 .controls {
-  padding: 0.25rem 0.5rem 0.5rem;
+  /* Handles at either end of the recording reach out of the strip. */
+  overflow-x: clip;
+  padding: 0.25rem 0.75rem 0.5rem;
   border: 1px solid var(--bulma-border-weak);
   border-top: 0;
   border-radius: 0 0 var(--bulma-radius) var(--bulma-radius);
@@ -112,17 +114,8 @@
 .loop-strip.is-editable {
   height: 1.5rem;
   margin-bottom: 0;
-  background: transparent;
-}
-
-/* The track is drawn thin, in the middle of the taller strip. */
-.loop-strip.is-editable::before {
-  content: '';
-  position: absolute;
-  inset: calc(50% - 0.15rem) 0 auto;
-  height: 0.3rem;
-  border-radius: 999px;
-  background: var(--bulma-border-weak);
+  background: linear-gradient(var(--bulma-border-weak), var(--bulma-border-weak)) center / 100%
+    0.3rem no-repeat;
 }
 
 .is-editable .loop-part {
@@ -139,9 +132,12 @@
   top: 0;
   bottom: 0;
   width: 1.5rem;
-  margin-left: -0.75rem;
   cursor: ew-resize;
   touch-action: none;
+}
+
+.loop-handle:not(.is-end) {
+  margin-left: -1.5rem;
 }
 
 .loop-handle::after {
@@ -149,11 +145,14 @@
   position: absolute;
   top: 0.2rem;
   bottom: 0.2rem;
-  left: calc(50% - 0.15rem);
+  left: calc(100% - 0.15rem);
   width: 0.3rem;
   border-radius: 999px;
   background: var(--bulma-link-dark);
-  box-shadow: 0 0 0 1px var(--bulma-scheme-main);
+}
+
+.loop-handle.is-end::after {
+  left: -0.15rem;
 }
 
 .loop-handle:focus-visible {
@@ -166,9 +165,16 @@
     height: 2.25rem;
   }
 
+  .controls {
+    padding-inline: 1rem;
+  }
+
   .loop-handle {
-    width: 2.75rem;
-    margin-left: -1.375rem;
+    width: 2rem;
+  }
+
+  .loop-handle:not(.is-end) {
+    margin-left: -2rem;
   }
 }
 

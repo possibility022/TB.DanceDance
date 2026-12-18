@@ -64,7 +64,7 @@
   <div
     #strip
     class="loop-strip"
-    [class.is-editable]="optionsOpen() && ready()"
+    [class.is-editable]="optionsOpen() && ready() && !!loopMark()"
     [attr.aria-hidden]="optionsOpen() ? null : 'true'"
   >
     @if (loopMark(); as mark) {

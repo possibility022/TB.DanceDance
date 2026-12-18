@@ -1026,6 +1026,15 @@ describe('PracticePlayer', () => {
         expect(end.style.left).toBe('40%');
       });
 
+      it('stays a thin strip while the loop is off, even with the options open', () => {
+        click('Options');
+        expect(strip().classList.contains('is-editable')).toBe(true);
+        el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+        render();
+        expect(strip().classList.contains('is-editable')).toBe(false);
+        expect(el.querySelectorAll('.loop-handle')).toHaveLength(0);
+      });
+
       it('takes the handles away again when the options close', () => {
         click('Options');
         click('Options');
