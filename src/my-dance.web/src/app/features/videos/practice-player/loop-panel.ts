@@ -51,9 +51,7 @@ let nextId = 0;
                   <button
                     type="button"
                     class="button is-small"
-                    [attr.aria-label]="
-                      (part === 'start' ? 'Loop start ' : 'Loop end ') + step.words
-                    "
+                    [attr.aria-label]="(part === 'start' ? 'Loop start ' : 'Loop end ') + step.text"
                     (click)="nudge.emit({ part, seconds: step.seconds })"
                   >
                     {{ step.text }}
@@ -183,10 +181,10 @@ export class LoopPanel {
 
   readonly parts = ['start', 'end'] as const;
   readonly nudges = [
-    { seconds: -1, text: '−1 s', words: '1 second earlier' },
-    { seconds: -0.1, text: '−0.1', words: '0.1 second earlier' },
-    { seconds: 0.1, text: '+0.1', words: '0.1 second later' },
-    { seconds: 1, text: '+1 s', words: '1 second later' },
+    { seconds: -1, text: '−1 s' },
+    { seconds: -0.1, text: '−0.1 s' },
+    { seconds: 0.1, text: '+0.1 s' },
+    { seconds: 1, text: '+1 s' },
   ] as const;
 
   readonly id = `loop-panel-${nextId++}`;

@@ -942,11 +942,11 @@ describe('PracticePlayer', () => {
         seed('v1');
         openPlayer('v1');
         click('Options');
-        click('Loop start 1 second later');
+        click('Loop start +1 s');
         expect(fixture.componentInstance.loopRange().start).toBe(5);
         expect(video.currentTime).toBe(5);
         expect(store().get('v1')?.range?.start).toBe(5);
-        click('Loop end 0.1 second earlier');
+        click('Loop end −0.1 s');
         expect(fixture.componentInstance.loopRange().end).toBeCloseTo(7.9);
       });
     });

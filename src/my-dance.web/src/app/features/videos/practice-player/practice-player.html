@@ -133,14 +133,15 @@
         [unavailable]="!ready()"
         (pressed)="stepSeconds(5)"
       />
+    </div>
+
+    <div class="status">
       <p class="clock">
         <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
         <span class="total">/ {{ formatTime(duration()) }}</span>
       </p>
       @if (loopEnabled() || rangeChosen()) {
-        <button type="button" class="button is-small is-text" (click)="clearLoop()">
-          Clear loop
-        </button>
+        <button type="button" class="button is-text clear" (click)="clearLoop()">Clear loop</button>
       }
     </div>
 

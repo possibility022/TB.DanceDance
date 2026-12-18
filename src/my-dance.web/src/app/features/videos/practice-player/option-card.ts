@@ -8,7 +8,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'group', '[attr.aria-labelledby]': 'id' },
   template: `
-    <h3 class="title is-6" [id]="id">{{ title() }}</h3>
+    <h2 class="title is-6" [id]="id">{{ title() }}</h2>
     <ng-content />
   `,
   styles: `

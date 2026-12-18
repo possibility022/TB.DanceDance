@@ -93,6 +93,7 @@
 }
 
 .transport,
+.status,
 .extras {
   display: flex;
   align-items: center;
@@ -124,11 +125,14 @@
 }
 
 .clock {
-  margin-left: 0.5rem;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--bulma-text-strong);
+}
+
+.clear {
+  height: 2.75rem;
 }
 
 .total {
@@ -171,10 +175,6 @@
 }
 
 @media (max-width: 479px) {
-  .bar {
-    justify-content: center;
-  }
-
   .transport {
     flex: 1 0 100%;
     justify-content: center;

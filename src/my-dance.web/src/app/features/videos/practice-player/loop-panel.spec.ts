@@ -40,7 +40,7 @@ describe('LoopPanel', () => {
     fixture.componentInstance.pauseChange.subscribe(pause);
 
     el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
-    el.querySelector<HTMLButtonElement>('button[aria-label="Loop end 1 second later"]')!.click();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Loop end +1 s"]')!.click();
     el.querySelector<HTMLButtonElement>('button[aria-label="Longer pause"]')!.click();
 
     expect(enabled).toHaveBeenCalledWith(true);
