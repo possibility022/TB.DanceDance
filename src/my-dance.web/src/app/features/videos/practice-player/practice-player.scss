@@ -146,6 +146,10 @@
   padding: 0 0.5rem;
 }
 
+.options:focus {
+  outline: none;
+}
+
 .options[hidden] {
   display: none;
 }

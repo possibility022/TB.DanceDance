@@ -579,6 +579,30 @@ describe('PracticePlayer', () => {
     });
   });
 
+  describe('the focus and the options', () => {
+    const panel = () => el.querySelector<HTMLElement>('section.options')!;
+
+    it('moves into the panel when the options open', () => {
+      click('Options');
+      expect(document.activeElement).toBe(panel());
+    });
+
+    it('goes back to the Options button when the options close with the focus inside', () => {
+      click('Options');
+      el.querySelector<HTMLButtonElement>('button[aria-label="Longer pause"]')!.focus();
+      expect(panel().contains(document.activeElement)).toBe(true);
+      click('Options');
+      expect(document.activeElement).toBe(button('Options'));
+    });
+
+    it('leaves the focus alone when the options close with it elsewhere', () => {
+      click('Options');
+      button('Play').focus();
+      click('Options');
+      expect(document.activeElement).toBe(button('Play'));
+    });
+  });
+
   describe('accessibility', () => {
     it('names every control', () => {
       const controls = el.querySelectorAll<HTMLElement>('button, input, select');

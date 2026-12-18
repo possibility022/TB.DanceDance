@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   DestroyRef,
   ElementRef,
   afterNextRender,
@@ -86,6 +87,7 @@ export class PracticePlayer implements PlayerCommands {
   readonly videoId = input<string | null>(null);
 
   private readonly store = inject(LoopStore);
+  private readonly injector = inject(Injector);
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
@@ -178,8 +180,19 @@ export class PracticePlayer implements PlayerCommands {
   // --- Commands ---
 
   toggleOptions(): void {
+    const panel = this.host.nativeElement.querySelector<HTMLElement>(`#${this.optionsId}`);
+    // Closing with the focus inside would lose it: it goes back to the button that opened it.
+    const hadFocus = !!panel?.contains(this.doc.activeElement);
     this.optionsOpen.update((open) => !open);
-    if (this.optionsOpen()) this.loadSaved();
+    if (this.optionsOpen()) {
+      this.loadSaved();
+      // The panel is shown after this render: the focus moves into it, so the keyboard follows.
+      afterNextRender(() => panel?.focus(), { injector: this.injector });
+    } else if (hadFocus) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`button[aria-controls="${this.optionsId}"]`)
+        ?.focus();
+    }
     this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
   }
 
