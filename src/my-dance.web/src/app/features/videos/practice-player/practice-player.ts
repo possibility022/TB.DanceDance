@@ -123,6 +123,10 @@ export class PracticePlayer implements PlayerCommands {
   /** Up to where the recording is loaded from the playhead, in seconds. */
   readonly bufferedEnd = signal(0);
 
+  readonly startLabel = computed(() =>
+    this.loopEnabled() && this.rangeChosen() ? 'Back to start of loop' : 'Back to start',
+  );
+
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
     () => `${formatTime(this.time())} of ${formatTime(this.duration())}`,
@@ -203,6 +207,11 @@ export class PracticePlayer implements PlayerCommands {
 
   stepSeconds(seconds: number): void {
     this.seekTo(this.video.currentTime + seconds);
+  }
+
+  /** To where the loop starts when there is a part, otherwise to the start of the recording. */
+  toLoopStart(): void {
+    this.seekTo(this.loopEnabled() && this.rangeChosen() ? this.loopRange().start : 0);
   }
 
   toStart(): void {

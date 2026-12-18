@@ -30,7 +30,7 @@ let nextId = 0;
         [unavailable]="rate() <= min"
         (pressed)="step(-1)"
       />
-      <output class="value" aria-live="polite">{{ label(rate()) }}</output>
+      <output class="value">{{ label(rate()) }}</output>
       <app-tool-button
         icon="add"
         label="Faster"

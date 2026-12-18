@@ -211,6 +211,27 @@ describe('PracticePlayer', () => {
       expect(video.currentTime).toBeCloseTo(179.5 / 30);
     });
 
+    it('goes five seconds back and forward from the bar', () => {
+      timeUpdate(10);
+      click('Back 5 seconds');
+      expect(video.currentTime).toBe(5);
+      click('Forward 5 seconds');
+      click('Forward 5 seconds');
+      expect(video.currentTime).toBe(15);
+    });
+
+    it('goes back to the start of the loop, or of the recording without one', () => {
+      timeUpdate(10);
+      click('Back to start');
+      expect(video.currentTime).toBe(0);
+      timeUpdate(4);
+      press('[');
+      timeUpdate(9);
+      press(']');
+      click('Back to start of loop');
+      expect(video.currentTime).toBe(4);
+    });
+
     it('goes to the start and the end', () => {
       timeUpdate(5);
       press('End');

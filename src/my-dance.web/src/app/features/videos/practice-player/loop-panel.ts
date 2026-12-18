@@ -76,7 +76,7 @@ let nextId = 0;
           >
             −
           </button>
-          <output class="pause-value" aria-live="polite">{{ pauseSeconds() }} s</output>
+          <output class="pause-value">{{ pauseSeconds() }} s</output>
           <button
             type="button"
             class="button"

@@ -53,7 +53,29 @@
   }
 </div>
 
-<div class="controls">
+<section class="options" [id]="optionsId" aria-label="Practice options" [hidden]="!optionsOpen()">
+  <app-loop-panel
+    [enabled]="loopEnabled()"
+    [range]="loopRange()"
+    [available]="ready()"
+    [pauseSeconds]="loopPause()"
+    (enabledChange)="setLoopEnabled($event)"
+    (startChange)="setLoopStartAt($event)"
+    (endChange)="setLoopEndAt($event)"
+    (nudge)="nudgeLoop($event.part, $event.seconds)"
+    (pauseChange)="setLoopPause($event)"
+  />
+  <app-option-card title="Speed">
+    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
+  </app-option-card>
+  <app-option-card title="Shortcuts">
+    <app-shortcut-list />
+  </app-option-card>
+</section>
+
+<p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
+
+<div class="dock" [class.is-loading]="!ready()">
   <app-timeline
     [duration]="duration()"
     [time]="time()"
@@ -70,6 +92,18 @@
 
   <div class="bar">
     <div class="transport" role="group" aria-label="Playback">
+      <app-tool-button
+        icon="back5"
+        label="Back 5 seconds"
+        [unavailable]="!ready()"
+        (pressed)="stepSeconds(-5)"
+      />
+      <app-tool-button
+        icon="toStart"
+        [label]="startLabel()"
+        [unavailable]="!ready()"
+        (pressed)="toLoopStart()"
+      />
       <app-tool-button
         icon="frameBack"
         label="One frame back"
@@ -92,6 +126,12 @@
         [shortcut]="shortcuts.frame"
         [unavailable]="!ready()"
         (pressed)="stepFrames(1)"
+      />
+      <app-tool-button
+        icon="forward5"
+        label="Forward 5 seconds"
+        [unavailable]="!ready()"
+        (pressed)="stepSeconds(5)"
       />
       <p class="clock">
         <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
@@ -130,25 +170,3 @@
     </div>
   </div>
 </div>
-
-<p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
-
-<section class="options" [id]="optionsId" aria-label="Practice options" [hidden]="!optionsOpen()">
-  <app-loop-panel
-    [enabled]="loopEnabled()"
-    [range]="loopRange()"
-    [available]="ready()"
-    [pauseSeconds]="loopPause()"
-    (enabledChange)="setLoopEnabled($event)"
-    (startChange)="setLoopStartAt($event)"
-    (endChange)="setLoopEndAt($event)"
-    (nudge)="nudgeLoop($event.part, $event.seconds)"
-    (pauseChange)="setLoopPause($event)"
-  />
-  <app-option-card title="Speed">
-    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
-  </app-option-card>
-  <app-option-card title="Shortcuts">
-    <app-shortcut-list />
-  </app-option-card>
-</section>
