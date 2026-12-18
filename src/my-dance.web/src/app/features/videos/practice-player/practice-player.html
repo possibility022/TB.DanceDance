@@ -13,6 +13,7 @@
     (loadedmetadata)="onMetadata()"
     (durationchange)="onMetadata()"
     (timeupdate)="onTimeUpdate()"
+    (progress)="onProgress()"
     (play)="onPlay()"
     (pause)="onPause()"
     (ended)="onEnded()"
@@ -53,62 +54,19 @@
 </div>
 
 <div class="controls">
-  <input
-    class="position"
-    type="range"
-    aria-label="Position"
-    min="0"
-    step="0.01"
-    [max]="duration()"
-    [value]="time()"
-    [disabled]="!ready()"
-    [attr.aria-valuetext]="positionText()"
-    (input)="seekTo($any($event.target).valueAsNumber)"
-    (keydown)="onSliderKeydown($event)"
+  <app-timeline
+    [duration]="duration()"
+    [time]="time()"
+    [ready]="ready()"
+    [bufferedEnd]="bufferedEnd()"
+    [range]="loopRange()"
+    [showLoop]="loopEnabled()"
+    [positionText]="positionText()"
+    (seek)="seekTo($event)"
+    (rangeChange)="onRangeChange($event)"
+    (rangeDone)="onRangeDone($event)"
+    (positionKey)="onSliderKeydown($event)"
   />
-  <div
-    #strip
-    class="loop-strip"
-    [class.is-editable]="optionsOpen() && ready() && !!loopMark()"
-    [attr.aria-hidden]="optionsOpen() ? null : 'true'"
-  >
-    @if (loopMark(); as mark) {
-      <span
-        class="loop-part"
-        [style.left.%]="mark.left"
-        [style.width.%]="mark.width"
-        (pointerdown)="onHandleDown($event, 'move')"
-        (pointermove)="onHandleMove($event)"
-        (pointerup)="onHandleUp($event)"
-        (pointercancel)="onHandleUp($event)"
-        (lostpointercapture)="onHandleUp($event)"
-      ></span>
-      @if (optionsOpen()) {
-        @for (part of handleParts; track part) {
-          <span
-            class="loop-handle"
-            [class.is-end]="part === 'end'"
-            role="slider"
-            tabindex="0"
-            [attr.aria-label]="part === 'start' ? 'Loop start' : 'Loop end'"
-            [attr.aria-valuemin]="handleBounds(part).min.toFixed(2)"
-            [attr.aria-valuemax]="handleBounds(part).max.toFixed(2)"
-            [attr.aria-valuenow]="
-              (part === 'start' ? loopRange().start : loopRange().end).toFixed(2)
-            "
-            [attr.aria-valuetext]="handleText(part)"
-            [style.left.%]="part === 'start' ? mark.left : mark.left + mark.width"
-            (pointerdown)="onHandleDown($event, part)"
-            (pointermove)="onHandleMove($event)"
-            (pointerup)="onHandleUp($event)"
-            (pointercancel)="onHandleUp($event)"
-            (lostpointercapture)="onHandleUp($event)"
-            (keydown)="onHandleKeydown($event, part)"
-          ></span>
-        }
-      }
-    }
-  </div>
 
   <div class="bar">
     <div class="transport" role="group" aria-label="Playback">
@@ -139,6 +97,11 @@
         <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
         <span class="total">/ {{ formatTime(duration()) }}</span>
       </p>
+      @if (loopEnabled() || rangeChosen()) {
+        <button type="button" class="button is-small is-text" (click)="clearLoop()">
+          Clear loop
+        </button>
+      }
     </div>
 
     <div class="extras">
@@ -181,7 +144,6 @@
     (endChange)="setLoopEndAt($event)"
     (markStart)="markLoopStart()"
     (markEnd)="markLoopEnd()"
-    (loopNext)="loopNext()"
     (pauseChange)="setLoopPause($event)"
   />
 

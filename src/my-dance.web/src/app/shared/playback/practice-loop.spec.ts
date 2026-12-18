@@ -6,13 +6,11 @@ import {
   LoopWait,
   MAX_LOOP_PAUSE_SECONDS,
   MIN_LOOP_SECONDS,
-  QUICK_LOOP_SECONDS,
   clampPause,
   fitLoop,
   fullRange,
   isInLoop,
   isUsableDuration,
-  loopFrom,
   moveLoop,
   setLoopEnd,
   setLoopStart,
@@ -150,43 +148,6 @@ describe('moveLoop', () => {
     expect(moveLoop(range, NaN, 20)).toEqual(range);
     expect(moveLoop({ start: 2, end: 50 }, NaN, 20)).toEqual({ start: 2, end: 20 });
     expect(moveLoop(range, Infinity, 20)).toEqual(range);
-  });
-});
-
-describe('loopFrom', () => {
-  it('starts at the time and lasts as long as asked', () => {
-    expect(loopFrom(3, 5, 20)).toEqual({ start: 3, end: 8 });
-  });
-
-  it('starts earlier near the end instead of getting shorter', () => {
-    expect(loopFrom(18, 5, 20)).toEqual({ start: 15, end: 20 });
-    expect(loopFrom(20, 5, 20)).toEqual({ start: 15, end: 20 });
-  });
-
-  it('starts at 0 for a time before the start or not a number', () => {
-    expect(loopFrom(-4, 5, 20)).toEqual({ start: 0, end: 5 });
-    expect(loopFrom(NaN, 5, 20)).toEqual({ start: 0, end: 5 });
-  });
-
-  it('is the whole recording when it is shorter than the loop', () => {
-    expect(loopFrom(1, 5, 3)).toEqual({ start: 0, end: 3 });
-    expect(loopFrom(1, QUICK_LOOP_SECONDS, 3)).toEqual({ start: 0, end: 3 });
-  });
-
-  it('is 5 seconds for the quick loop', () => {
-    expect(QUICK_LOOP_SECONDS).toBe(5);
-    expect(loopFrom(10, QUICK_LOOP_SECONDS, 60)).toEqual({ start: 10, end: 15 });
-  });
-
-  it('never makes a loop shorter than the shortest', () => {
-    const range = loopFrom(1, 0, 20);
-    expect(range.end - range.start).toBeCloseTo(MIN_LOOP_SECONDS);
-    expect(range.start).toBe(1);
-  });
-
-  it('gives an empty range while the length is unknown', () => {
-    expect(loopFrom(1, 5, 0)).toEqual({ start: 0, end: 0 });
-    expect(loopFrom(1, 5, NaN)).toEqual({ start: 0, end: 0 });
   });
 });
 

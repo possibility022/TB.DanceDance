@@ -105,20 +105,6 @@ export function loopBetween(a: number, b: number, duration: number): LoopRange {
   return fitLoop({ start: Math.min(a, b), end: Math.max(a, b) }, duration);
 }
 
-/** The quick loop around the playhead: how long it is, in seconds. */
-export const QUICK_LOOP_SECONDS = 5;
-
-/**
- * `seconds` from `time` on. Near the end of the recording the part starts earlier instead of
- * getting shorter.
- */
-export function loopFrom(time: number, seconds: number, duration: number): LoopRange {
-  const length = usable(duration);
-  const size = clamp(seconds, MIN_LOOP_SECONDS, Math.max(MIN_LOOP_SECONDS, length));
-  const start = clamp(Number.isFinite(time) ? time : 0, 0, Math.max(0, length - size));
-  return fitLoop({ start, end: start + size }, length);
-}
-
 /** Keeps a range inside a recording of `duration` seconds, for example after it has loaded. */
 export function fitLoop(range: LoopRange, duration: number): LoopRange {
   const length = usable(duration);

@@ -35,10 +35,7 @@ import {
   clampPause,
   fitLoop,
   fullRange,
-  MIN_LOOP_SECONDS,
-  moveLoop,
-  loopFrom,
-  QUICK_LOOP_SECONDS,
+  dragLoopEdge,
   setLoopEnd,
   setLoopStart,
 } from '../../../shared/playback/practice-loop';
@@ -54,6 +51,7 @@ import {
 } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
 import { SpeedControl } from './speed-control';
+import { RangeChange, Timeline } from './timeline';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
 const BUFFERING_DELAY_MS = 300;
@@ -61,19 +59,6 @@ const BUFFERING_DELAY_MS = 300;
 const LONG_STEP_SECONDS = 10;
 
 let nextId = 0;
-
-/** An arrow on a handle of the loop moves it this far, with Shift this far. */
-const HANDLE_STEP_SECONDS = 0.1;
-const HANDLE_LONG_STEP_SECONDS = 1;
-
-type LoopDrag =
-  | { readonly part: 'start' | 'end'; readonly pointerId: number }
-  | {
-      readonly part: 'move';
-      readonly pointerId: number;
-      readonly from: LoopRange;
-      readonly grabbedAt: number;
-    };
 
 /** iOS Safari can only show the <video> itself in full screen. */
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -85,7 +70,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, LoopPanel, SpeedControl, ToolButton],
+  imports: [Icon, LoopPanel, SpeedControl, Timeline, ToolButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
   styleUrl: './practice-player.scss',
@@ -105,12 +90,10 @@ export class PracticePlayer implements PlayerCommands {
   private readonly store = inject(LoopStore);
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly stripRef = viewChild<ElementRef<HTMLElement>>('strip');
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
 
   readonly shortcuts = PLAYER_SHORTCUTS;
   readonly shortcutList = SHORTCUT_LIST;
-  readonly handleParts = ['start', 'end'] as const;
   readonly formatTime = formatTime;
 
   readonly time = signal(0);
@@ -132,6 +115,8 @@ export class PracticePlayer implements PlayerCommands {
   readonly optionsId = `practice-options-${nextId++}`;
 
   readonly loopEnabled = signal(false);
+  /** A part was chosen or remembered; otherwise the loop is the whole recording and saves no range. */
+  readonly rangeChosen = signal(false);
   /** The whole recording until a part is chosen. */
   readonly loopRange = signal<LoopRange>({ start: 0, end: 0 });
   /** Seconds between repeats. */
@@ -139,13 +124,8 @@ export class PracticePlayer implements PlayerCommands {
   readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
   /** During the pause between repeats the video stands, but the loop goes on. */
   readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
-  /** Where the loop is on the position slider, in percent. */
-  readonly loopMark = computed(() => {
-    const duration = this.duration();
-    if (!this.loopEnabled() || duration <= 0) return null;
-    const { start, end } = this.loopRange();
-    return { left: (start / duration) * 100, width: ((end - start) / duration) * 100 };
-  });
+  /** Up to where the recording is loaded from the playhead, in seconds. */
+  readonly bufferedEnd = signal(0);
 
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
@@ -156,13 +136,9 @@ export class PracticePlayer implements PlayerCommands {
     lazyMedia(() => this.video),
     (wait) => this.onLoopWait(wait),
   );
-  private drag: LoopDrag | null = null;
-  /** The range changed during the drag: a plain click on a handle changes nothing. */
-  private dragMoved = false;
   /** The saved settings apply when the options open the first time for a recording, not again. */
   private savedApplied = false;
-  /** A part was chosen or remembered; otherwise the loop is the whole recording and saves no range. */
-  private rangeChosen = false;
+
   /** The person chose the sound before the options opened: that wins over the saved one. */
   private soundChosen = false;
   private frameRequest: number | null = null;
@@ -200,7 +176,6 @@ export class PracticePlayer implements PlayerCommands {
   toggleOptions(): void {
     this.optionsOpen.update((open) => !open);
     if (this.optionsOpen()) this.loadSaved();
-    else this.drag = null;
     this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
   }
 
@@ -305,7 +280,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.loop.cancelWait();
     this.loopRange.set(setLoopStart(this.loopRange(), time, this.duration()));
-    this.rangeChosen = true;
+    this.rangeChosen.set(true);
     this.setLoopEnabled(true);
   }
 
@@ -313,7 +288,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.loop.cancelWait();
     this.loopRange.set(setLoopEnd(this.loopRange(), time, this.duration()));
-    this.rangeChosen = true;
+    this.rangeChosen.set(true);
     this.setLoopEnabled(true);
   }
 
@@ -328,16 +303,6 @@ export class PracticePlayer implements PlayerCommands {
     this.loop.skipWait();
   }
 
-  /** A quick loop around the playhead: the next few seconds. */
-  loopNext(): void {
-    if (!this.ready()) return;
-    this.loop.cancelWait();
-    this.rangeChosen = true;
-    this.loopRange.set(loopFrom(this.video.currentTime, QUICK_LOOP_SECONDS, this.duration()));
-    this.setLoopEnabled(true);
-    this.announce(`Loop on. ${this.loopText()}`);
-  }
-
   markLoopStart(): void {
     if (!this.ready()) return;
     this.setLoopStartAt(this.video.currentTime);
@@ -350,25 +315,37 @@ export class PracticePlayer implements PlayerCommands {
     this.announce(`Loop on. ${this.loopText()}`);
   }
 
-  // --- The part on the position slider ---
+  // --- The part on the timeline ---
 
-  /** The time, in seconds, under a pointer over the strip. */
-  private timeAt(clientX: number): number {
-    const rect = this.stripRef()?.nativeElement.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return 0;
-    const fraction = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    return fraction * this.duration();
+  /** The timeline changed the part: stops playback, shows the frame, turns the loop on. */
+  onRangeChange(change: RangeChange): void {
+    this.changeRange(change.range, change.frameAt);
   }
 
-  /** Puts one edge at `time` without letting it cross the other, and shows that frame. */
-  private dragEdge(part: 'start' | 'end', time: number): boolean {
+  /** The timeline is done with a change: saved, and said for a pointer (a key says it itself). */
+  onRangeDone(via: 'pointer' | 'key'): void {
+    this.persist();
+    if (via === 'pointer') this.announce(`Loop on. ${this.loopText()}`);
+  }
+
+  /** A nudge of an edge from the options, like a key on its handle. */
+  nudgeLoop(part: 'start' | 'end', seconds: number): void {
+    if (!this.ready()) return;
     const range = this.loopRange();
-    const duration = this.duration();
-    const next =
-      part === 'start'
-        ? setLoopStart(range, Math.min(time, range.end - MIN_LOOP_SECONDS), duration)
-        : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration);
-    return this.changeRange(next, part === 'end' ? next.end : next.start);
+    const time = (part === 'start' ? range.start : range.end) + seconds;
+    const next = dragLoopEdge(range, part, time, this.duration());
+    if (this.changeRange(next, part === 'end' ? next.end : next.start)) this.persist();
+  }
+
+  /** Back to the whole recording, without a loop. */
+  clearLoop(): void {
+    this.loop.cancelWait();
+    this.loopEnabled.set(false);
+    this.rangeChosen.set(false);
+    this.loopRange.set(fullRange(this.duration()));
+    this.syncLoop();
+    this.persist();
+    this.announce('Loop cleared');
   }
 
   /** Only a part that is different is acted on: playback stops, the frame shows, the wait ends. */
@@ -376,7 +353,8 @@ export class PracticePlayer implements PlayerCommands {
     const range = this.loopRange();
     if (next.start === range.start && next.end === range.end) return false;
     this.loopRange.set(next);
-    this.rangeChosen = true;
+    this.rangeChosen.set(true);
+    this.loopEnabled.set(true);
     this.syncLoop();
     this.showFrameAt(frameAt);
     return true;
@@ -386,108 +364,6 @@ export class PracticePlayer implements PlayerCommands {
   private showFrameAt(time: number): void {
     this.video.pause();
     this.seekTo(time);
-  }
-
-  onHandleDown(event: PointerEvent, part: 'start' | 'end' | 'move'): void {
-    if (!this.optionsOpen() || !this.ready() || (event.button ?? 0) !== 0) return;
-    try {
-      (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
-    } catch {
-      // The pointer is gone already; the drag then ends with its own events.
-    }
-    this.dragMoved = false;
-    this.drag =
-      part === 'move'
-        ? {
-            part,
-            pointerId: event.pointerId,
-            from: this.loopRange(),
-            grabbedAt: this.timeAt(event.clientX),
-          }
-        : { part, pointerId: event.pointerId };
-    // The strip is not a link or a text: nothing to select or scroll while dragging.
-    event.preventDefault();
-    if (part !== 'move') (event.currentTarget as HTMLElement).focus?.();
-  }
-
-  onHandleMove(event: PointerEvent): void {
-    const drag = this.drag;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    // A mouse button let go outside the window never sends its pointerup.
-    if (event.pointerType === 'mouse' && event.buttons === 0) {
-      this.onHandleUp(event);
-      return;
-    }
-    const time = this.timeAt(event.clientX);
-    if (drag.part === 'move') {
-      const next = moveLoop(drag.from, time - drag.grabbedAt, this.duration());
-      this.dragMoved = this.changeRange(next, next.start) || this.dragMoved;
-    } else {
-      this.dragMoved = this.dragEdge(drag.part, time) || this.dragMoved;
-    }
-  }
-
-  onHandleUp(event: PointerEvent): void {
-    const drag = this.drag;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    this.drag = null;
-    if (!this.dragMoved) return;
-    this.persist();
-    this.announce(`Loop on. ${this.loopText()}`);
-  }
-
-  /** How far an edge can go: the start up to the end, the end from the start, less the shortest part. */
-  handleBounds(part: 'start' | 'end'): { min: number; max: number } {
-    const { start, end } = this.loopRange();
-    return part === 'start'
-      ? { min: 0, max: Math.max(0, end - MIN_LOOP_SECONDS) }
-      : { min: Math.min(this.duration(), start + MIN_LOOP_SECONDS), max: this.duration() };
-  }
-
-  /**
-   * Like a slider: the arrows move an edge by a tenth of a second, with Shift by a second, Page
-   * Up and Down by ten, Home and End to the nearest and the farthest it can go.
-   */
-  onHandleKeydown(event: KeyboardEvent, part: 'start' | 'end'): void {
-    // Alt+Arrow is the browser's Back, Ctrl and Cmd are its own: not for the handle.
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const step = event.shiftKey ? HANDLE_LONG_STEP_SECONDS : HANDLE_STEP_SECONDS;
-    const bounds = this.handleBounds(part);
-    const range = this.loopRange();
-    const edge = part === 'start' ? range.start : range.end;
-    let target: number;
-    switch (event.key) {
-      case 'ArrowRight':
-      case 'ArrowUp':
-        target = edge + step;
-        break;
-      case 'ArrowLeft':
-      case 'ArrowDown':
-        target = edge - step;
-        break;
-      case 'PageUp':
-        target = edge + LONG_STEP_SECONDS;
-        break;
-      case 'PageDown':
-        target = edge - LONG_STEP_SECONDS;
-        break;
-      case 'Home':
-        target = bounds.min;
-        break;
-      case 'End':
-        target = bounds.max;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    if (!this.ready()) return;
-    if (this.dragEdge(part, target)) this.persist();
-  }
-
-  handleText(part: 'start' | 'end'): string {
-    const range = this.loopRange();
-    return `${part === 'start' ? 'Loop start' : 'Loop end'} ${formatExactTime(part === 'start' ? range.start : range.end)}`;
   }
 
   // --- Keys ---
@@ -520,6 +396,16 @@ export class PracticePlayer implements PlayerCommands {
     this.syncLoop();
     this.applyRate();
     this.video.muted = this.muted();
+  }
+
+  onProgress(): void {
+    const ranges = this.video.buffered;
+    const time = this.video.currentTime;
+    let end = 0;
+    for (let i = 0; i < (ranges?.length ?? 0); i++) {
+      if (ranges.start(i) <= time + 0.5 && ranges.end(i) >= time) end = ranges.end(i);
+    }
+    this.bufferedEnd.set(end);
   }
 
   onTimeUpdate(): void {
@@ -605,6 +491,7 @@ export class PracticePlayer implements PlayerCommands {
   private reset(): void {
     this.stopWatchingFrames();
     this.time.set(0);
+    this.bufferedEnd.set(0);
     this.duration.set(0);
     this.playing.set(false);
     this.failed.set(false);
@@ -619,7 +506,7 @@ export class PracticePlayer implements PlayerCommands {
     const id = this.videoId();
     const saved = id ? this.store.get(id) : null;
     this.loopEnabled.set(saved?.enabled ?? false);
-    this.rangeChosen = !!saved?.range;
+    this.rangeChosen.set(!!saved?.range);
     this.loopRange.set(saved?.range ?? { start: 0, end: 0 });
     this.loopPause.set(saved?.pauseSeconds ?? 0);
     this.syncLoop();
@@ -636,7 +523,7 @@ export class PracticePlayer implements PlayerCommands {
     const saved = id ? this.store.get(id) : null;
     if (!saved) return;
     if (saved.range) {
-      this.rangeChosen = true;
+      this.rangeChosen.set(true);
       this.loopRange.set(this.ready() ? fitLoop(saved.range, this.duration()) : saved.range);
     }
     this.loopEnabled.set(saved.enabled);
@@ -662,7 +549,7 @@ export class PracticePlayer implements PlayerCommands {
     const range = this.loopRange();
     const inOptions = this.optionsOpen();
     const settings: SavedSettings = {
-      range: this.rangeChosen && range.end > range.start ? range : null,
+      range: this.rangeChosen() && range.end > range.start ? range : null,
       enabled: this.loopEnabled(),
       pauseSeconds: this.loopPause(),
       rate: inOptions ? this.rate() : (stored?.rate ?? NORMAL_PLAYBACK_RATE),

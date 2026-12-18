@@ -1,10 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  LOOP_PAUSE_CHOICES,
-  LoopRange,
-  QUICK_LOOP_SECONDS,
-} from '../../../shared/playback/practice-loop';
+import { LOOP_PAUSE_CHOICES, LoopRange } from '../../../shared/playback/practice-loop';
 import { TimeField } from '../../../shared/ui/time-field/time-field';
 import { PLAYER_SHORTCUTS } from './player-shortcuts';
 
@@ -31,16 +27,6 @@ let nextId = 0;
         <span class="shortcut">({{ shortcuts.loop }})</span>
       </div>
       <p class="summary" [id]="id + '-summary'">{{ summary() }}</p>
-      <div class="quick">
-        <button
-          type="button"
-          class="button is-small"
-          [disabled]="!available()"
-          (click)="loopNext.emit()"
-        >
-          Loop next {{ quickSeconds }} s
-        </button>
-      </div>
       <div class="times">
         <app-time-field
           label="Loop start"
@@ -109,14 +95,6 @@ let nextId = 0;
       font-size: 0.8125rem;
       color: var(--bulma-text);
     }
-    .quick {
-      margin-bottom: 0.75rem;
-    }
-    @media (pointer: coarse) {
-      .quick .button {
-        height: 2.5rem;
-      }
-    }
     .times {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 12rem));
@@ -157,9 +135,6 @@ export class LoopPanel {
   readonly markStart = output<void>();
   readonly markEnd = output<void>();
   readonly pauseChange = output<number>();
-  /** The quick loop from the playhead. */
-  readonly loopNext = output<void>();
-  readonly quickSeconds = QUICK_LOOP_SECONDS;
 
   readonly id = `loop-panel-${nextId++}`;
   readonly shortcuts = PLAYER_SHORTCUTS;

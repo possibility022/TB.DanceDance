@@ -82,6 +82,12 @@ describe('PracticePlayer', () => {
     render();
     return event;
   };
+  /** 200 px for the 20 s: 10 px a second. */
+  const mockTrack = () => {
+    el.querySelector<HTMLElement>('.track')!.getBoundingClientRect = () =>
+      ({ left: 0, right: 200, top: 0, bottom: 44, width: 200, height: 44, x: 0, y: 0 }) as DOMRect;
+  };
+  const thumb = () => el.querySelector<HTMLElement>('[role="slider"][aria-label="Position"]')!;
   /** jsdom cannot capture a pointer either. */
   let capture: ReturnType<typeof vi.fn>;
 
@@ -133,16 +139,40 @@ describe('PracticePlayer', () => {
       timeUpdate(12.3);
       expect(el.querySelector('.clock')?.textContent).toContain('0:12.3');
       expect(el.querySelector('.clock')?.textContent).toContain('/ 0:20.0');
-      const slider = el.querySelector<HTMLInputElement>('input.position')!;
-      expect(slider.getAttribute('aria-valuetext')).toBe('0:12.3 of 0:20.0');
+      expect(thumb().getAttribute('aria-valuetext')).toBe('0:12.3 of 0:20.0');
+      expect(thumb().getAttribute('aria-valuenow')).toBe('12.3');
     });
 
-    it('seeks with the position slider', () => {
-      const slider = el.querySelector<HTMLInputElement>('input.position')!;
-      slider.value = '7.5';
-      slider.dispatchEvent(new Event('input'));
-      render();
+    it('seeks with a tap on the timeline', () => {
+      mockTrack();
+      const track = el.querySelector<HTMLElement>('.track')!;
+      pointer(track, 'pointerdown', 75);
+      pointer(track, 'pointerup', 75);
       expect(video.currentTime).toBe(7.5);
+    });
+
+    it('chooses a part by dragging on the empty track, and clears it again', () => {
+      mockTrack();
+      const track = el.querySelector<HTMLElement>('.track')!;
+      pointer(track, 'pointerdown', 120);
+      pointer(track, 'pointermove', 40);
+      pointer(track, 'pointerup', 40);
+      expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 12 });
+      expect(fixture.componentInstance.loopEnabled()).toBe(true);
+      expect(video.currentTime).toBe(4);
+      click('Clear loop');
+      expect(fixture.componentInstance.loopEnabled()).toBe(false);
+      expect(fixture.componentInstance.rangeChosen()).toBe(false);
+      expect(fixture.componentInstance.loopRange()).toEqual({ start: 0, end: 20 });
+      expect(el.querySelector('.loop-part')).toBeNull();
+    });
+
+    it('seeks with the thumb', () => {
+      mockTrack();
+      pointer(thumb(), 'pointerdown', 20);
+      pointer(thumb(), 'pointermove', 150);
+      pointer(thumb(), 'pointerup', 150);
+      expect(video.currentTime).toBe(15);
     });
 
     it('asks to try again when the recording cannot be played', () => {
@@ -183,10 +213,9 @@ describe('PracticePlayer', () => {
 
     it('moves ten seconds with Page Up and Page Down on the slider', () => {
       timeUpdate(5);
-      const slider = el.querySelector<HTMLInputElement>('input.position')!;
-      press('PageUp', {}, slider);
+      press('PageUp', {}, thumb());
       expect(video.currentTime).toBe(15);
-      press('PageDown', {}, slider);
+      press('PageDown', {}, thumb());
       expect(video.currentTime).toBe(5);
     });
 
@@ -298,9 +327,9 @@ describe('PracticePlayer', () => {
 
     it('shows the part on the position slider', () => {
       timeUpdate(5);
-      click('Start here');
+      press('[');
       timeUpdate(10);
-      click('End here');
+      press(']');
       const part = el.querySelector<HTMLElement>('.loop-part')!;
       expect(part.style.left).toBe('25%');
       expect(part.style.width).toBe('25%');
@@ -417,10 +446,10 @@ describe('PracticePlayer', () => {
       });
 
       it('stops waiting when the person moves the position', () => {
-        const slider = el.querySelector<HTMLInputElement>('input.position')!;
-        slider.value = '10';
-        slider.dispatchEvent(new Event('input'));
-        render();
+        mockTrack();
+        const track = el.querySelector<HTMLElement>('.track')!;
+        pointer(track, 'pointerdown', 100);
+        pointer(track, 'pointerup', 100);
         expect(countdown()).toBeNull();
       });
 
@@ -494,7 +523,7 @@ describe('PracticePlayer', () => {
     };
     const store = () => TestBed.inject(LoopStore);
     const section = () => el.querySelector<HTMLElement>('section.options')!;
-    const strip = () => el.querySelector<HTMLElement>('.loop-strip')!;
+    const strip = () => el.querySelector<HTMLElement>('.track')!;
     const band = () => el.querySelector<HTMLElement>('.loop-part');
     const handle = (part: 'Loop start' | 'Loop end') =>
       el.querySelector<HTMLElement>(`[role="slider"][aria-label="${part}"]`)!;
@@ -700,7 +729,8 @@ describe('PracticePlayer', () => {
       it('saves the range once a part is chosen, and keeps a remembered one', () => {
         openPlayer('plain');
         click('Options');
-        click('Loop next 5 s');
+        timeUpdate(5);
+        press(']');
         expect(store().get('plain')?.range).toEqual({ start: 0, end: 5 });
         seed('kept', { ...SAVED, enabled: false });
         openPlayer('kept');
@@ -980,7 +1010,6 @@ describe('PracticePlayer', () => {
       it('has them in the panel', () => {
         expect(section().querySelector('app-speed-control')).not.toBeNull();
         expect(section().querySelector('app-loop-panel')).not.toBeNull();
-        expect(section().textContent).toContain('Loop next 5 s');
       });
 
       it('starts closed again for the next recording', () => {
@@ -999,29 +1028,14 @@ describe('PracticePlayer', () => {
         openPlayer('v1');
       });
 
-      it('shows the part, read-only and hidden from screen readers, while the options are closed', () => {
+      it('shows the part with its handles, with the options closed', () => {
         expect(band()).not.toBeNull();
         expect(band()!.style.left).toBe('20%');
         expect(band()!.style.width).toBe('20%');
-        expect(strip().getAttribute('aria-hidden')).toBe('true');
-        expect(strip().classList.contains('is-editable')).toBe(false);
-        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
+        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(2);
       });
 
-      it('ignores the pointer on the band while the options are closed', () => {
-        const down = pointer(band()!, 'pointerdown', 60);
-        pointer(band()!, 'pointermove', 100);
-        pointer(band()!, 'pointerup', 100);
-        expect(down.defaultPrevented).toBe(false);
-        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
-        expect(video.currentTime).toBe(0);
-        expect(store().get('v1')).toEqual(SAVED);
-      });
-
-      it('shows two handles that are sliders, and can be edited, once the options are open', () => {
-        click('Options');
-        expect(strip().hasAttribute('aria-hidden')).toBe(false);
-        expect(strip().classList.contains('is-editable')).toBe(true);
+      it('shows two handles that are sliders', () => {
         const start = handle('Loop start');
         const end = handle('Loop end');
         expect(start.getAttribute('role')).toBe('slider');
@@ -1036,22 +1050,6 @@ describe('PracticePlayer', () => {
         expect(end.getAttribute('aria-valuetext')).toBe('Loop end 0:08.00');
         expect(start.style.left).toBe('20%');
         expect(end.style.left).toBe('40%');
-      });
-
-      it('stays a thin strip while the loop is off, even with the options open', () => {
-        click('Options');
-        expect(strip().classList.contains('is-editable')).toBe(true);
-        el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
-        render();
-        expect(strip().classList.contains('is-editable')).toBe(false);
-        expect(el.querySelectorAll('.loop-handle')).toHaveLength(0);
-      });
-
-      it('takes the handles away again when the options close', () => {
-        click('Options');
-        click('Options');
-        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
-        expect(band()).not.toBeNull();
       });
 
       it('shows no handles without a loop', () => {
@@ -1211,18 +1209,7 @@ describe('PracticePlayer', () => {
         seed('v1');
         openPlayer('v1');
         click('Options');
-        // 200 px for the 20 s: 10 px a second.
-        strip().getBoundingClientRect = () =>
-          ({
-            left: 0,
-            right: 200,
-            top: 0,
-            bottom: 12,
-            width: 200,
-            height: 12,
-            x: 0,
-            y: 0,
-          }) as DOMRect;
+        mockTrack();
       });
       const range = () => fixture.componentInstance.loopRange();
 
@@ -1302,15 +1289,6 @@ describe('PracticePlayer', () => {
         pointer(band()!, 'pointermove', 100);
         expect(media.pause).toHaveBeenCalled();
         pointer(band()!, 'pointerup', 100);
-      });
-
-      it('ends the drag when the options close', () => {
-        const start = handle('Loop start');
-        pointer(start, 'pointerdown', 40);
-        click('Options');
-        click('Options');
-        pointer(handle('Loop start'), 'pointermove', 100);
-        expect(range()).toEqual({ start: 4, end: 8 });
       });
 
       it('ends the drag when a mouse button was let go outside the window', () => {
@@ -1453,104 +1431,6 @@ describe('PracticePlayer', () => {
         pointer(band()!, 'pointerdown', 60);
         pointer(band()!, 'pointermove', 80);
         expect(el.querySelector('.is-countdown')).toBeNull();
-      });
-    });
-
-    describe('Loop next 5 s, Start here and End here', () => {
-      beforeEach(() => {
-        openPlayer('v1');
-        click('Options');
-      });
-      const range = () => fixture.componentInstance.loopRange();
-
-      it('loops the next five seconds from the playhead, turns the loop on, says so and saves', () => {
-        timeUpdate(3);
-        click('Loop next 5 s');
-        expect(range()).toEqual({ start: 3, end: 8 });
-        expect(fixture.componentInstance.loopEnabled()).toBe(true);
-        expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
-        expect(live()).toBe('Loop on. From 0:03.00 to 0:08.00');
-        expect(store().get('v1')).toMatchObject({ enabled: true, range: { start: 3, end: 8 } });
-      });
-
-      it('starts earlier near the end of the recording', () => {
-        timeUpdate(18);
-        click('Loop next 5 s');
-        expect(range()).toEqual({ start: 15, end: 20 });
-      });
-
-      it('is the whole recording when that is shorter than five seconds', () => {
-        fixture.destroy();
-        fixture = TestBed.createComponent(PracticePlayer);
-        fixture.componentRef.setInput('src', SRC);
-        fixture.componentRef.setInput('videoId', 'short');
-        render();
-        el = fixture.nativeElement;
-        video = el.querySelector('video')!;
-        fakeMedia(video, 3);
-        video.dispatchEvent(new Event('loadedmetadata'));
-        render();
-        click('Options');
-        timeUpdate(1);
-        click('Loop next 5 s');
-        expect(range()).toEqual({ start: 0, end: 3 });
-      });
-
-      it('repeats the five seconds', () => {
-        timeUpdate(3);
-        click('Loop next 5 s');
-        void video.play();
-        timeUpdate(7.99);
-        expect(video.currentTime).toBe(3);
-      });
-
-      it('does nothing before the recording has loaded', () => {
-        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
-        render();
-        click('Loop next 5 s');
-        expect(fixture.componentInstance.loopEnabled()).toBe(false);
-        expect(store().get('v1')).toBeNull();
-      });
-
-      it('sets the start at the playhead with Start here, and saves', () => {
-        timeUpdate(6);
-        click('Start here');
-        expect(range()).toEqual({ start: 6, end: 20 });
-        expect(fixture.componentInstance.loopEnabled()).toBe(true);
-        expect(store().get('v1')?.range).toEqual({ start: 6, end: 20 });
-      });
-
-      it('sets the end at the playhead with End here, and saves', () => {
-        timeUpdate(9);
-        click('End here');
-        expect(range()).toEqual({ start: 0, end: 9 });
-        expect(fixture.componentInstance.loopEnabled()).toBe(true);
-        expect(store().get('v1')?.range).toEqual({ start: 0, end: 9 });
-      });
-
-      it('moves the end to the end of the recording when Start here is after it', () => {
-        timeUpdate(5);
-        click('Loop next 5 s');
-        timeUpdate(12);
-        click('Start here');
-        expect(range()).toEqual({ start: 12, end: 20 });
-      });
-
-      it('moves the start to 0 when End here is before it', () => {
-        timeUpdate(10);
-        click('Loop next 5 s');
-        timeUpdate(4);
-        click('End here');
-        expect(range()).toEqual({ start: 0, end: 4 });
-      });
-
-      it('says what Start here and End here did', () => {
-        timeUpdate(6);
-        click('Start here');
-        expect(live()).toBe('Loop on. From 0:06.00 to 0:20.00');
-        timeUpdate(9);
-        click('End here');
-        expect(live()).toBe('Loop on. From 0:06.00 to 0:09.00');
       });
     });
   });
