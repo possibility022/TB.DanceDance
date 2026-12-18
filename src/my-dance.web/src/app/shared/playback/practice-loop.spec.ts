@@ -6,11 +6,14 @@ import {
   LoopWait,
   MAX_LOOP_PAUSE_SECONDS,
   MIN_LOOP_SECONDS,
+  QUICK_LOOP_SECONDS,
   clampPause,
   fitLoop,
   fullRange,
   isInLoop,
   isUsableDuration,
+  loopFrom,
+  moveLoop,
   setLoopEnd,
   setLoopStart,
   shouldRestart,
@@ -97,6 +100,89 @@ describe('setLoopEnd', () => {
 
   it('leaves room for the shortest loop at the very start', () => {
     expect(setLoopEnd(range, 0, 10)).toEqual({ start: 0, end: MIN_LOOP_SECONDS });
+  });
+});
+
+describe('moveLoop', () => {
+  const range = { start: 2, end: 5 };
+
+  it('slides the range both ways and keeps its length', () => {
+    expect(moveLoop(range, 3, 20)).toEqual({ start: 5, end: 8 });
+    const back = moveLoop({ start: 5, end: 8 }, -1.5, 20);
+    expect(back.start).toBeCloseTo(3.5);
+    expect(back.end - back.start).toBeCloseTo(3);
+  });
+
+  it('stops at the start of the recording', () => {
+    expect(moveLoop(range, -10, 20)).toEqual({ start: 0, end: 3 });
+  });
+
+  it('stops at the end of the recording', () => {
+    expect(moveLoop(range, 100, 20)).toEqual({ start: 17, end: 20 });
+  });
+
+  it('stays put for a move of 0', () => {
+    expect(moveLoop(range, 0, 20)).toEqual(range);
+  });
+
+  it('keeps the whole recording where it is', () => {
+    expect(moveLoop({ start: 0, end: 20 }, 4, 20)).toEqual({ start: 0, end: 20 });
+    expect(moveLoop({ start: 0, end: 20 }, -4, 20)).toEqual({ start: 0, end: 20 });
+  });
+
+  it('works with a recording of an odd, short length', () => {
+    const moved = moveLoop({ start: 0.5, end: 1.2 }, 5, 1.7);
+    expect(moved.end).toBeCloseTo(1.7);
+    expect(moved.end - moved.start).toBeCloseTo(0.7);
+    expect(moveLoop(range, 1, 0.05)).toEqual({ start: 0, end: 0.05 });
+  });
+
+  it('gives an empty range while the length is unknown', () => {
+    expect(moveLoop(range, 1, 0)).toEqual({ start: 0, end: 0 });
+    expect(moveLoop(range, 1, NaN)).toEqual({ start: 0, end: 0 });
+  });
+
+  it('fits the range to the recording when the move is not a number', () => {
+    expect(moveLoop(range, NaN, 20)).toEqual(range);
+    expect(moveLoop({ start: 2, end: 50 }, NaN, 20)).toEqual({ start: 2, end: 20 });
+    expect(moveLoop(range, Infinity, 20)).toEqual(range);
+  });
+});
+
+describe('loopFrom', () => {
+  it('starts at the time and lasts as long as asked', () => {
+    expect(loopFrom(3, 5, 20)).toEqual({ start: 3, end: 8 });
+  });
+
+  it('starts earlier near the end instead of getting shorter', () => {
+    expect(loopFrom(18, 5, 20)).toEqual({ start: 15, end: 20 });
+    expect(loopFrom(20, 5, 20)).toEqual({ start: 15, end: 20 });
+  });
+
+  it('starts at 0 for a time before the start or not a number', () => {
+    expect(loopFrom(-4, 5, 20)).toEqual({ start: 0, end: 5 });
+    expect(loopFrom(NaN, 5, 20)).toEqual({ start: 0, end: 5 });
+  });
+
+  it('is the whole recording when it is shorter than the loop', () => {
+    expect(loopFrom(1, 5, 3)).toEqual({ start: 0, end: 3 });
+    expect(loopFrom(1, QUICK_LOOP_SECONDS, 3)).toEqual({ start: 0, end: 3 });
+  });
+
+  it('is 5 seconds for the quick loop', () => {
+    expect(QUICK_LOOP_SECONDS).toBe(5);
+    expect(loopFrom(10, QUICK_LOOP_SECONDS, 60)).toEqual({ start: 10, end: 15 });
+  });
+
+  it('never makes a loop shorter than the shortest', () => {
+    const range = loopFrom(1, 0, 20);
+    expect(range.end - range.start).toBeCloseTo(MIN_LOOP_SECONDS);
+    expect(range.start).toBe(1);
+  });
+
+  it('gives an empty range while the length is unknown', () => {
+    expect(loopFrom(1, 5, 0)).toEqual({ start: 0, end: 0 });
+    expect(loopFrom(1, 5, NaN)).toEqual({ start: 0, end: 0 });
   });
 });
 
