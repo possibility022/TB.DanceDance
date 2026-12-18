@@ -82,7 +82,7 @@ export interface RangeChange {
           aria-label="Position"
           aria-valuemin="0"
           [attr.aria-valuemax]="duration()"
-          [attr.aria-valuenow]="time()"
+          [attr.aria-valuenow]="time().toFixed(2)"
           [attr.aria-valuetext]="positionText()"
           [attr.aria-disabled]="ready() ? null : 'true'"
           [attr.tabindex]="ready() ? 0 : -1"

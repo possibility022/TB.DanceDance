@@ -148,7 +148,7 @@ describe('PracticePlayer', () => {
       expect(el.querySelector('.clock')?.textContent).toContain('0:12.3');
       expect(el.querySelector('.clock')?.textContent).toContain('/ 0:20.0');
       expect(thumb().getAttribute('aria-valuetext')).toBe('0:12.3 of 0:20.0');
-      expect(thumb().getAttribute('aria-valuenow')).toBe('12.3');
+      expect(thumb().getAttribute('aria-valuenow')).toBe('12.30');
     });
 
     it('seeks with a tap on the timeline', () => {
@@ -632,6 +632,50 @@ describe('PracticePlayer', () => {
       buffer(16);
       timeUpdate(1);
       expect(loaded()).toBe('80%');
+    });
+  });
+
+  describe('saying and forgetting', () => {
+    const store = () => TestBed.inject(LoopStore);
+    const live = () => el.querySelector('[aria-live="polite"]')?.textContent;
+
+    it('says the part after a nudge and the pause after a step', () => {
+      timeUpdate(4);
+      press('[');
+      timeUpdate(8);
+      press(']');
+      click('Loop start +1 s');
+      expect(live()).toBe('Loop on. From 0:05.00 to 0:08.00');
+      click('Longer pause');
+      expect(live()).toBe('Pause 1 s between repeats');
+      click('Shorter pause');
+      expect(live()).toBe('No pause between repeats');
+    });
+
+    it('keeps no record of a recording that is back to how a new one is', () => {
+      fixture.componentRef.setInput('videoId', 'v9');
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'v9'));
+      render();
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      timeUpdate(4);
+      press('[');
+      expect(store().get('v9')).not.toBeNull();
+      click('Clear loop');
+      expect(store().get('v9')).toBeNull();
+    });
+
+    it('keeps the record when the pause or the speed is not the default', () => {
+      fixture.componentRef.setInput('videoId', 'v8');
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'v8'));
+      render();
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      click('Longer pause');
+      timeUpdate(4);
+      press('[');
+      click('Clear loop');
+      expect(store().get('v8')).toEqual(expect.objectContaining({ range: null, pauseSeconds: 1 }));
     });
   });
 

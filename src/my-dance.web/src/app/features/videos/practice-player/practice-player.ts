@@ -323,6 +323,11 @@ export class PracticePlayer implements PlayerCommands {
     this.loopPause.set(clampPause(seconds));
     this.syncLoop();
     this.persist();
+    this.announce(
+      this.loopPause() === 0
+        ? 'No pause between repeats'
+        : `Pause ${this.loopPause()} s between repeats`,
+    );
   }
 
   /** Plays the next repeat now instead of at the end of the countdown. */
@@ -378,7 +383,10 @@ export class PracticePlayer implements PlayerCommands {
     const range = this.loopRange();
     const time = (part === 'start' ? range.start : range.end) + seconds;
     const next = dragLoopEdge(range, part, time, this.duration());
-    if (this.changeRange(next, part === 'end' ? next.end : next.start)) this.persist();
+    if (this.changeRange(next, part === 'end' ? next.end : next.start)) {
+      this.persist();
+      this.announce(`Loop on. ${this.loopText()}`);
+    }
   }
 
   /** Back to the whole recording, without a loop. */
@@ -616,15 +624,17 @@ export class PracticePlayer implements PlayerCommands {
       muted: inOptions ? this.muted() : (stored?.muted ?? false),
     };
     if (stored && settingsText(settings) === settingsText(stored)) return;
-    // Nothing worth a record: a recording that was never touched.
+    // Everything as a new recording has it: no record is worth keeping, or making.
     if (
-      !stored &&
       !settings.range &&
       !settings.enabled &&
       settings.pauseSeconds === 0 &&
-      !inOptions
-    )
+      settings.rate === NORMAL_PLAYBACK_RATE &&
+      !settings.muted
+    ) {
+      if (stored) this.store.forget(id);
       return;
+    }
     this.store.save(id, settings);
   }
 

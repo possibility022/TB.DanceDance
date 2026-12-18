@@ -96,7 +96,7 @@ describe('Timeline', () => {
     it('shows the position as a slider with its bounds, value and text', () => {
       expect(thumb().getAttribute('aria-valuemin')).toBe('0');
       expect(thumb().getAttribute('aria-valuemax')).toBe('20');
-      expect(thumb().getAttribute('aria-valuenow')).toBe('5');
+      expect(thumb().getAttribute('aria-valuenow')).toBe('5.00');
       expect(thumb().getAttribute('aria-valuetext')).toBe('0:05.0 of 0:20.0');
       expect(thumb().tabIndex).toBe(0);
       expect(thumb().hasAttribute('aria-disabled')).toBe(false);
