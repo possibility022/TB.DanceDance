@@ -2,7 +2,7 @@ import { FocusKind, focusKind, isLeftToFocused } from '../../../shared/keyboard/
 
 /** What the keys can do. The player implements it. */
 export interface PlayerCommands {
-  /** Speed and loop keys work only while this is true. */
+  /** The speed keys work only while this is true. */
   optionsOpen(): boolean;
   togglePlay(): void;
   stepFrames(frames: number): void;
@@ -51,9 +51,9 @@ export const SHORTCUT_LIST: readonly {
     optionsOnly: true,
   },
   { text: 'Normal speed', keys: PLAYER_SHORTCUTS.normal, optionsOnly: true },
-  { text: 'Loop from here', keys: PLAYER_SHORTCUTS.loopStart, optionsOnly: true },
-  { text: 'Loop up to here', keys: PLAYER_SHORTCUTS.loopEnd, optionsOnly: true },
-  { text: 'Loop on or off', keys: PLAYER_SHORTCUTS.loop, optionsOnly: true },
+  { text: 'Loop from here', keys: PLAYER_SHORTCUTS.loopStart },
+  { text: 'Loop up to here', keys: PLAYER_SHORTCUTS.loopEnd },
+  { text: 'Loop on or off', keys: PLAYER_SHORTCUTS.loop },
   { text: 'Sound on or off', keys: PLAYER_SHORTCUTS.mute },
   { text: 'Full screen', keys: PLAYER_SHORTCUTS.fullscreen },
 ];
@@ -81,7 +81,7 @@ export function handlePlayerShortcut(
 interface Command {
   readonly run: (commands: PlayerCommands) => void;
   readonly repeats?: boolean;
-  /** Speed and loop: only while the options are open. */
+  /** Speed: only while the options are open. */
   readonly needsOptions?: boolean;
 }
 
@@ -112,11 +112,11 @@ function findCommand(event: KeyboardEvent): Command | null {
     case 'r':
       return { run: (c) => c.normalSpeed(), needsOptions: true };
     case '[':
-      return { run: (c) => c.markLoopStart(), needsOptions: true };
+      return { run: (c) => c.markLoopStart() };
     case ']':
-      return { run: (c) => c.markLoopEnd(), needsOptions: true };
+      return { run: (c) => c.markLoopEnd() };
     case 'l':
-      return { run: (c) => c.toggleLoop(), needsOptions: true };
+      return { run: (c) => c.toggleLoop() };
     case 'm':
       return { run: (c) => c.toggleMute() };
     case 'f':

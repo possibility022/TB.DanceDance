@@ -89,10 +89,6 @@ describe('handlePlayerShortcut', () => {
       ['=', 'faster'],
       ['r', 'normalSpeed'],
       ['R', 'normalSpeed'],
-      ['[', 'markLoopStart'],
-      [']', 'markLoopEnd'],
-      ['l', 'toggleLoop'],
-      ['L', 'toggleLoop'],
     ] as const)('%s does not run %s and is left to the browser', (key, command) => {
       document.body.innerHTML = '';
       const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
@@ -109,6 +105,10 @@ describe('handlePlayerShortcut', () => {
       ['End', 'toEnd'],
       ['m', 'toggleMute'],
       ['f', 'toggleFullscreen'],
+      ['[', 'markLoopStart'],
+      [']', 'markLoopEnd'],
+      ['l', 'toggleLoop'],
+      ['L', 'toggleLoop'],
     ] as const)('%s still runs %s', (key, command) => {
       expect(press(key)).toBe(true);
       expect(commands[command]).toHaveBeenCalledTimes(1);
@@ -122,10 +122,10 @@ describe('handlePlayerShortcut', () => {
     });
 
     it('asks again at every key, so opening the options takes effect at once', () => {
-      expect(press('l')).toBe(false);
+      expect(press('r')).toBe(false);
       commands.optionsOpen.mockReturnValue(true);
-      expect(press('l')).toBe(true);
-      expect(commands.toggleLoop).toHaveBeenCalledTimes(1);
+      expect(press('r')).toBe(true);
+      expect(commands.normalSpeed).toHaveBeenCalledTimes(1);
     });
 
     it('does not run a held key that needs the options', () => {
@@ -150,14 +150,8 @@ describe('handlePlayerShortcut', () => {
   describe('SHORTCUT_LIST', () => {
     const flagged = () => SHORTCUT_LIST.filter((item) => item.optionsOnly).map((item) => item.text);
 
-    it('marks the speed and loop shortcuts as working only in the options', () => {
-      expect(flagged()).toEqual([
-        'Slower or faster',
-        'Normal speed',
-        'Loop from here',
-        'Loop up to here',
-        'Loop on or off',
-      ]);
+    it('marks only the speed shortcuts as working only in the options', () => {
+      expect(flagged()).toEqual(['Slower or faster', 'Normal speed']);
     });
 
     it('does not mark the others', () => {
@@ -167,6 +161,9 @@ describe('handlePlayerShortcut', () => {
         'One frame back or forward',
         'One second back or forward',
         'Go to the start or the end',
+        'Loop from here',
+        'Loop up to here',
+        'Loop on or off',
         'Sound on or off',
         'Full screen',
       ]);

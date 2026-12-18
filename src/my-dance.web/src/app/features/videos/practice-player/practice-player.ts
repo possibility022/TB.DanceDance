@@ -650,22 +650,34 @@ export class PracticePlayer implements PlayerCommands {
     }
   }
 
-  /** In the options only, and only when something differs from what is stored. */
+  /**
+   * The loop and the pause are saved wherever they are changed. The speed and the sound only
+   * from the options: closed, what is stored for them stays.
+   */
   private persist(): void {
     const id = this.videoId();
-    if (!id || !this.optionsOpen()) return;
+    if (!id) return;
+    // What the store has now, not what it had: another tab may have changed or dropped it.
+    const stored = this.store.get(id);
     const range = this.loopRange();
+    const inOptions = this.optionsOpen();
     const settings: SavedSettings = {
       range: this.rangeChosen && range.end > range.start ? range : null,
       enabled: this.loopEnabled(),
       pauseSeconds: this.loopPause(),
-      rate: this.rate(),
-      muted: this.muted(),
+      rate: inOptions ? this.rate() : (stored?.rate ?? NORMAL_PLAYBACK_RATE),
+      muted: inOptions ? this.muted() : (stored?.muted ?? false),
     };
-    const text = settingsText(settings);
-    // What the store has now, not what it had: another tab may have changed or dropped it.
-    const stored = this.store.get(id);
-    if (stored && text === settingsText(stored)) return;
+    if (stored && settingsText(settings) === settingsText(stored)) return;
+    // Nothing worth a record: a recording that was never touched.
+    if (
+      !stored &&
+      !settings.range &&
+      !settings.enabled &&
+      settings.pauseSeconds === 0 &&
+      !inOptions
+    )
+      return;
     this.store.save(id, settings);
   }
 
