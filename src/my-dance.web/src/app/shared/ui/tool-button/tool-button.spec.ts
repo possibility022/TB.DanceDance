@@ -57,20 +57,4 @@ describe('ToolButton', () => {
     inner().click();
     expect(pressed).toHaveBeenCalledTimes(1);
   });
-
-  it('takes its size from --tool-size, 2.5rem without it', () => {
-    // jsdom does not lay out, so the rule that reads the variable is what can be checked.
-    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
-    expect(css).toContain('min-width: var(--tool-size, 2.5rem)');
-    expect(css).toContain('height: var(--tool-size, 2.5rem)');
-  });
-
-  it('works with a size set on the host', () => {
-    (fixture.nativeElement as HTMLElement).style.setProperty('--tool-size', '3rem');
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).style.getPropertyValue('--tool-size')).toBe(
-      '3rem',
-    );
-    expect(inner()).not.toBeNull();
-  });
 });

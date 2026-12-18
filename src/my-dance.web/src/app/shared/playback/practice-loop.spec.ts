@@ -9,7 +9,6 @@ import {
   clampPause,
   fitLoop,
   fullRange,
-  isInLoop,
   isUsableDuration,
   moveLoop,
   setLoopEnd,
@@ -199,16 +198,6 @@ describe('shouldRestart', () => {
 
   it('is false for a time that is not a number', () => {
     expect(shouldRestart(NaN, range)).toBe(false);
-  });
-});
-
-describe('isInLoop', () => {
-  it('tells times inside the loop from the others', () => {
-    const range = { start: 2, end: 5 };
-    expect(isInLoop(2, range)).toBe(true);
-    expect(isInLoop(4.5, range)).toBe(true);
-    expect(isInLoop(1, range)).toBe(false);
-    expect(isInLoop(5, range)).toBe(false);
   });
 });
 

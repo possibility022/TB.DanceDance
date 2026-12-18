@@ -126,11 +126,6 @@ export function shouldRestart(
   return Number.isFinite(time) && time >= range.end - tolerance;
 }
 
-/** Whether a time is inside the range, with the same tolerance at the end as `shouldRestart`. */
-export function isInLoop(time: number, range: LoopRange, tolerance = LOOP_END_TOLERANCE): boolean {
-  return time >= range.start - tolerance && time < range.end - tolerance;
-}
-
 /** Whole seconds from 0 to MAX_LOOP_PAUSE_SECONDS; 0 for anything that is not a number. */
 export function clampPause(seconds: number): number {
   if (!Number.isFinite(seconds)) return 0;

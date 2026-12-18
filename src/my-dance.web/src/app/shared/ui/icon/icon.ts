@@ -27,8 +27,6 @@ const ICONS = {
   back5: 'M5 12a7 7 0 1 0 2.5-5.4M4 3v5h5M13.5 10h-3l-.4 2.4h2a1.3 1.3 0 0 1 0 2.6h-2',
   forward5: 'M19 12a7 7 0 1 1-2.5-5.4M20 3v5h-5M13.5 10h-3l-.4 2.4h2a1.3 1.3 0 0 1 0 2.6h-2',
   loop: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
-  loopStart: 'M10 4H6v16h4M14 9l3 3-3 3',
-  loopEnd: 'M14 4h4v16h-4M10 9l-3 3 3 3',
   volume: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
   muted: 'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',
   fullscreen: 'M8 3H4v4M16 3h4v4M4 17v4h4M20 17v4h-4',
