@@ -194,6 +194,14 @@
 
 /* The picture stays in view while the cards of the options scroll under it. */
 @media (max-width: 767px) and (orientation: portrait) {
+  .video {
+    transition: max-height 0.2s ease;
+  }
+
+  .options ::ng-deep :is(button, input, summary, [tabindex]) {
+    scroll-margin-top: 35vh;
+  }
+
   :host(.has-options:not(:fullscreen)) .stage {
     position: sticky;
     top: 0;
@@ -202,5 +210,33 @@
 
   :host(.has-options:not(:fullscreen)) .video {
     max-height: 35vh;
+  }
+}
+
+/* A control that gets the focus scrolls clear of the bar at the bottom. */
+.options ::ng-deep :is(button, input, summary, [tabindex]) {
+  scroll-margin-bottom: 11rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video {
+    transition: none;
+  }
+}
+
+/* A phone on its side: the bar takes less of the screen. */
+@media (max-height: 480px) {
+  .dock {
+    padding-top: 0;
+    padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  }
+
+  .play {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .options ::ng-deep :is(button, input, summary, [tabindex]) {
+    scroll-margin-bottom: 8rem;
   }
 }
