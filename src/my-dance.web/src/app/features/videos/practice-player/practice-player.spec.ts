@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { PracticePlayer } from './practice-player';
 
+const STORAGE_KEY = 'practicePlayer.settings.v1';
 const SRC = 'https://api.example/api/videos/stream/blob1?token=abc';
 
 /** jsdom does not play video: the parts the player reads and calls are faked here. */
@@ -62,7 +64,30 @@ describe('PracticePlayer', () => {
     render();
   };
 
+  /** jsdom has no PointerEvent: a mouse event with the id of the pointer does for the player. */
+  const pointer = (
+    target: Element,
+    type: string,
+    clientX: number,
+    init: { pointerId?: number; button?: number } = {},
+  ) => {
+    const event = new MouseEvent(type, {
+      clientX,
+      button: init.button ?? 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
+    target.dispatchEvent(event);
+    render();
+    return event;
+  };
+  /** jsdom cannot capture a pointer either. */
+  let capture: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
+    capture = vi.fn();
+    (Element.prototype as unknown as { setPointerCapture: unknown }).setPointerCapture = capture;
     localStorage.clear();
     fixture = TestBed.createComponent(PracticePlayer);
     fixture.componentRef.setInput('src', SRC);
@@ -75,7 +100,11 @@ describe('PracticePlayer', () => {
     video.dispatchEvent(new Event('loadedmetadata'));
     render();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete (Element.prototype as unknown as { setPointerCapture?: unknown }).setPointerCapture;
+  });
 
   describe('the video', () => {
     it('keeps the stream URL with its token, the poster and the name', () => {
@@ -440,6 +469,854 @@ describe('PracticePlayer', () => {
       press('m');
       expect(video.muted).toBe(false);
       expect(button('Sound off')).toBeTruthy();
+    });
+  });
+
+  describe('remembered settings and the options', () => {
+    const SAVED: SavedSettings = {
+      range: { start: 4, end: 8 },
+      enabled: true,
+      pauseSeconds: 2,
+      rate: 0.5,
+      muted: true,
+    };
+    const store = () => TestBed.inject(LoopStore);
+    const section = () => el.querySelector<HTMLElement>('section.options')!;
+    const strip = () => el.querySelector<HTMLElement>('.loop-strip')!;
+    const band = () => el.querySelector<HTMLElement>('.loop-part');
+    const handle = (part: 'Loop start' | 'Loop end') =>
+      el.querySelector<HTMLElement>(`[role="slider"][aria-label="${part}"]`)!;
+    const live = () => el.querySelector('[aria-live="polite"]')?.textContent;
+    const speedSelect = () => el.querySelector<HTMLSelectElement>('select[aria-label="Speed"]')!;
+    const optionsOpen = () => button('Options').getAttribute('aria-expanded') === 'true';
+
+    /** A new player for a recording, as the page opens one. The one from the outer setup goes. */
+    const openPlayer = (videoId: string | null, src = SRC) => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(PracticePlayer);
+      fixture.componentRef.setInput('src', src);
+      fixture.componentRef.setInput('videoId', videoId);
+      fixture.componentRef.setInput('label', 'Recording: Waltz');
+      render();
+      el = fixture.nativeElement;
+      video = el.querySelector('video')!;
+      media = fakeMedia(video);
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+    };
+    const seed = (videoId: string, settings: SavedSettings = SAVED) =>
+      store().save(videoId, settings);
+
+    beforeEach(() => fixture.destroy());
+
+    describe('opening a recording with settings saved', () => {
+      beforeEach(() => {
+        seed('v1');
+        openPlayer('v1');
+      });
+
+      it('applies the part, the loop switch and the pause, but not speed or sound', () => {
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+        expect(fixture.componentInstance.loopPause()).toBe(2);
+        expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
+        expect(el.querySelector<HTMLSelectElement>('app-loop-panel select')!.value).toBe('2');
+        expect(fixture.componentInstance.rate()).toBe(1);
+        expect(fixture.componentInstance.muted()).toBe(false);
+        expect(video.playbackRate).toBe(1);
+        expect(video.muted).toBe(false);
+      });
+
+      it('keeps the options closed and the sound button on "Sound off"', () => {
+        expect(optionsOpen()).toBe(false);
+        expect(section().hidden).toBe(true);
+        expect(button('Sound off')).toBeTruthy();
+      });
+
+      it('repeats the part while the options are closed', () => {
+        void video.play();
+        timeUpdate(7.99);
+        expect(video.currentTime).toBe(4);
+      });
+
+      it('shows no part when the loop was saved as off', () => {
+        seed('off', { ...SAVED, enabled: false });
+        openPlayer('off');
+        expect(band()).toBeNull();
+        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
+      });
+
+      it('fits a saved part to a shorter recording', () => {
+        seed('long', { ...SAVED, range: { start: 4, end: 90 } });
+        openPlayer('long');
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 20 });
+      });
+
+      it('covers the whole recording when a part was never chosen', () => {
+        seed('none', { ...SAVED, range: null, enabled: false });
+        openPlayer('none');
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 0, end: 20 });
+      });
+    });
+
+    describe('opening the options', () => {
+      beforeEach(() => {
+        seed('v1');
+        openPlayer('v1');
+        click('Options');
+      });
+
+      it('applies the saved speed and sound', () => {
+        expect(fixture.componentInstance.rate()).toBe(0.5);
+        expect(video.playbackRate).toBe(0.5);
+        expect(video.defaultPlaybackRate).toBe(0.5);
+        expect(speedSelect().value).toBe('0.5');
+        expect(video.muted).toBe(true);
+        expect(button('Sound on')).toBeTruthy();
+      });
+
+      it('keeps them when the options are closed again', () => {
+        click('Options');
+        expect(video.playbackRate).toBe(0.5);
+        expect(video.muted).toBe(true);
+      });
+
+      it('does not write to the store just by opening', () => {
+        const save = vi.spyOn(store(), 'save');
+        click('Options');
+        click('Options');
+        expect(save).not.toHaveBeenCalled();
+      });
+
+      it('does nothing for a recording without saved settings', () => {
+        openPlayer('fresh');
+        click('Options');
+        expect(video.playbackRate).toBe(1);
+        expect(video.muted).toBe(false);
+        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+      });
+
+      it('applies the speed and sound once the recording has loaded, when it opened first', () => {
+        seed('late');
+        fixture.componentRef.setInput('videoId', 'late');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'late'));
+        render();
+        click('Options');
+        expect(fixture.componentInstance.rate()).toBe(0.5);
+        expect(fixture.componentInstance.muted()).toBe(true);
+        // The metadata comes after: the signals win over the new <video> defaults.
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        expect(video.playbackRate).toBe(0.5);
+        expect(video.muted).toBe(true);
+      });
+    });
+
+    describe('saving', () => {
+      it('does not save what changes while the options are closed', () => {
+        seed('v1', { ...SAVED, muted: false });
+        openPlayer('v1');
+        press('m');
+        expect(video.muted).toBe(true);
+        expect(store().get('v1')?.muted).toBe(false);
+      });
+
+      it('does not save anything for a recording with no saved settings, closed', () => {
+        openPlayer('v1');
+        click('Sound off');
+        expect(store().get('v1')).toBeNull();
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+      });
+
+      it('saves the sound, the speed and the loop of this recording while the options are open', () => {
+        openPlayer('v1');
+        click('Options');
+        click('Sound off');
+        press('-');
+        press('-');
+        expect(store().get('v1')).toMatchObject({ muted: true, rate: 0.9 });
+        timeUpdate(3);
+        press('[');
+        expect(store().get('v1')).toMatchObject({
+          enabled: true,
+          range: { start: 3, end: 20 },
+        });
+        press('l');
+        expect(store().get('v1')?.enabled).toBe(false);
+      });
+
+      it('saves the pause and the switch from the panel', () => {
+        openPlayer('v1');
+        click('Options');
+        const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
+        pause.value = '5';
+        pause.dispatchEvent(new Event('change'));
+        render();
+        expect(store().get('v1')?.pauseSeconds).toBe(5);
+        const box = el.querySelector<HTMLInputElement>('input[role="switch"]')!;
+        box.click();
+        render();
+        expect(store().get('v1')?.enabled).toBe(true);
+      });
+
+      it('saves a speed taken from the list', () => {
+        openPlayer('v1');
+        click('Options');
+        speedSelect().value = '0.75';
+        speedSelect().dispatchEvent(new Event('change'));
+        render();
+        expect(store().get('v1')?.rate).toBe(0.75);
+      });
+
+      it('saves nothing for another recording', () => {
+        openPlayer('v1');
+        click('Options');
+        click('Sound off');
+        expect(store().get('v1')).not.toBeNull();
+        expect(store().get('v2')).toBeNull();
+      });
+
+      it('saves nothing without a recording id', () => {
+        openPlayer(null);
+        click('Options');
+        click('Sound off');
+        press('-');
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+      });
+
+      it('stops saving when the options are closed again', () => {
+        openPlayer('v1');
+        click('Options');
+        click('Sound off');
+        click('Options');
+        click('Sound on');
+        expect(video.muted).toBe(false);
+        expect(store().get('v1')?.muted).toBe(true);
+      });
+
+      it('writes only real changes', () => {
+        seed('v1');
+        openPlayer('v1');
+        click('Options');
+        const save = vi.spyOn(store(), 'save');
+        press('r');
+        press('r');
+        speedSelect().value = '0.5';
+        speedSelect().dispatchEvent(new Event('change'));
+        render();
+        // Back to 1 once, then to 0.5 from the list: the second 'r' changed nothing.
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(save.mock.calls[0][1].rate).toBe(1);
+        expect(save.mock.calls[1][1].rate).toBe(0.5);
+        press('-');
+        press('-');
+        expect(save).toHaveBeenCalledTimes(4);
+      });
+
+      it('brings a saved sound and speed back when the options open again', () => {
+        openPlayer('v1');
+        click('Options');
+        click('Sound off');
+        press('-');
+        // A new visit: closed, normal speed and sound; the options bring them back.
+        openPlayer('v1');
+        expect(video.muted).toBe(false);
+        expect(video.playbackRate).toBe(1);
+        click('Options');
+        expect(video.muted).toBe(true);
+        expect(video.playbackRate).toBe(0.95);
+      });
+    });
+
+    describe('another recording', () => {
+      it('gets its own settings, and sound and speed back at normal', () => {
+        seed('v1');
+        seed('v2', {
+          range: { start: 10, end: 12 },
+          enabled: false,
+          pauseSeconds: 0,
+          rate: 1.5,
+          muted: false,
+        });
+        openPlayer('v1');
+        click('Options');
+        expect(video.playbackRate).toBe(0.5);
+
+        fixture.componentRef.setInput('videoId', 'v2');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        expect(optionsOpen()).toBe(false);
+        expect(video.playbackRate).toBe(1);
+        expect(video.muted).toBe(false);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 10, end: 12 });
+        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(fixture.componentInstance.loopPause()).toBe(0);
+        click('Options');
+        expect(video.playbackRate).toBe(1.5);
+        expect(video.muted).toBe(false);
+      });
+
+      it('starts clean when the new recording has no settings', () => {
+        seed('v1');
+        openPlayer('v1');
+        fixture.componentRef.setInput('videoId', 'v3');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob3'));
+        render();
+        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 0, end: 0 });
+        expect(fixture.componentInstance.loopPause()).toBe(0);
+        click('Options');
+        expect(fixture.componentInstance.rate()).toBe(1);
+      });
+
+      it('does not write the old settings under the new id', () => {
+        seed('v1');
+        openPlayer('v1');
+        click('Options');
+        fixture.componentRef.setInput('videoId', 'v2');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        expect(store().get('v2')).toBeNull();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        click('Options');
+        click('Sound off');
+        expect(store().get('v2')).toMatchObject({ muted: true, rate: 1, enabled: false });
+        expect(store().get('v1')).toEqual(SAVED);
+      });
+    });
+
+    describe('storage that does not work', () => {
+      it('plays on with damaged data', () => {
+        localStorage.setItem(STORAGE_KEY, '{{{ not json');
+        openPlayer('v1');
+        click('Options');
+        click('Sound off');
+        press('-');
+        press('l');
+        expect(video.muted).toBe(true);
+        expect(video.playbackRate).toBe(0.95);
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+      });
+
+      it('plays on when storage cannot be read or written', () => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new Error('denied');
+        });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new Error('full');
+        });
+        openPlayer('v1');
+        expect(() => {
+          click('Options');
+          click('Sound off');
+          press('-');
+          timeUpdate(5);
+          press('[');
+        }).not.toThrow();
+        expect(video.muted).toBe(true);
+        expect(video.playbackRate).toBe(0.95);
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+        vi.restoreAllMocks();
+      });
+
+      it('ignores an entry that is not a loop', () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ v1: { start: 'a' }, v2: 7 }));
+        openPlayer('v1');
+        click('Options');
+        expect(fixture.componentInstance.rate()).toBe(1);
+        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+      });
+    });
+
+    describe('the Options button and its panel', () => {
+      beforeEach(() => openPlayer('v1'));
+
+      it('says it opens the panel, and whether it is open', () => {
+        const options = button('Options');
+        expect(options.getAttribute('aria-controls')).toBe(section().id);
+        expect(section().id).toBeTruthy();
+        expect(options.getAttribute('aria-expanded')).toBe('false');
+        expect(options.hasAttribute('aria-pressed')).toBe(false);
+        click('Options');
+        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+      });
+
+      it('hides and shows the panel', () => {
+        expect(section().hidden).toBe(true);
+        click('Options');
+        expect(section().hidden).toBe(false);
+        click('Options');
+        expect(section().hidden).toBe(true);
+      });
+
+      it('says so for screen readers', () => {
+        click('Options');
+        expect(live()).toBe('Options open');
+        click('Options');
+        expect(live()).toBe('Options closed');
+      });
+
+      it('gives the panel a name and keeps the panel id apart from other players', () => {
+        expect(section().getAttribute('aria-label')).toBe('Practice options');
+        const other = TestBed.createComponent(PracticePlayer);
+        other.componentRef.setInput('src', SRC);
+        other.detectChanges();
+        expect(other.nativeElement.querySelector('section.options').id).not.toBe(section().id);
+      });
+
+      it('has no speed or loop controls in the main bar, open or closed', () => {
+        const main = () => el.querySelector<HTMLElement>('.bar')!;
+        for (let round = 0; round < 2; round++) {
+          expect(main().querySelector('select')).toBeNull();
+          expect(main().querySelector('input')).toBeNull();
+          expect(main().querySelector('app-speed-control, app-loop-panel')).toBeNull();
+          const names = [...main().querySelectorAll('button')].map(
+            (b) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '',
+          );
+          expect(names.filter((n) => /loop|slower|faster|speed|reset/i.test(n))).toEqual([]);
+          click('Options');
+        }
+      });
+
+      it('has them in the panel', () => {
+        expect(section().querySelector('app-speed-control')).not.toBeNull();
+        expect(section().querySelector('app-loop-panel')).not.toBeNull();
+        expect(section().textContent).toContain('Loop next 5 s');
+      });
+
+      it('starts closed again for the next recording', () => {
+        click('Options');
+        fixture.componentRef.setInput('videoId', 'v2');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        expect(optionsOpen()).toBe(false);
+        expect(section().hidden).toBe(true);
+      });
+    });
+
+    describe('the loop on the position strip', () => {
+      beforeEach(() => {
+        seed('v1');
+        openPlayer('v1');
+      });
+
+      it('shows the part, read-only and hidden from screen readers, while the options are closed', () => {
+        expect(band()).not.toBeNull();
+        expect(band()!.style.left).toBe('20%');
+        expect(band()!.style.width).toBe('20%');
+        expect(strip().getAttribute('aria-hidden')).toBe('true');
+        expect(strip().classList.contains('is-editable')).toBe(false);
+        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
+      });
+
+      it('ignores the pointer on the band while the options are closed', () => {
+        const down = pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointermove', 100);
+        pointer(band()!, 'pointerup', 100);
+        expect(down.defaultPrevented).toBe(false);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
+        expect(video.currentTime).toBe(0);
+        expect(store().get('v1')).toEqual(SAVED);
+      });
+
+      it('shows two handles that are sliders, and can be edited, once the options are open', () => {
+        click('Options');
+        expect(strip().hasAttribute('aria-hidden')).toBe(false);
+        expect(strip().classList.contains('is-editable')).toBe(true);
+        const start = handle('Loop start');
+        const end = handle('Loop end');
+        expect(start.getAttribute('role')).toBe('slider');
+        expect(start.tabIndex).toBe(0);
+        expect(start.getAttribute('aria-valuemin')).toBe('0');
+        expect(start.getAttribute('aria-valuemax')).toBe('20');
+        expect(start.getAttribute('aria-valuenow')).toBe('4.00');
+        expect(start.getAttribute('aria-valuetext')).toBe('Loop start 0:04.00');
+        expect(end.getAttribute('aria-valuenow')).toBe('8.00');
+        expect(end.getAttribute('aria-valuetext')).toBe('Loop end 0:08.00');
+        expect(start.style.left).toBe('20%');
+        expect(end.style.left).toBe('40%');
+      });
+
+      it('takes the handles away again when the options close', () => {
+        click('Options');
+        click('Options');
+        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
+        expect(band()).not.toBeNull();
+      });
+
+      it('shows no handles without a loop', () => {
+        seed('off', { ...SAVED, enabled: false });
+        openPlayer('off');
+        click('Options');
+        expect(band()).toBeNull();
+        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
+      });
+    });
+
+    describe('the keyboard on a handle', () => {
+      beforeEach(() => {
+        seed('v1');
+        openPlayer('v1');
+        click('Options');
+      });
+
+      it('moves by a tenth of a second, and by a second with Shift', () => {
+        press('ArrowRight', {}, handle('Loop start'));
+        expect(fixture.componentInstance.loopRange().start).toBeCloseTo(4.1);
+        press('ArrowRight', { shiftKey: true }, handle('Loop start'));
+        expect(fixture.componentInstance.loopRange().start).toBeCloseTo(5.1);
+        press('ArrowLeft', {}, handle('Loop end'));
+        expect(fixture.componentInstance.loopRange().end).toBeCloseTo(7.9);
+        press('ArrowLeft', { shiftKey: true }, handle('Loop end'));
+        expect(fixture.componentInstance.loopRange().end).toBeCloseTo(6.9);
+      });
+
+      it('shows the frame at the edge it moves, and saves', () => {
+        press('ArrowRight', { shiftKey: true }, handle('Loop start'));
+        expect(video.currentTime).toBeCloseTo(5);
+        expect(store().get('v1')?.range?.start).toBeCloseTo(5);
+        press('ArrowRight', { shiftKey: true }, handle('Loop end'));
+        expect(video.currentTime).toBeCloseTo(9);
+        expect(store().get('v1')?.range?.end).toBeCloseTo(9);
+      });
+
+      it('says the new place in the value of the slider', () => {
+        press('ArrowRight', { shiftKey: true }, handle('Loop start'));
+        expect(handle('Loop start').getAttribute('aria-valuetext')).toBe('Loop start 0:05.00');
+        expect(handle('Loop start').getAttribute('aria-valuenow')).toBe('5.00');
+        press('ArrowLeft', { shiftKey: true }, handle('Loop end'));
+        expect(handle('Loop end').getAttribute('aria-valuetext')).toBe('Loop end 0:07.00');
+      });
+
+      it('stops at the start and the end of the recording', () => {
+        for (let i = 0; i < 6; i++) press('ArrowLeft', { shiftKey: true }, handle('Loop start'));
+        expect(fixture.componentInstance.loopRange().start).toBe(0);
+        for (let i = 0; i < 30; i++) press('ArrowRight', { shiftKey: true }, handle('Loop end'));
+        expect(fixture.componentInstance.loopRange().end).toBe(20);
+      });
+
+      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
+      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
+      it.fails('does not let the start pass the end', () => {
+        for (let i = 0; i < 6; i++) press('ArrowRight', { shiftKey: true }, handle('Loop start'));
+        const { start, end } = fixture.componentInstance.loopRange();
+        expect(end).toBe(8);
+        expect(start).toBeLessThan(end);
+        expect(end - start).toBeGreaterThan(0.09);
+      });
+
+      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
+      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
+      it.fails('does not let the end pass the start', () => {
+        for (let i = 0; i < 6; i++) press('ArrowLeft', { shiftKey: true }, handle('Loop end'));
+        const { start, end } = fixture.componentInstance.loopRange();
+        expect(start).toBe(4);
+        expect(end).toBeGreaterThan(start);
+        expect(end - start).toBeGreaterThan(0.09);
+      });
+
+      it('is not a frame step: the video stays where the edge put it', () => {
+        timeUpdate(10);
+        media.pause.mockClear();
+        const event = press('ArrowRight', {}, handle('Loop start'));
+        expect(event.defaultPrevented).toBe(true);
+        expect(media.pause).not.toHaveBeenCalled();
+        expect(video.currentTime).toBeCloseTo(4.1);
+      });
+
+      it('does not step seconds with Shift either', () => {
+        timeUpdate(10);
+        press('ArrowLeft', { shiftKey: true }, handle('Loop end'));
+        expect(video.currentTime).toBeCloseTo(7);
+      });
+
+      it('leaves other keys to the page shortcuts', () => {
+        // The saved sound was off; M turns it on.
+        press('m', {}, handle('Loop start'));
+        expect(video.muted).toBe(false);
+      });
+
+      it('ignores arrows with Ctrl, Alt or Cmd, without leaving them to the page', () => {
+        for (const mod of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+          const event = press('ArrowRight', mod, handle('Loop start'));
+          expect(event.defaultPrevented).toBe(true);
+        }
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
+      });
+
+      it('ends a countdown', () => {
+        vi.useFakeTimers();
+        const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
+        pause.value = '3';
+        pause.dispatchEvent(new Event('change'));
+        void video.play();
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        press('ArrowRight', {}, handle('Loop start'));
+        expect(el.querySelector('.is-countdown')).toBeNull();
+      });
+    });
+
+    describe('dragging on the position strip', () => {
+      beforeEach(() => {
+        seed('v1');
+        openPlayer('v1');
+        click('Options');
+        // 200 px for the 20 s: 10 px a second.
+        strip().getBoundingClientRect = () =>
+          ({
+            left: 0,
+            right: 200,
+            top: 0,
+            bottom: 12,
+            width: 200,
+            height: 12,
+            x: 0,
+            y: 0,
+          }) as DOMRect;
+      });
+      const range = () => fixture.componentInstance.loopRange();
+
+      it('drags the start, shows the frame under it, and saves when let go', () => {
+        const start = handle('Loop start');
+        const down = pointer(start, 'pointerdown', 40);
+        expect(down.defaultPrevented).toBe(true);
+        expect(capture).toHaveBeenCalledWith(1);
+        pointer(start, 'pointermove', 60);
+        expect(range()).toEqual({ start: 6, end: 8 });
+        expect(video.currentTime).toBe(6);
+        expect(handle('Loop start').getAttribute('aria-valuetext')).toBe('Loop start 0:06.00');
+        // Nothing is written while the finger is still on it.
+        expect(store().get('v1')?.range).toEqual({ start: 4, end: 8 });
+        pointer(start, 'pointerup', 60);
+        expect(store().get('v1')?.range).toEqual({ start: 6, end: 8 });
+        expect(live()).toBe('Loop on. From 0:06.00 to 0:08.00');
+      });
+
+      it('drags the end', () => {
+        const end = handle('Loop end');
+        pointer(end, 'pointerdown', 80);
+        pointer(end, 'pointermove', 125);
+        expect(range()).toEqual({ start: 4, end: 12.5 });
+        expect(video.currentTime).toBe(12.5);
+        pointer(end, 'pointerup', 125);
+        expect(store().get('v1')?.range).toEqual({ start: 4, end: 12.5 });
+      });
+
+      it('keeps every step of the drag inside the recording', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        pointer(start, 'pointermove', -50);
+        expect(range().start).toBe(0);
+        pointer(start, 'pointerup', -50);
+        const end = handle('Loop end');
+        pointer(end, 'pointerdown', 80);
+        pointer(end, 'pointermove', 5000);
+        expect(range().end).toBe(20);
+      });
+
+      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
+      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
+      it.fails('does not let the start cross the end', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        pointer(start, 'pointermove', 150);
+        expect(range().end).toBe(8);
+        expect(range().start).toBeLessThan(8);
+        expect(range().start).toBeGreaterThan(7.8);
+        pointer(start, 'pointerup', 150);
+        expect(store().get('v1')?.range?.end).toBe(8);
+      });
+
+      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
+      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
+      it.fails('does not let the end cross the start', () => {
+        const end = handle('Loop end');
+        pointer(end, 'pointerdown', 80);
+        pointer(end, 'pointermove', 10);
+        expect(range().start).toBe(4);
+        expect(range().end).toBeGreaterThan(4);
+        expect(range().end).toBeLessThan(4.2);
+        pointer(end, 'pointerup', 10);
+      });
+
+      it('drags the whole band, keeping its length', () => {
+        pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointermove', 100);
+        expect(range()).toEqual({ start: 8, end: 12 });
+        expect(video.currentTime).toBe(8);
+        expect(store().get('v1')?.range).toEqual({ start: 4, end: 8 });
+        pointer(band()!, 'pointerup', 100);
+        expect(store().get('v1')?.range).toEqual({ start: 8, end: 12 });
+      });
+
+      it('moves the band by how far the pointer went, not to where it is', () => {
+        pointer(band()!, 'pointerdown', 70);
+        pointer(band()!, 'pointermove', 50);
+        expect(range()).toEqual({ start: 2, end: 6 });
+      });
+
+      it('stops the band at either end of the recording', () => {
+        pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointermove', 5000);
+        expect(range()).toEqual({ start: 16, end: 20 });
+        pointer(band()!, 'pointermove', -5000);
+        expect(range()).toEqual({ start: 0, end: 4 });
+      });
+
+      it('follows only the pointer that grabbed it', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40, { pointerId: 7 });
+        pointer(start, 'pointermove', 100, { pointerId: 8 });
+        expect(range().start).toBe(4);
+        pointer(start, 'pointerup', 100, { pointerId: 8 });
+        expect(store().get('v1')).toEqual(SAVED);
+        pointer(start, 'pointermove', 100, { pointerId: 7 });
+        expect(range().start).toBe(7.9);
+      });
+
+      it('lets go for good on pointerup and on pointercancel', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        pointer(start, 'pointercancel', 40);
+        expect(store().get('v1')).toEqual(SAVED);
+        pointer(start, 'pointermove', 60);
+        expect(range().start).toBe(4);
+      });
+
+      it('moves nothing without a grab', () => {
+        pointer(handle('Loop start'), 'pointermove', 60);
+        pointer(band()!, 'pointermove', 60);
+        expect(range()).toEqual({ start: 4, end: 8 });
+      });
+
+      it('ignores the other mouse buttons', () => {
+        const down = pointer(handle('Loop start'), 'pointerdown', 40, { button: 2 });
+        pointer(handle('Loop start'), 'pointermove', 100);
+        expect(down.defaultPrevented).toBe(false);
+        expect(range().start).toBe(4);
+      });
+
+      it('shows no band or handles until the next recording has loaded', () => {
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        expect(band()).toBeNull();
+        expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
+      });
+
+      it('ends a countdown', () => {
+        vi.useFakeTimers();
+        const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
+        pause.value = '3';
+        pause.dispatchEvent(new Event('change'));
+        void video.play();
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        pointer(band()!, 'pointerdown', 60);
+        expect(el.querySelector('.is-countdown')).toBeNull();
+      });
+    });
+
+    describe('Loop next 5 s, Start here and End here', () => {
+      beforeEach(() => {
+        openPlayer('v1');
+        click('Options');
+      });
+      const range = () => fixture.componentInstance.loopRange();
+
+      it('loops the next five seconds from the playhead, turns the loop on, says so and saves', () => {
+        timeUpdate(3);
+        click('Loop next 5 s');
+        expect(range()).toEqual({ start: 3, end: 8 });
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+        expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
+        expect(live()).toBe('Loop on. From 0:03.00 to 0:08.00');
+        expect(store().get('v1')).toMatchObject({ enabled: true, range: { start: 3, end: 8 } });
+      });
+
+      it('starts earlier near the end of the recording', () => {
+        timeUpdate(18);
+        click('Loop next 5 s');
+        expect(range()).toEqual({ start: 15, end: 20 });
+      });
+
+      it('is the whole recording when that is shorter than five seconds', () => {
+        fixture.destroy();
+        fixture = TestBed.createComponent(PracticePlayer);
+        fixture.componentRef.setInput('src', SRC);
+        fixture.componentRef.setInput('videoId', 'short');
+        render();
+        el = fixture.nativeElement;
+        video = el.querySelector('video')!;
+        fakeMedia(video, 3);
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        click('Options');
+        timeUpdate(1);
+        click('Loop next 5 s');
+        expect(range()).toEqual({ start: 0, end: 3 });
+      });
+
+      it('repeats the five seconds', () => {
+        timeUpdate(3);
+        click('Loop next 5 s');
+        void video.play();
+        timeUpdate(7.99);
+        expect(video.currentTime).toBe(3);
+      });
+
+      it('does nothing before the recording has loaded', () => {
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        click('Loop next 5 s');
+        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(store().get('v1')).toBeNull();
+      });
+
+      it('sets the start at the playhead with Start here, and saves', () => {
+        timeUpdate(6);
+        click('Start here');
+        expect(range()).toEqual({ start: 6, end: 20 });
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+        expect(store().get('v1')?.range).toEqual({ start: 6, end: 20 });
+      });
+
+      it('sets the end at the playhead with End here, and saves', () => {
+        timeUpdate(9);
+        click('End here');
+        expect(range()).toEqual({ start: 0, end: 9 });
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+        expect(store().get('v1')?.range).toEqual({ start: 0, end: 9 });
+      });
+
+      it('moves the end to the end of the recording when Start here is after it', () => {
+        timeUpdate(5);
+        click('Loop next 5 s');
+        timeUpdate(12);
+        click('Start here');
+        expect(range()).toEqual({ start: 12, end: 20 });
+      });
+
+      it('moves the start to 0 when End here is before it', () => {
+        timeUpdate(10);
+        click('Loop next 5 s');
+        timeUpdate(4);
+        click('End here');
+        expect(range()).toEqual({ start: 0, end: 4 });
+      });
+
+      it('says what Start here and End here did', () => {
+        timeUpdate(6);
+        click('Start here');
+        expect(live()).toBe('Loop on. From 0:06.00 to 0:20.00');
+        timeUpdate(9);
+        click('End here');
+        expect(live()).toBe('Loop on. From 0:06.00 to 0:09.00');
+      });
     });
   });
 
