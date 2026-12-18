@@ -645,6 +645,22 @@ describe('PracticePlayer', () => {
       });
     });
 
+    describe('a duration that is lost and comes back', () => {
+      it('keeps the loop when the duration is gone for a moment', () => {
+        seed('v1');
+        openPlayer('v1');
+        Object.defineProperty(video, 'duration', { get: () => NaN, configurable: true });
+        video.dispatchEvent(new Event('durationchange'));
+        render();
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
+        Object.defineProperty(video, 'duration', { get: () => 20, configurable: true });
+        video.dispatchEvent(new Event('durationchange'));
+        render();
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+      });
+    });
+
     describe('saving', () => {
       it('does not save what changes while the options are closed', () => {
         seed('v1', { ...SAVED, muted: false });

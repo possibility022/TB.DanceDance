@@ -463,6 +463,8 @@ export class PracticePlayer implements PlayerCommands {
     const duration = this.video.duration;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
     this.duration.set(length);
+    // retry() reloads and reports a duration that is not there yet: what was set stays.
+    if (length === 0) return;
     const range = this.loopRange();
     this.loopRange.set(range.end > range.start ? fitLoop(range, length) : fullRange(length));
     this.syncLoop();
