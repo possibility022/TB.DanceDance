@@ -17,6 +17,9 @@ import {
   setLoopEnd,
   setLoopStart,
   shouldRestart,
+  dragLoopEdge,
+  loopBetween,
+  loopEdgeBounds,
   isLongEnough,
 } from './practice-loop';
 
@@ -433,5 +436,29 @@ describe('isLongEnough', () => {
     expect(isLongEnough(7.9, 8)).toBe(true);
     expect(isLongEnough(0, 0.1)).toBe(true);
     expect(isLongEnough(0, 0.09)).toBe(false);
+  });
+});
+
+describe('dragLoopEdge and loopEdgeBounds', () => {
+  const range = { start: 4, end: 8 };
+
+  it('keeps an edge on its side of the other', () => {
+    expect(dragLoopEdge(range, 'start', 9, 20)).toEqual({ start: 7.9, end: 8 });
+    expect(dragLoopEdge(range, 'end', 1, 20)).toEqual({ start: 4, end: 4.1 });
+    expect(dragLoopEdge(range, 'end', 99, 20)).toEqual({ start: 4, end: 20 });
+  });
+
+  it('says how far each edge can go', () => {
+    expect(loopEdgeBounds(range, 'start', 20).min).toBe(0);
+    expect(loopEdgeBounds(range, 'start', 20).max).toBeCloseTo(7.9);
+    expect(loopEdgeBounds(range, 'end', 20).min).toBeCloseTo(4.1);
+    expect(loopEdgeBounds(range, 'end', 20).max).toBe(20);
+  });
+});
+
+describe('loopBetween', () => {
+  it('puts the earlier moment first and keeps the shortest part', () => {
+    expect(loopBetween(9, 3, 20)).toEqual({ start: 3, end: 9 });
+    expect(loopBetween(5, 5, 20)).toEqual({ start: 5, end: 5.1 });
   });
 });

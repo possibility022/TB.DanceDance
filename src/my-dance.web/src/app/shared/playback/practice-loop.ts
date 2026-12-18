@@ -76,6 +76,35 @@ export function moveLoop(range: LoopRange, delta: number, duration: number): Loo
   return { start, end: start + size };
 }
 
+/** How far an edge can go: the start up to the end, the end from the start, less the shortest part. */
+export function loopEdgeBounds(
+  range: LoopRange,
+  part: 'start' | 'end',
+  duration: number,
+): { min: number; max: number } {
+  const length = usable(duration);
+  return part === 'start'
+    ? { min: 0, max: Math.max(0, range.end - MIN_LOOP_SECONDS) }
+    : { min: Math.min(length, range.start + MIN_LOOP_SECONDS), max: length };
+}
+
+/** Puts one edge at `time` without letting it cross the other. */
+export function dragLoopEdge(
+  range: LoopRange,
+  part: 'start' | 'end',
+  time: number,
+  duration: number,
+): LoopRange {
+  return part === 'start'
+    ? setLoopStart(range, Math.min(time, range.end - MIN_LOOP_SECONDS), duration)
+    : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration);
+}
+
+/** The part between two moments, whichever comes first, and not shorter than the shortest part. */
+export function loopBetween(a: number, b: number, duration: number): LoopRange {
+  return fitLoop({ start: Math.min(a, b), end: Math.max(a, b) }, duration);
+}
+
 /** The quick loop around the playhead: how long it is, in seconds. */
 export const QUICK_LOOP_SECONDS = 5;
 
