@@ -76,6 +76,7 @@
         (pointermove)="onHandleMove($event)"
         (pointerup)="onHandleUp($event)"
         (pointercancel)="onHandleUp($event)"
+        (lostpointercapture)="onHandleUp($event)"
       ></span>
       @if (optionsOpen()) {
         @for (part of handleParts; track part) {
@@ -96,6 +97,7 @@
             (pointermove)="onHandleMove($event)"
             (pointerup)="onHandleUp($event)"
             (pointercancel)="onHandleUp($event)"
+            (lostpointercapture)="onHandleUp($event)"
             (keydown)="onHandleKeydown($event, part)"
           ></span>
         }

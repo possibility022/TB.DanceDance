@@ -194,6 +194,7 @@ export class PracticePlayer implements PlayerCommands {
   toggleOptions(): void {
     this.optionsOpen.update((open) => !open);
     if (this.optionsOpen()) this.loadSaved();
+    else this.drag = null;
     this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
   }
 
@@ -370,7 +371,11 @@ export class PracticePlayer implements PlayerCommands {
 
   onHandleDown(event: PointerEvent, part: 'start' | 'end' | 'move'): void {
     if (!this.optionsOpen() || !this.ready() || (event.button ?? 0) !== 0) return;
-    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    try {
+      (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    } catch {
+      // The pointer is gone already; the drag then ends with its own events.
+    }
     this.loop.cancelWait();
     this.drag =
       part === 'move'
@@ -389,6 +394,11 @@ export class PracticePlayer implements PlayerCommands {
   onHandleMove(event: PointerEvent): void {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    // A mouse button let go outside the window never sends its pointerup.
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      this.onHandleUp(event);
+      return;
+    }
     const time = this.timeAt(event.clientX);
     if (drag.part === 'move') {
       this.loopRange.set(moveLoop(drag.from, time - drag.grabbedAt, this.duration()));

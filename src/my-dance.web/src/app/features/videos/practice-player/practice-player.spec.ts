@@ -1132,6 +1132,47 @@ describe('PracticePlayer', () => {
         pointer(band()!, 'pointerup', 100);
       });
 
+      it('ends the drag when the options close', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        click('Options');
+        click('Options');
+        pointer(handle('Loop start'), 'pointermove', 100);
+        expect(range()).toEqual({ start: 4, end: 8 });
+      });
+
+      it('ends the drag when a mouse button was let go outside the window', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        const move = new MouseEvent('pointermove', { clientX: 100, buttons: 0, bubbles: true });
+        Object.defineProperty(move, 'pointerId', { value: 1 });
+        Object.defineProperty(move, 'pointerType', { value: 'mouse' });
+        start.dispatchEvent(move);
+        render();
+        expect(range()).toEqual({ start: 4, end: 8 });
+        pointer(start, 'pointermove', 100);
+        expect(range()).toEqual({ start: 4, end: 8 });
+      });
+
+      it('ends the drag when the pointer capture is lost', () => {
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        pointer(start, 'pointermove', 60);
+        pointer(start, 'lostpointercapture', 60);
+        pointer(start, 'pointermove', 100);
+        expect(range().start).toBe(6);
+      });
+
+      it('still drags when the browser refuses to capture the pointer', () => {
+        capture.mockImplementation(() => {
+          throw new Error('no such pointer');
+        });
+        const start = handle('Loop start');
+        pointer(start, 'pointerdown', 40);
+        pointer(start, 'pointermove', 60);
+        expect(range().start).toBe(6);
+      });
+
       it('keeps every step of the drag inside the recording', () => {
         const start = handle('Loop start');
         pointer(start, 'pointerdown', 40);
