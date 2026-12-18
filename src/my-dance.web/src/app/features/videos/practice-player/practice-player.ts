@@ -159,6 +159,8 @@ export class PracticePlayer implements PlayerCommands {
   /** What was last read from or written to the store, to save only real changes. */
   private storedText: string | null = null;
   private drag: LoopDrag | null = null;
+  /** The range changed during the drag: a plain click on a handle changes nothing. */
+  private dragMoved = false;
   /** The saved settings apply when the options open the first time for a recording, not again. */
   private savedApplied = false;
   /** The person chose the sound before the options opened: that wins over the saved one. */
@@ -356,16 +358,24 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   /** Puts one edge at `time` without letting it cross the other, and shows that frame. */
-  private dragEdge(part: 'start' | 'end', time: number): void {
+  private dragEdge(part: 'start' | 'end', time: number): boolean {
     const range = this.loopRange();
     const duration = this.duration();
-    this.loopRange.set(
+    const next =
       part === 'start'
         ? setLoopStart(range, Math.min(time, range.end - MIN_LOOP_SECONDS), duration)
-        : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration),
-    );
+        : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration);
+    return this.changeRange(next, part === 'end' ? next.end : next.start);
+  }
+
+  /** Only a part that is different is acted on: playback stops, the frame shows, the wait ends. */
+  private changeRange(next: LoopRange, frameAt: number): boolean {
+    const range = this.loopRange();
+    if (next.start === range.start && next.end === range.end) return false;
+    this.loopRange.set(next);
     this.syncLoop();
-    this.showFrameAt(part === 'end' ? this.loopRange().end : this.loopRange().start);
+    this.showFrameAt(frameAt);
+    return true;
   }
 
   /** Stops first, like the frame steps: playing on from the end of the loop would bounce back. */
@@ -381,7 +391,7 @@ export class PracticePlayer implements PlayerCommands {
     } catch {
       // The pointer is gone already; the drag then ends with its own events.
     }
-    this.loop.cancelWait();
+    this.dragMoved = false;
     this.drag =
       part === 'move'
         ? {
@@ -406,11 +416,10 @@ export class PracticePlayer implements PlayerCommands {
     }
     const time = this.timeAt(event.clientX);
     if (drag.part === 'move') {
-      this.loopRange.set(moveLoop(drag.from, time - drag.grabbedAt, this.duration()));
-      this.syncLoop();
-      this.showFrameAt(this.loopRange().start);
+      const next = moveLoop(drag.from, time - drag.grabbedAt, this.duration());
+      this.dragMoved = this.changeRange(next, next.start) || this.dragMoved;
     } else {
-      this.dragEdge(drag.part, time);
+      this.dragMoved = this.dragEdge(drag.part, time) || this.dragMoved;
     }
   }
 
@@ -418,6 +427,7 @@ export class PracticePlayer implements PlayerCommands {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    if (!this.dragMoved) return;
     this.persist();
     this.announce(`Loop on. ${this.loopText()}`);
   }
@@ -468,9 +478,7 @@ export class PracticePlayer implements PlayerCommands {
     }
     event.preventDefault();
     if (!this.ready()) return;
-    this.loop.cancelWait();
-    this.dragEdge(part, target);
-    this.persist();
+    if (this.dragEdge(part, target)) this.persist();
   }
 
   handleText(part: 'start' | 'end'): string {

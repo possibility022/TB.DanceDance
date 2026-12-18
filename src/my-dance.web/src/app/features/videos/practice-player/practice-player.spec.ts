@@ -1208,6 +1208,37 @@ describe('PracticePlayer', () => {
         pointer(end, 'pointerup', 125);
       });
 
+      it.each(['Loop start', 'Loop end'] as const)(
+        'does nothing for a plain click on the %s handle',
+        (name) => {
+          vi.useFakeTimers();
+          const pause = el.querySelector<HTMLSelectElement>('app-loop-panel select')!;
+          pause.value = '3';
+          pause.dispatchEvent(new Event('change'));
+          void video.play();
+          timeUpdate(8);
+          expect(el.querySelector('.is-countdown')).not.toBeNull();
+          const save = vi.spyOn(store(), 'save');
+          media.pause.mockClear();
+          const target = handle(name);
+          pointer(target, 'pointerdown', 40);
+          pointer(target, 'pointerup', 40);
+          expect(el.querySelector('.is-countdown')).not.toBeNull();
+          expect(media.pause).not.toHaveBeenCalled();
+          expect(save).not.toHaveBeenCalled();
+          expect(live()).not.toContain('From');
+        },
+      );
+
+      it('does nothing for a plain click on the band', () => {
+        const save = vi.spyOn(store(), 'save');
+        media.pause.mockClear();
+        pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointerup', 60);
+        expect(media.pause).not.toHaveBeenCalled();
+        expect(save).not.toHaveBeenCalled();
+      });
+
       it('stops playback while the band is dragged', () => {
         void video.play();
         render();
@@ -1364,6 +1395,7 @@ describe('PracticePlayer', () => {
         timeUpdate(8);
         expect(el.querySelector('.is-countdown')).not.toBeNull();
         pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointermove', 80);
         expect(el.querySelector('.is-countdown')).toBeNull();
       });
     });
