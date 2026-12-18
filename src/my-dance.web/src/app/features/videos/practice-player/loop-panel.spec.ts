@@ -53,4 +53,126 @@ describe('LoopPanel', () => {
     fixture.detectChanges();
     expect(el.querySelector('fieldset')?.disabled).toBe(true);
   });
+
+  describe('the pause stepper', () => {
+    const stepper = (name: string) =>
+      el.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+    const pause = (value: number) => {
+      fixture.componentRef.setInput('pauseSeconds', value);
+      fixture.detectChanges();
+    };
+    let changed: ReturnType<typeof vi.fn<(seconds: number) => void>>;
+    beforeEach(() => {
+      changed = vi.fn();
+      fixture.componentInstance.pauseChange.subscribe(changed);
+    });
+
+    it('shows the seconds in an output', () => {
+      expect(el.querySelector('output.pause-value')?.textContent?.trim()).toBe('0 s');
+      pause(7);
+      expect(el.querySelector('output.pause-value')?.textContent?.trim()).toBe('7 s');
+    });
+
+    it('asks for a second more or less', () => {
+      pause(4);
+      stepper('Longer pause').click();
+      expect(changed).toHaveBeenLastCalledWith(5);
+      stepper('Shorter pause').click();
+      expect(changed).toHaveBeenLastCalledWith(3);
+    });
+
+    it('stops at 0 and at 10, and says so', () => {
+      expect(stepper('Shorter pause').getAttribute('aria-disabled')).toBe('true');
+      stepper('Shorter pause').click();
+      pause(10);
+      expect(stepper('Longer pause').getAttribute('aria-disabled')).toBe('true');
+      expect(stepper('Shorter pause').hasAttribute('aria-disabled')).toBe(false);
+      stepper('Longer pause').click();
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('is a group named by its label', () => {
+      const group = el.querySelector('.stepper')!;
+      expect(el.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent).toBe(
+        'Pause between repeats',
+      );
+    });
+  });
+
+  describe('the edges', () => {
+    const fieldOf = (label: string) =>
+      [...el.querySelectorAll<HTMLInputElement>('app-time-field input')].find((i) =>
+        el.querySelector(`label[for="${i.id}"]`)?.textContent?.includes(label),
+      )!;
+
+    it('has a typed time for each edge and no playhead button', () => {
+      expect(fieldOf('Loop start').value).toBe('0:02.00');
+      expect(fieldOf('Loop end').value).toBe('0:05.25');
+      expect(el.querySelectorAll('app-time-field button')).toHaveLength(0);
+    });
+
+    it('reports typed times', () => {
+      const start = vi.fn();
+      const end = vi.fn();
+      fixture.componentInstance.startChange.subscribe(start);
+      fixture.componentInstance.endChange.subscribe(end);
+      for (const [label, text] of [
+        ['Loop start', '3'],
+        ['Loop end', '0:09'],
+      ]) {
+        const field = fieldOf(label);
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+        field.dispatchEvent(new Event('change'));
+      }
+      expect(start).toHaveBeenCalledWith(3);
+      expect(end).toHaveBeenCalledWith(9);
+    });
+
+    it('has four nudge buttons for each edge, each with the edge in its name', () => {
+      const names = [...el.querySelectorAll('.nudges button')].map((b) =>
+        b.getAttribute('aria-label'),
+      );
+      expect(names).toEqual([
+        'Loop start −1 s',
+        'Loop start −0.1 s',
+        'Loop start +0.1 s',
+        'Loop start +1 s',
+        'Loop end −1 s',
+        'Loop end −0.1 s',
+        'Loop end +0.1 s',
+        'Loop end +1 s',
+      ]);
+      expect([...el.querySelectorAll('.nudges')].map((g) => g.getAttribute('aria-label'))).toEqual([
+        'Move the loop start',
+        'Move the loop end',
+      ]);
+    });
+
+    it.each([
+      ['Loop start −1 s', 'start', -1],
+      ['Loop start −0.1 s', 'start', -0.1],
+      ['Loop start +0.1 s', 'start', 0.1],
+      ['Loop start +1 s', 'start', 1],
+      ['Loop end −1 s', 'end', -1],
+      ['Loop end +0.1 s', 'end', 0.1],
+    ])('%s reports the nudge', (name, part, seconds) => {
+      const nudge = vi.fn();
+      fixture.componentInstance.nudge.subscribe(nudge);
+      el.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click();
+      expect(nudge).toHaveBeenCalledWith({ part, seconds });
+    });
+  });
+
+  it('shows the cards Part and Repeat', () => {
+    expect(
+      [...el.querySelectorAll('app-option-card h2')].map((h) => h.textContent?.trim()),
+    ).toEqual(['Part', 'Repeat']);
+  });
+
+  it('shows the switch as on when the loop is on', () => {
+    fixture.componentRef.setInput('enabled', true);
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
+  });
 });
