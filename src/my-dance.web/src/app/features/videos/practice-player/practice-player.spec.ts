@@ -979,8 +979,10 @@ describe('PracticePlayer', () => {
         const end = handle('Loop end');
         expect(start.getAttribute('role')).toBe('slider');
         expect(start.tabIndex).toBe(0);
-        expect(start.getAttribute('aria-valuemin')).toBe('0');
-        expect(start.getAttribute('aria-valuemax')).toBe('20');
+        expect(start.getAttribute('aria-valuemin')).toBe('0.00');
+        expect(start.getAttribute('aria-valuemax')).toBe('7.90');
+        expect(end.getAttribute('aria-valuemin')).toBe('4.10');
+        expect(end.getAttribute('aria-valuemax')).toBe('20.00');
         expect(start.getAttribute('aria-valuenow')).toBe('4.00');
         expect(start.getAttribute('aria-valuetext')).toBe('Loop start 0:04.00');
         expect(end.getAttribute('aria-valuenow')).toBe('8.00');
@@ -1029,6 +1031,40 @@ describe('PracticePlayer', () => {
           expect(fixture.componentInstance.loopRange().start).toBe(4);
         },
       );
+
+      it('moves like a slider: Up, Down, Page Up, Page Down, Home and End', () => {
+        const range = () => fixture.componentInstance.loopRange();
+        press('ArrowUp', {}, handle('Loop start'));
+        expect(range().start).toBeCloseTo(4.1);
+        press('ArrowDown', {}, handle('Loop start'));
+        expect(range().start).toBeCloseTo(4);
+        press('PageUp', {}, handle('Loop end'));
+        expect(range().end).toBeCloseTo(18);
+        press('PageDown', {}, handle('Loop end'));
+        expect(range().end).toBeCloseTo(8);
+        press('Home', {}, handle('Loop start'));
+        expect(range().start).toBe(0);
+        press('End', {}, handle('Loop start'));
+        expect(range().start).toBeCloseTo(7.9);
+        expect(range().end).toBe(8);
+        press('Home', {}, handle('Loop end'));
+        expect(range().end).toBeCloseTo(8);
+        press('End', {}, handle('Loop end'));
+        expect(range().end).toBe(20);
+        press('Home', {}, handle('Loop end'));
+        expect(range().end).toBeCloseTo(8);
+      });
+
+      it('keeps Home and End for the handle, not the go to start and end', () => {
+        timeUpdate(10);
+        const home = press('Home', {}, handle('Loop start'));
+        expect(home.defaultPrevented).toBe(true);
+        expect(video.currentTime).toBe(0);
+        press('End', {}, handle('Loop end'));
+        expect(video.currentTime).toBe(20);
+        // The player's own go to start would have moved the video to 0 or 20 without the loop.
+        expect(fixture.componentInstance.loopRange().end).toBe(20);
+      });
 
       it('moves by a tenth of a second, and by a second with Shift', () => {
         press('ArrowRight', {}, handle('Loop start'));

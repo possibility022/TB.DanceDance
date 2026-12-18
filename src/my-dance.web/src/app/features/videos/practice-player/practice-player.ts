@@ -422,18 +422,54 @@ export class PracticePlayer implements PlayerCommands {
     this.announce(`Loop on. ${this.loopText()}`);
   }
 
-  /** The arrows move an edge by a tenth of a second, with Shift by a second. */
+  /** How far an edge can go: the start up to the end, the end from the start, less the shortest part. */
+  handleBounds(part: 'start' | 'end'): { min: number; max: number } {
+    const { start, end } = this.loopRange();
+    return part === 'start'
+      ? { min: 0, max: Math.max(0, end - MIN_LOOP_SECONDS) }
+      : { min: Math.min(this.duration(), start + MIN_LOOP_SECONDS), max: this.duration() };
+  }
+
+  /**
+   * Like a slider: the arrows move an edge by a tenth of a second, with Shift by a second, Page
+   * Up and Down by ten, Home and End to the nearest and the farthest it can go.
+   */
   onHandleKeydown(event: KeyboardEvent, part: 'start' | 'end'): void {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     // Alt+Arrow is the browser's Back, Ctrl and Cmd are its own: not for the handle.
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
-    if (!this.ready()) return;
     const step = event.shiftKey ? HANDLE_LONG_STEP_SECONDS : HANDLE_STEP_SECONDS;
+    const bounds = this.handleBounds(part);
     const range = this.loopRange();
     const edge = part === 'start' ? range.start : range.end;
+    let target: number;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+        target = edge + step;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        target = edge - step;
+        break;
+      case 'PageUp':
+        target = edge + LONG_STEP_SECONDS;
+        break;
+      case 'PageDown':
+        target = edge - LONG_STEP_SECONDS;
+        break;
+      case 'Home':
+        target = bounds.min;
+        break;
+      case 'End':
+        target = bounds.max;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (!this.ready()) return;
     this.loop.cancelWait();
-    this.dragEdge(part, edge + (event.key === 'ArrowLeft' ? -step : step));
+    this.dragEdge(part, target);
     this.persist();
   }
 

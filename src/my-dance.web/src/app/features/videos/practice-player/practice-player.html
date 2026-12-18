@@ -86,8 +86,8 @@
             role="slider"
             tabindex="0"
             [attr.aria-label]="part === 'start' ? 'Loop start' : 'Loop end'"
-            aria-valuemin="0"
-            [attr.aria-valuemax]="duration()"
+            [attr.aria-valuemin]="handleBounds(part).min.toFixed(2)"
+            [attr.aria-valuemax]="handleBounds(part).max.toFixed(2)"
             [attr.aria-valuenow]="
               (part === 'start' ? loopRange().start : loopRange().end).toFixed(2)
             "
