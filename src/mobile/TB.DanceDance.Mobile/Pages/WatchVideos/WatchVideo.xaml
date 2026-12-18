@@ -1,22 +1,40 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:fonts="clr-namespace:TB.DanceDance.Mobile.Resources.Fonts"
              xmlns:watchVideos="clr-namespace:TB.DanceDance.Mobile.Pages.WatchVideos"
              x:DataType="watchVideos:WatchVideoPageModel"
              Shell.NavBarIsVisible="false"
              Shell.NavBarHasShadow="false"
              x:Class="TB.DanceDance.Mobile.Pages.WatchVideos.WatchVideo">
     <ContentPage.Content>
-        <toolkit:MediaElement x:Name="Player"
-                              Source="{Binding Media}"
-                              ShouldShowPlaybackControls="True"
-                              ShouldAutoPlay="True"
-                              ShouldLoopPlayback="True"
-                              ShouldKeepScreenOn="True"
-                              >
-            
-        </toolkit:MediaElement>
+        <!-- The back button gets its own row, so the player's controls (full screen button, seek bar)
+             can never be drawn over it, in portrait or landscape. -->
+        <Grid RowDefinitions="Auto,*">
+            <ImageButton Grid.Row="0"
+                         HorizontalOptions="Start"
+                         Style="{StaticResource ToolbarIconButton}"
+                         Clicked="OnBackClicked"
+                         SemanticProperties.Description="Wróć">
+                <ImageButton.Source>
+                    <FontImageSource Glyph="{x:Static fonts:MaterialIcons.ArrowBack}"
+                                     FontFamily="MaterialRound"
+                                     Size="24"
+                                     Color="{AppThemeBinding Light={StaticResource IconLight}, Dark={StaticResource IconDark}}" />
+                </ImageButton.Source>
+            </ImageButton>
+
+            <!-- Autoplay is only wanted for the first start; WatchVideo.xaml.cs turns it off when the app
+                 goes to the background so that coming back does not start the video again. -->
+            <toolkit:MediaElement Grid.Row="1"
+                                  x:Name="Player"
+                                  Source="{Binding Media}"
+                                  ShouldShowPlaybackControls="True"
+                                  ShouldAutoPlay="True"
+                                  ShouldLoopPlayback="True"
+                                  ShouldKeepScreenOn="True" />
+        </Grid>
     </ContentPage.Content>
 </ContentPage>
