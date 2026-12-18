@@ -964,6 +964,15 @@ describe('PracticePlayer', () => {
         click('Options');
       });
 
+      it('stops playback when the end is moved, so the loop does not restart', () => {
+        void video.play();
+        render();
+        press('ArrowRight', { shiftKey: true }, handle('Loop end'));
+        expect(media.pause).toHaveBeenCalled();
+        timeUpdate(9);
+        expect(video.currentTime).toBe(9);
+      });
+
       it('moves by a tenth of a second, and by a second with Shift', () => {
         press('ArrowRight', {}, handle('Loop start'));
         expect(fixture.componentInstance.loopRange().start).toBeCloseTo(4.1);
@@ -1015,12 +1024,11 @@ describe('PracticePlayer', () => {
         expect(end - start).toBeGreaterThan(0.09);
       });
 
-      it('is not a frame step: the video stays where the edge put it', () => {
+      it('is not a frame step: the video goes to the edge', () => {
         timeUpdate(10);
         media.pause.mockClear();
         const event = press('ArrowRight', {}, handle('Loop start'));
         expect(event.defaultPrevented).toBe(true);
-        expect(media.pause).not.toHaveBeenCalled();
         expect(video.currentTime).toBeCloseTo(4.1);
       });
 
@@ -1101,6 +1109,27 @@ describe('PracticePlayer', () => {
         expect(video.currentTime).toBe(12.5);
         pointer(end, 'pointerup', 125);
         expect(store().get('v1')?.range).toEqual({ start: 4, end: 12.5 });
+      });
+
+      it('stops playback while an edge is dragged, so the end does not bounce to the start', () => {
+        void video.play();
+        render();
+        const end = handle('Loop end');
+        pointer(end, 'pointerdown', 80);
+        pointer(end, 'pointermove', 125);
+        expect(media.pause).toHaveBeenCalled();
+        timeUpdate(12.5);
+        expect(video.currentTime).toBe(12.5);
+        pointer(end, 'pointerup', 125);
+      });
+
+      it('stops playback while the band is dragged', () => {
+        void video.play();
+        render();
+        pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointermove', 100);
+        expect(media.pause).toHaveBeenCalled();
+        pointer(band()!, 'pointerup', 100);
       });
 
       it('keeps every step of the drag inside the recording', () => {

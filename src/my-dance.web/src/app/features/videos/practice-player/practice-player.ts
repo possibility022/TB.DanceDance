@@ -359,7 +359,13 @@ export class PracticePlayer implements PlayerCommands {
         : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration),
     );
     this.syncLoop();
-    this.seekTo(part === 'end' ? this.loopRange().end : this.loopRange().start);
+    this.showFrameAt(part === 'end' ? this.loopRange().end : this.loopRange().start);
+  }
+
+  /** Stops first, like the frame steps: playing on from the end of the loop would bounce back. */
+  private showFrameAt(time: number): void {
+    this.video.pause();
+    this.seekTo(time);
   }
 
   onHandleDown(event: PointerEvent, part: 'start' | 'end' | 'move'): void {
@@ -387,7 +393,7 @@ export class PracticePlayer implements PlayerCommands {
     if (drag.part === 'move') {
       this.loopRange.set(moveLoop(drag.from, time - drag.grabbedAt, this.duration()));
       this.syncLoop();
-      this.seekTo(this.loopRange().start);
+      this.showFrameAt(this.loopRange().start);
     } else {
       this.dragEdge(drag.part, time);
     }
