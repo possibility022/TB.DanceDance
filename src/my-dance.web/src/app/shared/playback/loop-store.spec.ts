@@ -201,12 +201,20 @@ describe('LoopStore', () => {
     expect(store.get('a')).toEqual(LOOP);
   });
 
-  // Known bug: get() reads `read()[videoId]` on a plain object, so inherited names match. Remove
-  // `.fails` when the store looks only at its own keys.
-  it.fails('does not mistake the name of an object property for a recording', () => {
+  it('does not mistake the name of an object property for a recording', () => {
     expect(store.get('constructor')).toBeNull();
     expect(store.get('toString')).toBeNull();
     expect(store.get('__proto__')).toBeNull();
+    expect(() => store.forget('constructor')).not.toThrow();
+  });
+
+  it.each(['__proto__', 'constructor', 'toString'])('remembers a recording called %s', (id) => {
+    store.save(id, LOOP);
+    store.save('other', { ...LOOP, rate: 1 });
+    expect(store.get(id)).toEqual(LOOP);
+    store.forget(id);
+    expect(store.get(id)).toBeNull();
+    expect(store.get('other')).not.toBeNull();
   });
 
   it('does not throw when storage is unavailable', () => {

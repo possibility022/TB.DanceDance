@@ -36,8 +36,8 @@ interface Entry {
 @Injectable({ providedIn: 'root' })
 export class LoopStore {
   get(videoId: string): SavedSettings | null {
-    const entry = this.read()[videoId];
-    return entry ? toSaved(entry) : null;
+    const all = this.read();
+    return Object.hasOwn(all, videoId) ? toSaved(all[videoId]) : null;
   }
 
   save(videoId: string, settings: SavedSettings): void {
@@ -59,7 +59,7 @@ export class LoopStore {
 
   forget(videoId: string): void {
     const all = this.read();
-    if (!(videoId in all)) return;
+    if (!Object.hasOwn(all, videoId)) return;
     delete all[videoId];
     this.write(all);
   }
@@ -67,14 +67,15 @@ export class LoopStore {
   private read(): Record<string, Entry> {
     try {
       const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
-      const valid: Record<string, Entry> = {};
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+        return emptyEntries();
+      const valid = emptyEntries();
       for (const [id, entry] of Object.entries(parsed)) {
         if (isEntry(entry)) valid[id] = entry;
       }
       return valid;
     } catch {
-      return {};
+      return emptyEntries();
     }
   }
 
@@ -85,6 +86,11 @@ export class LoopStore {
       // Not stored: the player works as before, it just is not there next time.
     }
   }
+}
+
+/** No prototype: a recording called `__proto__` or `constructor` is an ordinary key. */
+function emptyEntries(): Record<string, Entry> {
+  return Object.create(null);
 }
 
 function isFiniteNumber(value: unknown): value is number {
