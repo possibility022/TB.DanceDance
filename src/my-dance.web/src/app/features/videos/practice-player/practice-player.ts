@@ -35,6 +35,8 @@ import {
   clampPause,
   fitLoop,
   fullRange,
+  MIN_LOOP_SECONDS,
+  moveLoop,
   loopFrom,
   QUICK_LOOP_SECONDS,
   setLoopEnd,
@@ -59,6 +61,19 @@ const BUFFERING_DELAY_MS = 300;
 const LONG_STEP_SECONDS = 10;
 
 let nextId = 0;
+
+/** An arrow on a handle of the loop moves it this far, with Shift this far. */
+const HANDLE_STEP_SECONDS = 0.1;
+const HANDLE_LONG_STEP_SECONDS = 1;
+
+type LoopDrag =
+  | { readonly part: 'start' | 'end'; readonly pointerId: number }
+  | {
+      readonly part: 'move';
+      readonly pointerId: number;
+      readonly from: LoopRange;
+      readonly grabbedAt: number;
+    };
 
 /** iOS Safari can only show the <video> itself in full screen. */
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -90,10 +105,12 @@ export class PracticePlayer implements PlayerCommands {
   private readonly store = inject(LoopStore);
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly stripRef = viewChild<ElementRef<HTMLElement>>('strip');
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
 
   readonly shortcuts = PLAYER_SHORTCUTS;
   readonly shortcutList = SHORTCUT_LIST;
+  readonly handleParts = ['start', 'end'] as const;
   readonly formatTime = formatTime;
 
   readonly time = signal(0);
@@ -141,6 +158,7 @@ export class PracticePlayer implements PlayerCommands {
   );
   /** What was last read from or written to the store, to save only real changes. */
   private storedText: string | null = null;
+  private drag: LoopDrag | null = null;
   private frameRequest: number | null = null;
   private lastFrame: FrameReport | null = null;
   private bufferingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -319,6 +337,86 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.setLoopEndAt(this.video.currentTime);
     this.announce(`Loop on. ${this.loopText()}`);
+  }
+
+  // --- The part on the position slider ---
+
+  /** The time, in seconds, under a pointer over the strip. */
+  private timeAt(clientX: number): number {
+    const rect = this.stripRef()?.nativeElement.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return 0;
+    const fraction = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return fraction * this.duration();
+  }
+
+  /** Puts one edge at `time` without letting it cross the other, and shows that frame. */
+  private dragEdge(part: 'start' | 'end', time: number): void {
+    const range = this.loopRange();
+    const duration = this.duration();
+    this.loopRange.set(
+      part === 'start'
+        ? setLoopStart(range, Math.min(time, range.end - MIN_LOOP_SECONDS), duration)
+        : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration),
+    );
+    this.syncLoop();
+    this.seekTo(part === 'end' ? this.loopRange().end : this.loopRange().start);
+  }
+
+  onHandleDown(event: PointerEvent, part: 'start' | 'end' | 'move'): void {
+    if (!this.optionsOpen() || !this.ready() || (event.button ?? 0) !== 0) return;
+    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    this.loop.cancelWait();
+    this.drag =
+      part === 'move'
+        ? {
+            part,
+            pointerId: event.pointerId,
+            from: this.loopRange(),
+            grabbedAt: this.timeAt(event.clientX),
+          }
+        : { part, pointerId: event.pointerId };
+    // The strip is not a link or a text: nothing to select or scroll while dragging.
+    event.preventDefault();
+    if (part !== 'move') (event.currentTarget as HTMLElement).focus?.();
+  }
+
+  onHandleMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const time = this.timeAt(event.clientX);
+    if (drag.part === 'move') {
+      this.loopRange.set(moveLoop(drag.from, time - drag.grabbedAt, this.duration()));
+      this.syncLoop();
+      this.seekTo(this.loopRange().start);
+    } else {
+      this.dragEdge(drag.part, time);
+    }
+  }
+
+  onHandleUp(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    this.drag = null;
+    this.persist();
+    this.announce(`Loop on. ${this.loopText()}`);
+  }
+
+  /** The arrows move an edge by a tenth of a second, with Shift by a second. */
+  onHandleKeydown(event: KeyboardEvent, part: 'start' | 'end'): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    if (!this.ready() || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = event.shiftKey ? HANDLE_LONG_STEP_SECONDS : HANDLE_STEP_SECONDS;
+    const range = this.loopRange();
+    const edge = part === 'start' ? range.start : range.end;
+    this.loop.cancelWait();
+    this.dragEdge(part, edge + (event.key === 'ArrowLeft' ? -step : step));
+    this.persist();
+  }
+
+  handleText(part: 'start' | 'end'): string {
+    const range = this.loopRange();
+    return `${part === 'start' ? 'Loop start' : 'Loop end'} ${formatExactTime(part === 'start' ? range.start : range.end)}`;
   }
 
   // --- Keys ---

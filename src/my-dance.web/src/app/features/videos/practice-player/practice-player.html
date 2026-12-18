@@ -61,9 +61,45 @@
     (input)="seekTo($any($event.target).valueAsNumber)"
     (keydown)="onSliderKeydown($event)"
   />
-  <div class="loop-strip" aria-hidden="true">
+  <div
+    #strip
+    class="loop-strip"
+    [class.is-editable]="optionsOpen() && ready()"
+    [attr.aria-hidden]="optionsOpen() ? null : 'true'"
+  >
     @if (loopMark(); as mark) {
-      <span class="loop-part" [style.left.%]="mark.left" [style.width.%]="mark.width"></span>
+      <span
+        class="loop-part"
+        [style.left.%]="mark.left"
+        [style.width.%]="mark.width"
+        (pointerdown)="onHandleDown($event, 'move')"
+        (pointermove)="onHandleMove($event)"
+        (pointerup)="onHandleUp($event)"
+        (pointercancel)="onHandleUp($event)"
+      ></span>
+      @if (optionsOpen()) {
+        @for (part of handleParts; track part) {
+          <span
+            class="loop-handle"
+            [class.is-end]="part === 'end'"
+            role="slider"
+            tabindex="0"
+            [attr.aria-label]="part === 'start' ? 'Loop start' : 'Loop end'"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="duration()"
+            [attr.aria-valuenow]="
+              (part === 'start' ? loopRange().start : loopRange().end).toFixed(2)
+            "
+            [attr.aria-valuetext]="handleText(part)"
+            [style.left.%]="part === 'start' ? mark.left : mark.left + mark.width"
+            (pointerdown)="onHandleDown($event, part)"
+            (pointermove)="onHandleMove($event)"
+            (pointerup)="onHandleUp($event)"
+            (pointercancel)="onHandleUp($event)"
+            (keydown)="onHandleKeydown($event, part)"
+          ></span>
+        }
+      }
     }
   </div>
 
@@ -143,20 +179,20 @@
   />
 
   <div class="speed-row">
-    <span class="speed-label" aria-hidden="true">Speed</span>
+    <span class="is-size-7" aria-hidden="true">Speed</span>
     <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
   </div>
 
   <details class="shortcuts">
     <summary>Keyboard shortcuts</summary>
-    <p class="shortcuts-note">Speed and loop keys work only while Options is open.</p>
+    <p class="is-size-7 mt-2">Speed and loop keys work only while Options is open.</p>
     <dl>
       @for (item of shortcutList; track item.text) {
         <div>
           <dt>
             {{ item.text }}
             @if (item.optionsOnly) {
-              <span class="options-only">(Options)</span>
+              <span class="is-size-7">(Options)</span>
             }
           </dt>
           <dd>
