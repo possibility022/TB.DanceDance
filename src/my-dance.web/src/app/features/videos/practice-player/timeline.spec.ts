@@ -38,6 +38,10 @@ describe('Timeline', () => {
       cancelable: true,
     });
     Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
+    // jsdom cannot capture a pointer: the elements that take it get a stand-in.
+    for (const holder of [target, target.closest('.timeline')]) {
+      (holder as unknown as { setPointerCapture: unknown }).setPointerCapture = capture;
+    }
     if (init.pointerType) Object.defineProperty(event, 'pointerType', { value: init.pointerType });
     target.dispatchEvent(event);
     fixture.detectChanges();
@@ -60,7 +64,6 @@ describe('Timeline', () => {
 
   beforeEach(() => {
     capture = vi.fn();
-    (Element.prototype as unknown as { setPointerCapture: unknown }).setPointerCapture = capture;
     fixture = TestBed.createComponent(Timeline);
     const c = fixture.componentInstance;
     seek = vi.fn();
@@ -89,10 +92,6 @@ describe('Timeline', () => {
     track().getBoundingClientRect = () =>
       ({ left: 0, right: 200, top: 0, bottom: 44, width: 200, height: 44, x: 0, y: 0 }) as DOMRect;
   });
-  afterEach(() => {
-    delete (Element.prototype as unknown as { setPointerCapture?: unknown }).setPointerCapture;
-  });
-
   describe('what it shows', () => {
     it('shows the position as a slider with its bounds, value and text', () => {
       expect(thumb().getAttribute('aria-valuemin')).toBe('0');
