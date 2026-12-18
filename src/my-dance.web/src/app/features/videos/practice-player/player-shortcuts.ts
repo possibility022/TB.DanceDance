@@ -2,6 +2,8 @@ import { FocusKind, focusKind, isLeftToFocused } from '../../../shared/keyboard/
 
 /** What the keys can do. The player implements it. */
 export interface PlayerCommands {
+  /** The speed keys work only while this is true. */
+  optionsOpen(): boolean;
   togglePlay(): void;
   stepFrames(frames: number): void;
   stepSeconds(seconds: number): void;
@@ -33,13 +35,22 @@ export const PLAYER_SHORTCUTS = {
   fullscreen: 'F',
 } as const;
 
-export const SHORTCUT_LIST: readonly { readonly text: string; readonly keys: string }[] = [
+export const SHORTCUT_LIST: readonly {
+  readonly text: string;
+  readonly keys: string;
+  /** Works only while the options are open. */
+  readonly optionsOnly?: boolean;
+}[] = [
   { text: 'Play or pause', keys: PLAYER_SHORTCUTS.play },
   { text: 'One frame back or forward', keys: PLAYER_SHORTCUTS.frame },
   { text: 'One second back or forward', keys: PLAYER_SHORTCUTS.second },
   { text: 'Go to the start or the end', keys: PLAYER_SHORTCUTS.ends },
-  { text: 'Slower or faster', keys: `${PLAYER_SHORTCUTS.slower} ${PLAYER_SHORTCUTS.faster}` },
-  { text: 'Normal speed', keys: PLAYER_SHORTCUTS.normal },
+  {
+    text: 'Slower or faster',
+    keys: `${PLAYER_SHORTCUTS.slower} ${PLAYER_SHORTCUTS.faster}`,
+    optionsOnly: true,
+  },
+  { text: 'Normal speed', keys: PLAYER_SHORTCUTS.normal, optionsOnly: true },
   { text: 'Loop from here', keys: PLAYER_SHORTCUTS.loopStart },
   { text: 'Loop up to here', keys: PLAYER_SHORTCUTS.loopEnd },
   { text: 'Loop on or off', keys: PLAYER_SHORTCUTS.loop },
@@ -62,6 +73,7 @@ export function handlePlayerShortcut(
   const command = findCommand(event);
   if (!command) return false;
   if (isLeftToFocused(focused, event.key, false)) return false;
+  if (command.needsOptions && !commands.optionsOpen()) return false;
   if (!event.repeat || command.repeats) command.run(commands);
   return true;
 }
@@ -69,6 +81,8 @@ export function handlePlayerShortcut(
 interface Command {
   readonly run: (commands: PlayerCommands) => void;
   readonly repeats?: boolean;
+  /** Speed: only while the options are open. */
+  readonly needsOptions?: boolean;
 }
 
 function findCommand(event: KeyboardEvent): Command | null {
@@ -91,12 +105,12 @@ function findCommand(event: KeyboardEvent): Command | null {
       return { run: (c) => c.toEnd() };
     case '-':
     case '_':
-      return { run: (c) => c.slower(), repeats: true };
+      return { run: (c) => c.slower(), repeats: true, needsOptions: true };
     case '+':
     case '=':
-      return { run: (c) => c.faster(), repeats: true };
+      return { run: (c) => c.faster(), repeats: true, needsOptions: true };
     case 'r':
-      return { run: (c) => c.normalSpeed() };
+      return { run: (c) => c.normalSpeed(), needsOptions: true };
     case '[':
       return { run: (c) => c.markLoopStart() };
     case ']':

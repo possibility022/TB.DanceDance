@@ -18,6 +18,14 @@ export const LOOP_PAUSE_CHOICES: readonly number[] = Array.from(
   (_, seconds) => seconds,
 );
 
+/** Differences of seconds such as 8 - 7.9 come out a hair under 0.1. */
+const EPSILON = 1e-9;
+
+/** Whether `start` to `end` is a part that can be seen, allowing for rounding. */
+export function isLongEnough(start: number, end: number): boolean {
+  return end - start >= MIN_LOOP_SECONDS - EPSILON;
+}
+
 /** Seconds in the recording. `start` is always before `end`. */
 export interface LoopRange {
   readonly start: number;
@@ -42,8 +50,11 @@ export function setLoopStart(range: LoopRange, time: number, duration: number): 
   const length = usable(duration);
   if (!Number.isFinite(time)) return fitLoop(range, length);
   const start = clamp(time, 0, Math.max(0, length - MIN_LOOP_SECONDS));
-  const end = range.end - start >= MIN_LOOP_SECONDS ? Math.min(range.end, length) : length;
-  return { start, end: Math.max(end, Math.min(length, start + MIN_LOOP_SECONDS)) };
+  const end = isLongEnough(start, range.end) ? Math.min(range.end, length) : length;
+  return {
+    start,
+    end: isLongEnough(start, end) ? end : Math.min(length, start + MIN_LOOP_SECONDS),
+  };
 }
 
 /** Puts the end at `time`. When that is at or before the start, the start moves to 0. */
@@ -51,8 +62,47 @@ export function setLoopEnd(range: LoopRange, time: number, duration: number): Lo
   const length = usable(duration);
   if (!Number.isFinite(time)) return fitLoop(range, length);
   const end = clamp(time, Math.min(length, MIN_LOOP_SECONDS), length);
-  const start = end - range.start >= MIN_LOOP_SECONDS ? Math.max(0, range.start) : 0;
-  return { start: Math.min(start, Math.max(0, end - MIN_LOOP_SECONDS)), end };
+  const start = isLongEnough(range.start, end) ? Math.max(0, range.start) : 0;
+  return { start, end };
+}
+
+/** Slides the whole range by `delta` seconds, keeping its length, and stops at either end. */
+export function moveLoop(range: LoopRange, delta: number, duration: number): LoopRange {
+  const length = usable(duration);
+  const fitted = fitLoop(range, length);
+  if (!Number.isFinite(delta)) return fitted;
+  const size = fitted.end - fitted.start;
+  const start = clamp(fitted.start + delta, 0, Math.max(0, length - size));
+  return { start, end: start + size };
+}
+
+/** How far an edge can go: the start up to the end, the end from the start, less the shortest part. */
+export function loopEdgeBounds(
+  range: LoopRange,
+  part: 'start' | 'end',
+  duration: number,
+): { min: number; max: number } {
+  const length = usable(duration);
+  return part === 'start'
+    ? { min: 0, max: Math.max(0, range.end - MIN_LOOP_SECONDS) }
+    : { min: Math.min(length, range.start + MIN_LOOP_SECONDS), max: length };
+}
+
+/** Puts one edge at `time` without letting it cross the other. */
+export function dragLoopEdge(
+  range: LoopRange,
+  part: 'start' | 'end',
+  time: number,
+  duration: number,
+): LoopRange {
+  return part === 'start'
+    ? setLoopStart(range, Math.min(time, range.end - MIN_LOOP_SECONDS), duration)
+    : setLoopEnd(range, Math.max(time, range.start + MIN_LOOP_SECONDS), duration);
+}
+
+/** The part between two moments, whichever comes first, and not shorter than the shortest part. */
+export function loopBetween(a: number, b: number, duration: number): LoopRange {
+  return fitLoop({ start: Math.min(a, b), end: Math.max(a, b) }, duration);
 }
 
 /** Keeps a range inside a recording of `duration` seconds, for example after it has loaded. */
@@ -60,9 +110,9 @@ export function fitLoop(range: LoopRange, duration: number): LoopRange {
   const length = usable(duration);
   const end = clamp(Number.isFinite(range.end) ? range.end : length, 0, length);
   const start = clamp(Number.isFinite(range.start) ? range.start : 0, 0, end);
-  if (end - start >= MIN_LOOP_SECONDS) return { start, end };
+  if (isLongEnough(start, end)) return { start, end };
   // Too short: keep the start if there is room after it, otherwise end at the end.
-  return start + MIN_LOOP_SECONDS <= length
+  return isLongEnough(start, length)
     ? { start, end: start + MIN_LOOP_SECONDS }
     : { start: Math.max(0, length - MIN_LOOP_SECONDS), end: length };
 }
@@ -74,11 +124,6 @@ export function shouldRestart(
   tolerance = LOOP_END_TOLERANCE,
 ): boolean {
   return Number.isFinite(time) && time >= range.end - tolerance;
-}
-
-/** Whether a time is inside the range, with the same tolerance at the end as `shouldRestart`. */
-export function isInLoop(time: number, range: LoopRange, tolerance = LOOP_END_TOLERANCE): boolean {
-  return time >= range.start - tolerance && time < range.end - tolerance;
 }
 
 /** Whole seconds from 0 to MAX_LOOP_PAUSE_SECONDS; 0 for anything that is not a number. */

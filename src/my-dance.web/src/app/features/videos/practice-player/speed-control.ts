@@ -22,27 +22,36 @@ let nextId = 0;
   host: { role: 'group', '[attr.aria-labelledby]': 'id' },
   template: `
     <span class="is-sr-only" [id]="id">Speed</span>
-    <app-tool-button
-      icon="remove"
-      label="Slower"
-      [shortcut]="shortcuts.slower"
-      [unavailable]="rate() <= min"
-      (pressed)="step(-1)"
-    />
-    <div class="select is-small">
-      <select aria-label="Speed" (change)="choose($any($event.target).value)">
-        @for (option of options(); track option) {
-          <option [value]="'' + option" [selected]="option === rate()">{{ label(option) }}</option>
-        }
-      </select>
+    <div class="readout">
+      <app-tool-button
+        icon="remove"
+        label="Slower"
+        [shortcut]="shortcuts.slower"
+        [unavailable]="rate() <= min"
+        (pressed)="step(-1)"
+      />
+      <output class="value">{{ label(rate()) }}</output>
+      <app-tool-button
+        icon="add"
+        label="Faster"
+        [shortcut]="shortcuts.faster"
+        [unavailable]="rate() >= max"
+        (pressed)="step(1)"
+      />
     </div>
-    <app-tool-button
-      icon="add"
-      label="Faster"
-      [shortcut]="shortcuts.faster"
-      [unavailable]="rate() >= max"
-      (pressed)="step(1)"
-    />
+    <div class="presets" role="group" aria-label="Common speeds">
+      @for (option of presets; track option) {
+        <button
+          type="button"
+          class="button is-small"
+          [attr.aria-label]="'Speed ' + label(option)"
+          [attr.aria-pressed]="option === rate()"
+          (click)="choose(option)"
+        >
+          {{ label(option) }}
+        </button>
+      }
+    </div>
     <button
       type="button"
       class="button is-small is-text reset"
@@ -56,9 +65,29 @@ let nextId = 0;
   `,
   styles: `
     :host {
-      display: inline-flex;
+      display: block;
+    }
+    .readout {
+      display: flex;
       align-items: center;
-      gap: 0.15rem;
+      justify-content: space-between;
+      max-width: 14rem;
+    }
+    .value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin: 0.5rem 0 0.25rem;
+    }
+    .presets .button[aria-pressed='true'] {
+      background: var(--bulma-link-light);
+      color: var(--bulma-link-dark);
+      border-color: var(--bulma-link);
     }
     .reset:focus-visible {
       outline: 2px solid var(--bulma-link);
@@ -68,16 +97,11 @@ let nextId = 0;
       opacity: 0.45;
       cursor: default;
     }
-    select {
-      font-variant-numeric: tabular-nums;
-    }
     @media (pointer: coarse) {
-      .select.is-small select {
-        height: 2.75rem;
-        font-size: 1rem;
-      }
+      .presets .button,
       .reset {
         height: 2.75rem;
+        min-width: 2.75rem;
       }
     }
   `,
@@ -92,21 +116,16 @@ export class SpeedControl {
   readonly max = MAX_PLAYBACK_RATE;
   readonly label = rateLabel;
   readonly isNormal = computed(() => this.rate() === NORMAL_PLAYBACK_RATE);
-  /** The common speeds, and the current one when it is between them. */
-  readonly options = computed(() => {
-    const rate = this.rate();
-    return PLAYBACK_RATE_PRESETS.includes(rate)
-      ? PLAYBACK_RATE_PRESETS
-      : [...PLAYBACK_RATE_PRESETS, rate].sort((a, b) => a - b);
-  });
+  /** The common speeds; a speed between them is shown in the readout only. */
+  readonly presets = PLAYBACK_RATE_PRESETS;
 
   step(direction: -1 | 1): void {
     const next = stepRate(this.rate(), direction);
     if (next !== this.rate()) this.rateChange.emit(next);
   }
 
-  choose(value: string): void {
-    const rate = clampRate(Number(value));
+  choose(value: number): void {
+    const rate = clampRate(value);
     if (rate !== null && rate !== this.rate()) this.rateChange.emit(rate);
   }
 

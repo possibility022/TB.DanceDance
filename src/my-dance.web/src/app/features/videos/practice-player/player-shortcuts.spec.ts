@@ -1,11 +1,12 @@
 import type { Mock } from 'vitest';
 
-import { PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
+import { PlayerCommands, SHORTCUT_LIST, handlePlayerShortcut } from './player-shortcuts';
 
 type FakeCommands = { [K in keyof PlayerCommands]: Mock<PlayerCommands[K]> };
 
 function fakeCommands(): FakeCommands {
   return {
+    optionsOpen: vi.fn(() => true),
     togglePlay: vi.fn(),
     stepFrames: vi.fn(),
     stepSeconds: vi.fn(),
@@ -76,6 +77,97 @@ describe('handlePlayerShortcut', () => {
     expect(press('f', { ctrlKey: true })).toBe(false);
     expect(press('l', { altKey: true })).toBe(false);
     expect(commands.toggleFullscreen).not.toHaveBeenCalled();
+  });
+
+  describe('with the options closed', () => {
+    beforeEach(() => commands.optionsOpen.mockReturnValue(false));
+
+    it.each([
+      ['-', 'slower'],
+      ['_', 'slower'],
+      ['+', 'faster'],
+      ['=', 'faster'],
+      ['r', 'normalSpeed'],
+      ['R', 'normalSpeed'],
+    ] as const)('%s does not run %s and is left to the browser', (key, command) => {
+      document.body.innerHTML = '';
+      const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+      const used = handlePlayerShortcut(event, commands);
+      expect(used).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+      expect(commands[command]).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [' ', 'togglePlay'],
+      ['k', 'togglePlay'],
+      ['Home', 'toStart'],
+      ['End', 'toEnd'],
+      ['m', 'toggleMute'],
+      ['f', 'toggleFullscreen'],
+      ['[', 'markLoopStart'],
+      [']', 'markLoopEnd'],
+      ['l', 'toggleLoop'],
+      ['L', 'toggleLoop'],
+    ] as const)('%s still runs %s', (key, command) => {
+      expect(press(key)).toBe(true);
+      expect(commands[command]).toHaveBeenCalledTimes(1);
+    });
+
+    it('still steps frames and seconds', () => {
+      expect(press('ArrowLeft')).toBe(true);
+      expect(press('ArrowRight', { shiftKey: true })).toBe(true);
+      expect(commands.stepFrames).toHaveBeenCalledWith(-1);
+      expect(commands.stepSeconds).toHaveBeenCalledWith(1);
+    });
+
+    it('asks again at every key, so opening the options takes effect at once', () => {
+      expect(press('r')).toBe(false);
+      commands.optionsOpen.mockReturnValue(true);
+      expect(press('r')).toBe(true);
+      expect(commands.normalSpeed).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not run a held key that needs the options', () => {
+      expect(press('-', { repeat: true })).toBe(false);
+      expect(commands.slower).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with the options open', () => {
+    it('repeats Slower and Faster while held, but not the others', () => {
+      press('-', { repeat: true });
+      press('+', { repeat: true });
+      press('l', { repeat: true });
+      press('r', { repeat: true });
+      expect(commands.slower).toHaveBeenCalledTimes(1);
+      expect(commands.faster).toHaveBeenCalledTimes(1);
+      expect(commands.toggleLoop).not.toHaveBeenCalled();
+      expect(commands.normalSpeed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('SHORTCUT_LIST', () => {
+    const flagged = () => SHORTCUT_LIST.filter((item) => item.optionsOnly).map((item) => item.text);
+
+    it('marks only the speed shortcuts as working only in the options', () => {
+      expect(flagged()).toEqual(['Slower or faster', 'Normal speed']);
+    });
+
+    it('does not mark the others', () => {
+      const others = SHORTCUT_LIST.filter((item) => !item.optionsOnly).map((item) => item.text);
+      expect(others).toEqual([
+        'Play or pause',
+        'One frame back or forward',
+        'One second back or forward',
+        'Go to the start or the end',
+        'Loop from here',
+        'Loop up to here',
+        'Loop on or off',
+        'Sound on or off',
+        'Full screen',
+      ]);
+    });
   });
 
   it('leaves typing to text fields', () => {

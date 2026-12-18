@@ -13,6 +13,7 @@
     (loadedmetadata)="onMetadata()"
     (durationchange)="onMetadata()"
     (timeupdate)="onTimeUpdate()"
+    (progress)="onProgress()"
     (play)="onPlay()"
     (pause)="onPause()"
     (ended)="onEnded()"
@@ -20,7 +21,7 @@
     (waiting)="onWaiting()"
     (canplay)="onCanPlay()"
     (playing)="onCanPlay()"
-    (seeked)="onCanPlay()"
+    (seeked)="onSeeked()"
     (error)="onError()"
     (ratechange)="onRateChange()"
     (volumechange)="onVolumeChange()"
@@ -39,6 +40,11 @@
       <p>We couldn’t play this recording.</p>
       <button type="button" class="button is-small" (click)="retry()">Try again</button>
     </div>
+  } @else if (loading()) {
+    <div class="overlay is-loading" aria-hidden="true">
+      <span class="spinner"></span>
+      <span>Loading</span>
+    </div>
   } @else if (buffering()) {
     <div class="overlay is-waiting" role="status">
       <span class="spinner" aria-hidden="true"></span>
@@ -47,28 +53,66 @@
   }
 </div>
 
-<div class="controls">
-  <input
-    class="position"
-    type="range"
-    aria-label="Position"
-    min="0"
-    step="0.01"
-    [max]="duration()"
-    [value]="time()"
-    [disabled]="!ready()"
-    [attr.aria-valuetext]="positionText()"
-    (input)="seekTo($any($event.target).valueAsNumber)"
-    (keydown)="onSliderKeydown($event)"
+<section
+  class="options"
+  [id]="optionsId"
+  aria-label="Practice options"
+  tabindex="-1"
+  [hidden]="!optionsOpen()"
+>
+  <app-loop-panel
+    [enabled]="loopEnabled()"
+    [range]="loopRange()"
+    [available]="ready()"
+    [pauseSeconds]="loopPause()"
+    (enabledChange)="setLoopEnabled($event)"
+    (startChange)="setLoopStartAt($event)"
+    (endChange)="setLoopEndAt($event)"
+    (nudge)="nudgeLoop($event.part, $event.seconds)"
+    (pauseChange)="setLoopPause($event)"
   />
-  <div class="loop-strip" aria-hidden="true">
-    @if (loopMark(); as mark) {
-      <span class="loop-part" [style.left.%]="mark.left" [style.width.%]="mark.width"></span>
-    }
-  </div>
+  <app-option-card title="Speed">
+    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
+  </app-option-card>
+  <app-option-card title="Shortcuts">
+    <app-shortcut-list />
+  </app-option-card>
+</section>
+
+<p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
+<p class="is-sr-only loading-status" role="status">{{ loading() ? 'Loading' : '' }}</p>
+
+<div class="dock" [class.is-loading]="!ready()">
+  <app-timeline
+    [duration]="duration()"
+    [time]="time()"
+    [ready]="ready()"
+    [bufferedEnd]="bufferedEnd()"
+    [range]="loopRange()"
+    [showLoop]="loopEnabled() && rangeChosen()"
+    [positionText]="positionText()"
+    (seek)="seekTo($event)"
+    (scrubStart)="onScrubStart()"
+    (scrubEnd)="onScrubEnd()"
+    (rangeChange)="onRangeChange($event)"
+    (rangeDone)="onRangeDone($event)"
+    (positionKey)="onSliderKeydown($event)"
+  />
 
   <div class="bar">
     <div class="transport" role="group" aria-label="Playback">
+      <app-tool-button
+        icon="back5"
+        label="Back 5 seconds"
+        [unavailable]="!ready()"
+        (pressed)="stepSeconds(-5)"
+      />
+      <app-tool-button
+        icon="toStart"
+        [label]="startLabel()"
+        [unavailable]="!ready()"
+        (pressed)="toLoopStart()"
+      />
       <app-tool-button
         icon="frameBack"
         label="One frame back"
@@ -92,23 +136,25 @@
         [unavailable]="!ready()"
         (pressed)="stepFrames(1)"
       />
+      <app-tool-button
+        icon="forward5"
+        label="Forward 5 seconds"
+        [unavailable]="!ready()"
+        (pressed)="stepSeconds(5)"
+      />
+    </div>
+
+    <div class="status">
       <p class="clock">
         <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
         <span class="total">/ {{ formatTime(duration()) }}</span>
       </p>
+      @if (loopEnabled() || rangeChosen()) {
+        <button type="button" class="button is-text clear" (click)="clearLoop()">Clear loop</button>
+      }
     </div>
 
-    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
-
     <div class="extras">
-      <app-tool-button
-        icon="loop"
-        label="Loop"
-        [shortcut]="shortcuts.loop"
-        [toggled]="loopEnabled()"
-        [unavailable]="!ready()"
-        (pressed)="toggleLoop()"
-      />
       <app-tool-button
         [icon]="muted() ? 'muted' : 'volume'"
         [label]="muted() ? 'Sound on' : 'Sound off'"
@@ -123,36 +169,14 @@
           (pressed)="toggleFullscreen()"
         />
       }
+      <app-tool-button
+        icon="settings"
+        label="Options"
+        [showLabel]="true"
+        [expanded]="optionsOpen()"
+        [controls]="optionsId"
+        (pressed)="toggleOptions()"
+      />
     </div>
   </div>
 </div>
-
-<app-loop-panel
-  class="loop-panel"
-  [enabled]="loopEnabled()"
-  [range]="loopRange()"
-  [available]="ready()"
-  [pauseSeconds]="loopPause()"
-  (enabledChange)="setLoopEnabled($event)"
-  (startChange)="setLoopStartAt($event)"
-  (endChange)="setLoopEndAt($event)"
-  (markStart)="markLoopStart()"
-  (markEnd)="markLoopEnd()"
-  (pauseChange)="setLoopPause($event)"
-/>
-
-<p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
-
-<details class="shortcuts">
-  <summary>Keyboard shortcuts</summary>
-  <dl>
-    @for (item of shortcutList; track item.text) {
-      <div>
-        <dt>{{ item.text }}</dt>
-        <dd>
-          <kbd>{{ item.keys }}</kbd>
-        </dd>
-      </div>
-    }
-  </dl>
-</details>

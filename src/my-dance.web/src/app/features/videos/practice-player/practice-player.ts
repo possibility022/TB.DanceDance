@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   DestroyRef,
   ElementRef,
   afterNextRender,
@@ -35,25 +36,27 @@ import {
   clampPause,
   fitLoop,
   fullRange,
+  dragLoopEdge,
   setLoopEnd,
   setLoopStart,
 } from '../../../shared/playback/practice-loop';
 import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
+import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
-import {
-  PLAYER_SHORTCUTS,
-  PlayerCommands,
-  SHORTCUT_LIST,
-  handlePlayerShortcut,
-} from './player-shortcuts';
+import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
+import { OptionCard } from './option-card';
+import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
+import { RangeChange, Timeline } from './timeline';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
 const BUFFERING_DELAY_MS = 300;
 /** Page Up and Page Down on the position slider. */
 const LONG_STEP_SECONDS = 10;
+
+let nextId = 0;
 
 /** iOS Safari can only show the <video> itself in full screen. */
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -65,11 +68,12 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, LoopPanel, SpeedControl, ToolButton],
+  imports: [Icon, LoopPanel, OptionCard, ShortcutList, SpeedControl, Timeline, ToolButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
   styleUrl: './practice-player.scss',
   host: {
+    '[class.has-options]': 'optionsOpen()',
     '(document:keydown)': 'onKeydown($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
@@ -79,13 +83,16 @@ export class PracticePlayer implements PlayerCommands {
   readonly poster = input<string | null>(null);
   /** The name of the video for screen readers. */
   readonly label = input('');
+  /** What the settings are remembered under, for example the id of the video. Null: not remembered. */
+  readonly videoId = input<string | null>(null);
 
+  private readonly store = inject(LoopStore);
+  private readonly injector = inject(Injector);
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
 
   readonly shortcuts = PLAYER_SHORTCUTS;
-  readonly shortcutList = SHORTCUT_LIST;
   readonly formatTime = formatTime;
 
   readonly time = signal(0);
@@ -94,7 +101,7 @@ export class PracticePlayer implements PlayerCommands {
   readonly buffering = signal(false);
   readonly failed = signal(false);
   readonly muted = signal(false);
-  /** Stays when the next recording is opened, which is how people practise a whole routine. */
+  /** Normal for each recording; the speed chosen in the options is remembered per recording. */
   readonly rate = signal(NORMAL_PLAYBACK_RATE);
   readonly fullscreen = signal(false);
   readonly canFullscreen = signal(false);
@@ -102,21 +109,31 @@ export class PracticePlayer implements PlayerCommands {
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
   readonly announcement = signal('');
 
+  /** The advanced controls: loop, speed and the shortcuts for them. Hidden until asked for. */
+  readonly optionsOpen = signal(false);
+  readonly optionsId = `practice-options-${nextId++}`;
+
   readonly loopEnabled = signal(false);
+  /** A part was chosen or remembered; otherwise the loop is the whole recording and saves no range. */
+  readonly rangeChosen = signal(false);
   /** The whole recording until a part is chosen. */
   readonly loopRange = signal<LoopRange>({ start: 0, end: 0 });
-  /** Seconds between repeats. Stays for the next recording, like the speed. */
+  /** Seconds between repeats. */
   readonly loopPause = signal(0);
   readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
   /** During the pause between repeats the video stands, but the loop goes on. */
   readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
-  /** Where the loop is on the position slider, in percent. */
-  readonly loopMark = computed(() => {
-    const duration = this.duration();
-    if (!this.loopEnabled() || duration <= 0) return null;
-    const { start, end } = this.loopRange();
-    return { left: (start / duration) * 100, width: ((end - start) / duration) * 100 };
-  });
+  /** Up to where the recording is loaded from the playhead, in seconds. */
+  readonly bufferedEnd = signal(0);
+
+  readonly startLabel = computed(() =>
+    this.loopEnabled() && this.rangeChosen() ? 'Back to start of loop' : 'Back to start',
+  );
+
+  /** Something has arrived, or play was pressed: Loading must not hang on a browser that waits. */
+  private readonly loadSettled = signal(false);
+  /** The recording is on its way and its length is not known yet. */
+  readonly loading = computed(() => !this.ready() && !this.loadSettled() && !this.failed());
 
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
@@ -127,6 +144,14 @@ export class PracticePlayer implements PlayerCommands {
     lazyMedia(() => this.video),
     (wait) => this.onLoopWait(wait),
   );
+  /** The saved settings apply when the options open the first time for a recording, not again. */
+  private savedApplied = false;
+  /** The thumb is being dragged: the clock follows it, not the video. */
+  private scrubbing = false;
+  private resumeAfterScrub = false;
+
+  /** The person chose the sound before the options opened: that wins over the saved one. */
+  private soundChosen = false;
   private frameRequest: number | null = null;
   private lastFrame: FrameReport | null = null;
   private bufferingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -159,6 +184,23 @@ export class PracticePlayer implements PlayerCommands {
 
   // --- Commands ---
 
+  toggleOptions(): void {
+    const panel = this.host.nativeElement.querySelector<HTMLElement>(`#${this.optionsId}`);
+    // Closing with the focus inside would lose it: it goes back to the button that opened it.
+    const hadFocus = !!panel?.contains(this.doc.activeElement);
+    this.optionsOpen.update((open) => !open);
+    if (this.optionsOpen()) {
+      this.loadSaved();
+      // The panel is shown after this render: the focus moves into it, so the keyboard follows.
+      afterNextRender(() => panel?.focus(), { injector: this.injector });
+    } else if (hadFocus) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`button[aria-controls="${this.optionsId}"]`)
+        ?.focus();
+    }
+    this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
+  }
+
   togglePlay(): void {
     // Pause during the pause between repeats: the loop stops.
     if (this.loop.waiting) {
@@ -189,6 +231,11 @@ export class PracticePlayer implements PlayerCommands {
     this.seekTo(this.video.currentTime + seconds);
   }
 
+  /** To where the loop starts when there is a part, otherwise to the start of the recording. */
+  toLoopStart(): void {
+    this.seekTo(this.loopEnabled() && this.rangeChosen() ? this.loopRange().start : 0);
+  }
+
   toStart(): void {
     this.seekTo(0);
   }
@@ -202,6 +249,7 @@ export class PracticePlayer implements PlayerCommands {
     if (next === null) return;
     this.rate.set(next);
     this.applyRate();
+    this.persist();
   }
 
   slower(): void {
@@ -222,6 +270,8 @@ export class PracticePlayer implements PlayerCommands {
   toggleMute(): void {
     this.video.muted = !this.video.muted;
     this.muted.set(this.video.muted);
+    this.soundChosen = true;
+    this.persist();
   }
 
   toggleFullscreen(): void {
@@ -244,6 +294,7 @@ export class PracticePlayer implements PlayerCommands {
     if (enabled && !this.ready()) return;
     this.loopEnabled.set(enabled);
     this.syncLoop();
+    this.persist();
   }
 
   toggleLoop(): void {
@@ -256,6 +307,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.loop.cancelWait();
     this.loopRange.set(setLoopStart(this.loopRange(), time, this.duration()));
+    this.rangeChosen.set(true);
     this.setLoopEnabled(true);
   }
 
@@ -263,12 +315,19 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.loop.cancelWait();
     this.loopRange.set(setLoopEnd(this.loopRange(), time, this.duration()));
+    this.rangeChosen.set(true);
     this.setLoopEnabled(true);
   }
 
   setLoopPause(seconds: number): void {
     this.loopPause.set(clampPause(seconds));
     this.syncLoop();
+    this.persist();
+    this.announce(
+      this.loopPause() === 0
+        ? 'No pause between repeats'
+        : `Pause ${this.loopPause()} s between repeats`,
+    );
   }
 
   /** Plays the next repeat now instead of at the end of the countdown. */
@@ -286,6 +345,77 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.setLoopEndAt(this.video.currentTime);
     this.announce(`Loop on. ${this.loopText()}`);
+  }
+
+  /** The thumb is taken: playback waits, so it does not fight the hand or the loop. */
+  onScrubStart(): void {
+    this.resumeAfterScrub = !this.video.paused;
+    this.scrubbing = true;
+    this.loop.cancelWait();
+    this.video.pause();
+  }
+
+  /** The thumb is let go: playback goes on from there if it was playing. */
+  onScrubEnd(): void {
+    if (!this.scrubbing) return;
+    this.scrubbing = false;
+    this.time.set(this.video.currentTime);
+    if (this.resumeAfterScrub) void this.play();
+    this.resumeAfterScrub = false;
+  }
+
+  // --- The part on the timeline ---
+
+  /** The timeline changed the part: stops playback, shows the frame, turns the loop on. */
+  onRangeChange(change: RangeChange): void {
+    this.changeRange(change.range, change.frameAt);
+  }
+
+  /** The timeline is done with a change: saved, and said for a pointer (a key says it itself). */
+  onRangeDone(via: 'pointer' | 'key'): void {
+    this.persist();
+    if (via === 'pointer') this.announce(`Loop on. ${this.loopText()}`);
+  }
+
+  /** A nudge of an edge from the options, like a key on its handle. */
+  nudgeLoop(part: 'start' | 'end', seconds: number): void {
+    if (!this.ready()) return;
+    const range = this.loopRange();
+    const time = (part === 'start' ? range.start : range.end) + seconds;
+    const next = dragLoopEdge(range, part, time, this.duration());
+    if (this.changeRange(next, part === 'end' ? next.end : next.start)) {
+      this.persist();
+      this.announce(`Loop on. ${this.loopText()}`);
+    }
+  }
+
+  /** Back to the whole recording, without a loop. */
+  clearLoop(): void {
+    this.loop.cancelWait();
+    this.loopEnabled.set(false);
+    this.rangeChosen.set(false);
+    this.loopRange.set(fullRange(this.duration()));
+    this.syncLoop();
+    this.persist();
+    this.announce('Loop cleared');
+  }
+
+  /** Only a part that is different is acted on: playback stops, the frame shows, the wait ends. */
+  private changeRange(next: LoopRange, frameAt: number): boolean {
+    const range = this.loopRange();
+    if (next.start === range.start && next.end === range.end) return false;
+    this.loopRange.set(next);
+    this.rangeChosen.set(true);
+    this.loopEnabled.set(true);
+    this.syncLoop();
+    this.showFrameAt(frameAt);
+    return true;
+  }
+
+  /** Stops first, like the frame steps: playing on from the end of the loop would bounce back. */
+  private showFrameAt(time: number): void {
+    this.video.pause();
+    this.seekTo(time);
   }
 
   // --- Keys ---
@@ -311,21 +441,47 @@ export class PracticePlayer implements PlayerCommands {
     const duration = this.video.duration;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
     this.duration.set(length);
+    if (this.video.readyState > 0) this.loadSettled.set(true);
+    // retry() reloads and reports a duration that is not there yet: what was set stays.
+    if (length === 0) return;
     const range = this.loopRange();
     this.loopRange.set(range.end > range.start ? fitLoop(range, length) : fullRange(length));
     this.syncLoop();
     this.applyRate();
+    this.video.muted = this.muted();
+  }
+
+  onProgress(): void {
+    this.updateBuffered();
+  }
+
+  onSeeked(): void {
+    this.onCanPlay();
+    this.updateBuffered();
+  }
+
+  private updateBuffered(): void {
+    const ranges = this.video.buffered;
+    const time = this.video.currentTime;
+    let end = 0;
+    for (let i = 0; i < (ranges?.length ?? 0); i++) {
+      if (ranges.start(i) <= time + 0.5 && ranges.end(i) >= time) end = ranges.end(i);
+    }
+    this.bufferedEnd.set(end);
   }
 
   onTimeUpdate(): void {
+    if (this.scrubbing) return;
     const time = this.video.currentTime;
     this.time.set(time);
+    this.updateBuffered();
     this.loop.check(time);
   }
 
   onPlay(): void {
     // Played from somewhere else, as the iPhone's full screen player: the person goes on now.
     this.loop.cancelWait();
+    this.loadSettled.set(true);
     this.playing.set(true);
     this.failed.set(false);
     this.watchFrames();
@@ -400,15 +556,86 @@ export class PracticePlayer implements PlayerCommands {
   private reset(): void {
     this.stopWatchingFrames();
     this.time.set(0);
+    this.bufferedEnd.set(0);
     this.duration.set(0);
     this.playing.set(false);
     this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
-    // Another recording has other steps.
-    this.loopEnabled.set(false);
-    this.loopRange.set({ start: 0, end: 0 });
+    // A recording opens at normal speed with the sound on, with only its loop remembered.
+    this.scrubbing = false;
+    this.resumeAfterScrub = false;
+    this.loadSettled.set(false);
+    this.optionsOpen.set(false);
+    this.savedApplied = false;
+    this.soundChosen = false;
+    this.rate.set(NORMAL_PLAYBACK_RATE);
+    this.muted.set(false);
+    const id = this.videoId();
+    const saved = id ? this.store.get(id) : null;
+    this.loopEnabled.set(saved?.enabled ?? false);
+    this.rangeChosen.set(!!saved?.range);
+    this.loopRange.set(saved?.range ?? { start: 0, end: 0 });
+    this.loopPause.set(saved?.pauseSeconds ?? 0);
     this.syncLoop();
+  }
+
+  /**
+   * The options open for the first time: everything remembered about this recording applies, speed
+   * and sound too. After that what the person set stays, whatever the storage says.
+   */
+  private loadSaved(): void {
+    if (this.savedApplied) return;
+    this.savedApplied = true;
+    const id = this.videoId();
+    const saved = id ? this.store.get(id) : null;
+    if (!saved) return;
+    if (saved.range) {
+      this.rangeChosen.set(true);
+      this.loopRange.set(this.ready() ? fitLoop(saved.range, this.duration()) : saved.range);
+    }
+    this.loopEnabled.set(saved.enabled);
+    this.loopPause.set(saved.pauseSeconds);
+    this.rate.set(saved.rate);
+    if (!this.soundChosen) this.muted.set(saved.muted);
+    this.syncLoop();
+    if (this.ready()) {
+      this.applyRate();
+      this.video.muted = this.muted();
+    }
+  }
+
+  /**
+   * The loop and the pause are saved wherever they are changed. The speed and the sound only
+   * from the options: closed, what is stored for them stays.
+   */
+  private persist(): void {
+    const id = this.videoId();
+    if (!id) return;
+    // What the store has now, not what it had: another tab may have changed or dropped it.
+    const stored = this.store.get(id);
+    const range = this.loopRange();
+    const inOptions = this.optionsOpen();
+    const settings: SavedSettings = {
+      range: this.rangeChosen() && range.end > range.start ? range : null,
+      enabled: this.loopEnabled(),
+      pauseSeconds: this.loopPause(),
+      rate: inOptions ? this.rate() : (stored?.rate ?? NORMAL_PLAYBACK_RATE),
+      muted: inOptions ? this.muted() : (stored?.muted ?? false),
+    };
+    if (stored && settingsText(settings) === settingsText(stored)) return;
+    // Everything as a new recording has it: no record is worth keeping, or making.
+    if (
+      !settings.range &&
+      !settings.enabled &&
+      settings.pauseSeconds === 0 &&
+      settings.rate === NORMAL_PLAYBACK_RATE &&
+      !settings.muted
+    ) {
+      if (stored) this.store.forget(id);
+      return;
+    }
+    this.store.save(id, settings);
   }
 
   private syncLoop(): void {
@@ -457,6 +684,7 @@ export class PracticePlayer implements PlayerCommands {
       if (seconds !== null) this.frameSeconds.set(seconds);
     }
     this.lastFrame = frame;
+    if (this.scrubbing) return;
     this.time.set(frame.mediaTime);
     this.loop.check(frame.mediaTime);
   }
@@ -464,6 +692,10 @@ export class PracticePlayer implements PlayerCommands {
   private announce(text: string): void {
     this.announcement.set(text);
   }
+}
+
+function settingsText(settings: SavedSettings): string {
+  return JSON.stringify(settings);
 }
 
 /** The loop gets the <video> once it is there. */
