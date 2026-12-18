@@ -220,7 +220,8 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
-    if (drag.kind === 'track' && !drag.moved) this.seek.emit(drag.anchor);
+    // A tap on the part is a tap on the timeline: it goes there.
+    if ((drag.kind === 'track' || drag.kind === 'band') && !drag.moved) this.seek.emit(drag.anchor);
     else if (drag.moved && drag.kind !== 'scrub') this.rangeDone.emit('pointer');
   }
 

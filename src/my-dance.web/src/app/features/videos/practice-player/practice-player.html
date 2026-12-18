@@ -82,7 +82,7 @@
     [ready]="ready()"
     [bufferedEnd]="bufferedEnd()"
     [range]="loopRange()"
-    [showLoop]="loopEnabled()"
+    [showLoop]="loopEnabled() && rangeChosen()"
     [positionText]="positionText()"
     (seek)="seekTo($event)"
     (rangeChange)="onRangeChange($event)"

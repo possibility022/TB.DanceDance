@@ -425,14 +425,20 @@ describe('Timeline', () => {
       expect(lastChange().range).toEqual({ start: 4, end: 20 });
     });
 
-    it('says nothing for a press and release without moving, like a click', () => {
+    it('changes nothing for a press and release without moving on a handle', () => {
       pointer(handle('Loop start'), 'pointerdown', 40);
       pointer(timeline(), 'pointerup', 40);
-      pointer(band()!, 'pointerdown', 60);
-      pointer(timeline(), 'pointerup', 60);
       expect(rangeChange).not.toHaveBeenCalled();
       expect(rangeDone).not.toHaveBeenCalled();
       expect(seek).not.toHaveBeenCalled();
+    });
+
+    it('seeks for a tap on the part, and changes nothing else', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointerup', 60);
+      expect(seek).toHaveBeenCalledWith(6);
+      expect(rangeChange).not.toHaveBeenCalled();
+      expect(rangeDone).not.toHaveBeenCalled();
     });
 
     it('says nothing when the pointer comes back to where the edge was', () => {

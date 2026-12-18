@@ -159,6 +159,19 @@ describe('PracticePlayer', () => {
       expect(video.currentTime).toBe(7.5);
     });
 
+    it('draws no band for a loop on the whole recording, so taps reach the track', () => {
+      click('Options');
+      el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+      render();
+      expect(fixture.componentInstance.loopEnabled()).toBe(true);
+      expect(el.querySelector('.loop-part')).toBeNull();
+      mockTrack();
+      const track = el.querySelector<HTMLElement>('.track')!;
+      pointer(track, 'pointerdown', 150);
+      pointer(track, 'pointerup', 150);
+      expect(video.currentTime).toBe(15);
+    });
+
     it('chooses a part by dragging on the empty track, and clears it again', () => {
       mockTrack();
       const track = el.querySelector<HTMLElement>('.track')!;
