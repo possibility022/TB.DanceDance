@@ -156,8 +156,6 @@ export class PracticePlayer implements PlayerCommands {
     lazyMedia(() => this.video),
     (wait) => this.onLoopWait(wait),
   );
-  /** What was last read from or written to the store, to save only real changes. */
-  private storedText: string | null = null;
   private drag: LoopDrag | null = null;
   /** The range changed during the drag: a plain click on a handle changes nothing. */
   private dragMoved = false;
@@ -620,7 +618,6 @@ export class PracticePlayer implements PlayerCommands {
     this.muted.set(false);
     const id = this.videoId();
     const saved = id ? this.store.get(id) : null;
-    this.storedText = saved ? settingsText(saved) : null;
     this.loopEnabled.set(saved?.enabled ?? false);
     this.rangeChosen = !!saved?.range;
     this.loopRange.set(saved?.range ?? { start: 0, end: 0 });
@@ -638,7 +635,6 @@ export class PracticePlayer implements PlayerCommands {
     const id = this.videoId();
     const saved = id ? this.store.get(id) : null;
     if (!saved) return;
-    this.storedText = settingsText(saved);
     if (saved.range) {
       this.rangeChosen = true;
       this.loopRange.set(this.ready() ? fitLoop(saved.range, this.duration()) : saved.range);
@@ -667,8 +663,9 @@ export class PracticePlayer implements PlayerCommands {
       muted: this.muted(),
     };
     const text = settingsText(settings);
-    if (text === this.storedText) return;
-    this.storedText = text;
+    // What the store has now, not what it had: another tab may have changed or dropped it.
+    const stored = this.store.get(id);
+    if (stored && text === settingsText(stored)) return;
     this.store.save(id, settings);
   }
 

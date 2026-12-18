@@ -662,6 +662,17 @@ describe('PracticePlayer', () => {
     });
 
     describe('saving', () => {
+      it('writes again when another tab dropped what this one saved', () => {
+        openPlayer('plain');
+        click('Options');
+        click('Slower');
+        expect(store().get('plain')?.rate).toBe(0.95);
+        store().forget('plain');
+        click('Faster');
+        click('Slower');
+        expect(store().get('plain')?.rate).toBe(0.95);
+      });
+
       it('saves no range when only the switch, the pause or the speed changed', () => {
         openPlayer('plain');
         click('Options');
