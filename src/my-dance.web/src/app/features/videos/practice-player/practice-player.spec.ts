@@ -589,6 +589,38 @@ describe('PracticePlayer', () => {
         expect(save).not.toHaveBeenCalled();
       });
 
+      it('applies the saved settings only the first time the options open', () => {
+        click('Options');
+        click('Sound on');
+        click('Options');
+        expect(video.muted).toBe(false);
+        expect(fixture.componentInstance.rate()).toBe(0.5);
+        store().forget('v1');
+        click('Options');
+        click('Options');
+        expect(video.muted).toBe(false);
+      });
+
+      it('keeps a change made while the options were closed', () => {
+        seed('v1', { ...SAVED, muted: false });
+        openPlayer('v1');
+        click('Sound off');
+        click('Options');
+        expect(video.muted).toBe(true);
+        expect(button('Sound on')).toBeTruthy();
+      });
+
+      it('applies them again for the next recording', () => {
+        seed('v2');
+        fixture.componentRef.setInput('videoId', 'v2');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        click('Options');
+        expect(fixture.componentInstance.rate()).toBe(0.5);
+      });
+
       it('does nothing for a recording without saved settings', () => {
         openPlayer('fresh');
         click('Options');

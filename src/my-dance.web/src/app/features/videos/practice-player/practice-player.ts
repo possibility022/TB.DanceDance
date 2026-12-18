@@ -159,6 +159,10 @@ export class PracticePlayer implements PlayerCommands {
   /** What was last read from or written to the store, to save only real changes. */
   private storedText: string | null = null;
   private drag: LoopDrag | null = null;
+  /** The saved settings apply when the options open the first time for a recording, not again. */
+  private savedApplied = false;
+  /** The person chose the sound before the options opened: that wins over the saved one. */
+  private soundChosen = false;
   private frameRequest: number | null = null;
   private lastFrame: FrameReport | null = null;
   private bufferingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -262,6 +266,7 @@ export class PracticePlayer implements PlayerCommands {
   toggleMute(): void {
     this.video.muted = !this.video.muted;
     this.muted.set(this.video.muted);
+    this.soundChosen = true;
     this.persist();
   }
 
@@ -555,6 +560,8 @@ export class PracticePlayer implements PlayerCommands {
     this.lastFrame = null;
     // A recording opens at normal speed with the sound on, with only its loop remembered.
     this.optionsOpen.set(false);
+    this.savedApplied = false;
+    this.soundChosen = false;
     this.rate.set(NORMAL_PLAYBACK_RATE);
     this.muted.set(false);
     const id = this.videoId();
@@ -566,8 +573,13 @@ export class PracticePlayer implements PlayerCommands {
     this.syncLoop();
   }
 
-  /** The options open: everything remembered about this recording applies, speed and sound too. */
+  /**
+   * The options open for the first time: everything remembered about this recording applies, speed
+   * and sound too. After that what the person set stays, whatever the storage says.
+   */
   private loadSaved(): void {
+    if (this.savedApplied) return;
+    this.savedApplied = true;
     const id = this.videoId();
     const saved = id ? this.store.get(id) : null;
     if (!saved) return;
@@ -578,11 +590,11 @@ export class PracticePlayer implements PlayerCommands {
     this.loopEnabled.set(saved.enabled);
     this.loopPause.set(saved.pauseSeconds);
     this.rate.set(saved.rate);
-    this.muted.set(saved.muted);
+    if (!this.soundChosen) this.muted.set(saved.muted);
     this.syncLoop();
     if (this.ready()) {
       this.applyRate();
-      this.video.muted = saved.muted;
+      this.video.muted = this.muted();
     }
   }
 
