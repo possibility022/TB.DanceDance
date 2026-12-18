@@ -6,6 +6,7 @@ type FakeCommands = { [K in keyof PlayerCommands]: Mock<PlayerCommands[K]> };
 
 function fakeCommands(): FakeCommands {
   return {
+    optionsOpen: vi.fn(() => true),
     togglePlay: vi.fn(),
     stepFrames: vi.fn(),
     stepSeconds: vi.fn(),

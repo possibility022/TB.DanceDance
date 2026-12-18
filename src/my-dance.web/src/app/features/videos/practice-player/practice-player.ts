@@ -55,6 +55,8 @@ const BUFFERING_DELAY_MS = 300;
 /** Page Up and Page Down on the position slider. */
 const LONG_STEP_SECONDS = 10;
 
+let nextId = 0;
+
 /** iOS Safari can only show the <video> itself in full screen. */
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
@@ -101,6 +103,10 @@ export class PracticePlayer implements PlayerCommands {
   readonly frameSeconds = signal(DEFAULT_FRAME_SECONDS);
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
   readonly announcement = signal('');
+
+  /** The advanced controls: loop, speed and the shortcuts for them. Hidden until asked for. */
+  readonly optionsOpen = signal(false);
+  readonly optionsId = `practice-options-${nextId++}`;
 
   readonly loopEnabled = signal(false);
   /** The whole recording until a part is chosen. */
@@ -158,6 +164,11 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   // --- Commands ---
+
+  toggleOptions(): void {
+    this.optionsOpen.update((open) => !open);
+    this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
+  }
 
   togglePlay(): void {
     // Pause during the pause between repeats: the loop stops.
@@ -405,6 +416,7 @@ export class PracticePlayer implements PlayerCommands {
     this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
+    this.optionsOpen.set(false);
     // Another recording has other steps.
     this.loopEnabled.set(false);
     this.loopRange.set({ start: 0, end: 0 });

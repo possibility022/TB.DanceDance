@@ -98,17 +98,7 @@
       </p>
     </div>
 
-    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
-
     <div class="extras">
-      <app-tool-button
-        icon="loop"
-        label="Loop"
-        [shortcut]="shortcuts.loop"
-        [toggled]="loopEnabled()"
-        [unavailable]="!ready()"
-        (pressed)="toggleLoop()"
-      />
       <app-tool-button
         [icon]="muted() ? 'muted' : 'volume'"
         [label]="muted() ? 'Sound on' : 'Sound off'"
@@ -123,36 +113,56 @@
           (pressed)="toggleFullscreen()"
         />
       }
+      <app-tool-button
+        icon="settings"
+        label="Options"
+        [showLabel]="true"
+        [expanded]="optionsOpen()"
+        [controls]="optionsId"
+        (pressed)="toggleOptions()"
+      />
     </div>
   </div>
 </div>
 
-<app-loop-panel
-  class="loop-panel"
-  [enabled]="loopEnabled()"
-  [range]="loopRange()"
-  [available]="ready()"
-  [pauseSeconds]="loopPause()"
-  (enabledChange)="setLoopEnabled($event)"
-  (startChange)="setLoopStartAt($event)"
-  (endChange)="setLoopEndAt($event)"
-  (markStart)="markLoopStart()"
-  (markEnd)="markLoopEnd()"
-  (pauseChange)="setLoopPause($event)"
-/>
-
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
 
-<details class="shortcuts">
-  <summary>Keyboard shortcuts</summary>
-  <dl>
-    @for (item of shortcutList; track item.text) {
-      <div>
-        <dt>{{ item.text }}</dt>
-        <dd>
-          <kbd>{{ item.keys }}</kbd>
-        </dd>
-      </div>
-    }
-  </dl>
-</details>
+<section class="options" [id]="optionsId" aria-label="Practice options" [hidden]="!optionsOpen()">
+  <app-loop-panel
+    [enabled]="loopEnabled()"
+    [range]="loopRange()"
+    [available]="ready()"
+    [pauseSeconds]="loopPause()"
+    (enabledChange)="setLoopEnabled($event)"
+    (startChange)="setLoopStartAt($event)"
+    (endChange)="setLoopEndAt($event)"
+    (markStart)="markLoopStart()"
+    (markEnd)="markLoopEnd()"
+    (pauseChange)="setLoopPause($event)"
+  />
+
+  <div class="speed-row">
+    <span class="speed-label" aria-hidden="true">Speed</span>
+    <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
+  </div>
+
+  <details class="shortcuts">
+    <summary>Keyboard shortcuts</summary>
+    <p class="shortcuts-note">Speed and loop keys work only while Options is open.</p>
+    <dl>
+      @for (item of shortcutList; track item.text) {
+        <div>
+          <dt>
+            {{ item.text }}
+            @if (item.optionsOnly) {
+              <span class="options-only">(Options)</span>
+            }
+          </dt>
+          <dd>
+            <kbd>{{ item.keys }}</kbd>
+          </dd>
+        </div>
+      }
+    </dl>
+  </details>
+</section>

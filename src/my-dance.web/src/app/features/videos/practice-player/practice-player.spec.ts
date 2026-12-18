@@ -170,6 +170,7 @@ describe('PracticePlayer', () => {
   });
 
   describe('speed', () => {
+    beforeEach(() => click('Options'));
     const select = () => el.querySelector<HTMLSelectElement>('select[aria-label="Speed"]')!;
 
     it('starts at normal speed and keeps the pitch', () => {
@@ -235,7 +236,7 @@ describe('PracticePlayer', () => {
   });
 
   describe('loop', () => {
-    const loopButton = () => button('Loop');
+    beforeEach(() => click('Options'));
     const switchBox = () => el.querySelector<HTMLInputElement>('input[role="switch"]')!;
     const play = () => {
       void video.play();
@@ -243,7 +244,7 @@ describe('PracticePlayer', () => {
     };
 
     it('is off at first and covers the whole recording', () => {
-      expect(loopButton().getAttribute('aria-pressed')).toBe('false');
+      expect(String(switchBox().checked)).toBe('false');
       expect(switchBox().checked).toBe(false);
       expect(el.querySelector('.loop-part')).toBeNull();
       const fields = el.querySelectorAll<HTMLInputElement>('app-loop-panel input[type="text"]');
@@ -255,7 +256,7 @@ describe('PracticePlayer', () => {
       press('[');
       timeUpdate(8);
       press(']');
-      expect(loopButton().getAttribute('aria-pressed')).toBe('true');
+      expect(String(switchBox().checked)).toBe('true');
       expect(switchBox().checked).toBe(true);
       play();
       timeUpdate(6);
@@ -267,9 +268,9 @@ describe('PracticePlayer', () => {
 
     it('shows the part on the position slider', () => {
       timeUpdate(5);
-      click('Start at current time ([)');
+      click('Start here');
       timeUpdate(10);
-      click('End at current time (])');
+      click('End here');
       const part = el.querySelector<HTMLElement>('.loop-part')!;
       expect(part.style.left).toBe('25%');
       expect(part.style.width).toBe('25%');
@@ -306,7 +307,7 @@ describe('PracticePlayer', () => {
       timeUpdate(4);
       press('[');
       press('l');
-      expect(loopButton().getAttribute('aria-pressed')).toBe('false');
+      expect(String(switchBox().checked)).toBe('false');
       expect(el.querySelector('[aria-live="polite"]')?.textContent).toContain('Loop off');
       play();
       timeUpdate(19.99);
@@ -316,17 +317,17 @@ describe('PracticePlayer', () => {
     it('turns on and off with the switch', () => {
       switchBox().click();
       render();
-      expect(loopButton().getAttribute('aria-pressed')).toBe('true');
+      expect(String(switchBox().checked)).toBe('true');
       switchBox().click();
       render();
-      expect(loopButton().getAttribute('aria-pressed')).toBe('false');
+      expect(String(switchBox().checked)).toBe('false');
     });
 
     it('is off again for the next recording', () => {
       press('l');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
       render();
-      expect(loopButton().getAttribute('aria-pressed')).toBe('false');
+      expect(String(switchBox().checked)).toBe('false');
     });
 
     describe('with a pause between repeats', () => {

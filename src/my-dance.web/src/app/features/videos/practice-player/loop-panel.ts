@@ -30,7 +30,7 @@ let nextId = 0;
       <div class="times">
         <app-time-field
           label="Loop start"
-          [buttonLabel]="'Start at current time (' + shortcuts.loopStart + ')'"
+          [buttonLabel]="'Start here'"
           [value]="range().start"
           [playheadUsable]="available()"
           (changed)="startChange.emit($event)"
@@ -38,7 +38,7 @@ let nextId = 0;
         />
         <app-time-field
           label="Loop end"
-          [buttonLabel]="'End at current time (' + shortcuts.loopEnd + ')'"
+          [buttonLabel]="'End here'"
           [value]="range().end"
           [playheadUsable]="available()"
           (changed)="endChange.emit($event)"

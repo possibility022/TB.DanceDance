@@ -19,6 +19,8 @@ import { Icon, IconName } from '../icon/icon';
       [attr.aria-label]="showLabel() ? null : label()"
       [attr.aria-disabled]="unavailable() ? 'true' : null"
       [attr.aria-pressed]="toggled()"
+      [attr.aria-expanded]="expanded()"
+      [attr.aria-controls]="controls()"
       (click)="press()"
     >
       <app-icon [name]="icon()" />
@@ -52,7 +54,8 @@ import { Icon, IconName } from '../icon/icon';
     .tool:not([aria-disabled]):hover {
       background: var(--bulma-background-hover);
     }
-    .tool[aria-pressed='true'] {
+    .tool[aria-pressed='true'],
+    .tool[aria-expanded='true'] {
       background: var(--bulma-link-light);
       color: var(--bulma-link-dark);
     }
@@ -84,6 +87,10 @@ export class ToolButton {
   readonly unavailable = input(false);
   /** For a button that turns something on and off; null for one that does something. */
   readonly toggled = input<boolean | null>(null);
+  /** For a button that opens and closes something; null for one that does not. */
+  readonly expanded = input<boolean | null>(null);
+  /** The id of what `expanded` opens. */
+  readonly controls = input<string | null>(null);
   readonly pressed = output<void>();
 
   readonly tooltip = computed(() =>

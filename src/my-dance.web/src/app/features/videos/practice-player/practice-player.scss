@@ -160,8 +160,35 @@
   color: var(--bulma-text);
 }
 
-.loop-panel {
+.options {
   margin-top: 0.75rem;
+  padding: 0 0.5rem;
+}
+
+.options[hidden] {
+  display: none;
+}
+
+.speed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.speed-label {
+  font-size: 0.8125rem;
+}
+
+.shortcuts-note {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.options-only {
+  font-size: 0.75rem;
+  color: var(--bulma-text);
 }
 
 .shortcuts {
@@ -216,8 +243,8 @@
   display: none;
 }
 
-:host(:fullscreen) .loop-panel {
-  padding: 0 0.5rem 0.5rem;
+:host(:fullscreen) .options {
+  padding-bottom: 0.5rem;
 }
 
 @media (max-width: 479px) {
