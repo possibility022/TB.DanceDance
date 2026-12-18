@@ -55,6 +55,30 @@ export function setLoopEnd(range: LoopRange, time: number, duration: number): Lo
   return { start: Math.min(start, Math.max(0, end - MIN_LOOP_SECONDS)), end };
 }
 
+/** Slides the whole range by `delta` seconds, keeping its length, and stops at either end. */
+export function moveLoop(range: LoopRange, delta: number, duration: number): LoopRange {
+  const length = usable(duration);
+  const fitted = fitLoop(range, length);
+  if (!Number.isFinite(delta)) return fitted;
+  const size = fitted.end - fitted.start;
+  const start = clamp(fitted.start + delta, 0, Math.max(0, length - size));
+  return { start, end: start + size };
+}
+
+/** The quick loop around the playhead: how long it is, in seconds. */
+export const QUICK_LOOP_SECONDS = 5;
+
+/**
+ * `seconds` from `time` on. Near the end of the recording the part starts earlier instead of
+ * getting shorter.
+ */
+export function loopFrom(time: number, seconds: number, duration: number): LoopRange {
+  const length = usable(duration);
+  const size = clamp(seconds, MIN_LOOP_SECONDS, Math.max(MIN_LOOP_SECONDS, length));
+  const start = clamp(Number.isFinite(time) ? time : 0, 0, Math.max(0, length - size));
+  return fitLoop({ start, end: start + size }, length);
+}
+
 /** Keeps a range inside a recording of `duration` seconds, for example after it has loaded. */
 export function fitLoop(range: LoopRange, duration: number): LoopRange {
   const length = usable(duration);

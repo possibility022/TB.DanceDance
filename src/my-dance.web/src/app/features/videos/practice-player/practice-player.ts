@@ -35,6 +35,8 @@ import {
   clampPause,
   fitLoop,
   fullRange,
+  loopFrom,
+  QUICK_LOOP_SECONDS,
   setLoopEnd,
   setLoopStart,
 } from '../../../shared/playback/practice-loop';
@@ -296,6 +298,15 @@ export class PracticePlayer implements PlayerCommands {
   /** Plays the next repeat now instead of at the end of the countdown. */
   skipWait(): void {
     this.loop.skipWait();
+  }
+
+  /** A quick loop around the playhead: the next few seconds. */
+  loopNext(): void {
+    if (!this.ready()) return;
+    this.loop.cancelWait();
+    this.loopRange.set(loopFrom(this.video.currentTime, QUICK_LOOP_SECONDS, this.duration()));
+    this.setLoopEnabled(true);
+    this.announce(`Loop on. ${this.loopText()}`);
   }
 
   markLoopStart(): void {
