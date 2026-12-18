@@ -7,8 +7,6 @@
   position: relative;
 }
 
-/* Same placeholder as the video cards: visible behind the poster or the first frame until either
-   loads, so there is no black flash before the metadata is in. */
 .video {
   display: block;
   width: 100%;
@@ -40,9 +38,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.overlay.is-waiting {
+.overlay.is-waiting,
+.overlay.is-loading {
   background: transparent;
   pointer-events: none;
+}
+
+.overlay.is-loading {
+  background: hsl(0 0% 0% / 0.35);
 }
 
 .spinner {

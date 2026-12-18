@@ -432,6 +432,18 @@ describe('PracticePlayer', () => {
     });
   });
 
+  describe('loading', () => {
+    it('says Loading until the length is known, then stops', () => {
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob9'));
+      render();
+      const status = el.querySelector('.is-loading[role="status"]');
+      expect(status?.textContent).toContain('Loading');
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      expect(el.querySelector('.is-loading')).toBeNull();
+    });
+  });
+
   describe('accessibility', () => {
     it('names every control', () => {
       const controls = el.querySelectorAll<HTMLElement>('button, input, select');

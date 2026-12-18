@@ -39,6 +39,11 @@
       <p>We couldn’t play this recording.</p>
       <button type="button" class="button is-small" (click)="retry()">Try again</button>
     </div>
+  } @else if (!ready()) {
+    <div class="overlay is-loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Loading</span>
+    </div>
   } @else if (buffering()) {
     <div class="overlay is-waiting" role="status">
       <span class="spinner" aria-hidden="true"></span>
