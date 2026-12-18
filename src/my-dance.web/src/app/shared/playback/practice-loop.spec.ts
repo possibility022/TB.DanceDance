@@ -17,6 +17,7 @@ import {
   setLoopEnd,
   setLoopStart,
   shouldRestart,
+  isLongEnough,
 } from './practice-loop';
 
 /** Behaves like a <video> as far as the loop can tell. */
@@ -424,5 +425,13 @@ describe('LoopRunner with a pause', () => {
     runner.dispose();
     vi.advanceTimersByTime(5000);
     expect(media.play).not.toHaveBeenCalled();
+  });
+});
+
+describe('isLongEnough', () => {
+  it('accepts 0.1 s however the difference rounds', () => {
+    expect(isLongEnough(7.9, 8)).toBe(true);
+    expect(isLongEnough(0, 0.1)).toBe(true);
+    expect(isLongEnough(0, 0.09)).toBe(false);
   });
 });

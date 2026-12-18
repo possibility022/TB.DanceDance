@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { clampRate } from './playback-rate';
-import { LoopRange, MIN_LOOP_SECONDS, clampPause } from './practice-loop';
+import { LoopRange, clampPause, isLongEnough } from './practice-loop';
 
 const STORAGE_KEY = 'practicePlayer.settings.v1';
 /** The recordings remembered; the least recently changed ones go first. */
@@ -99,7 +99,7 @@ function isEntry(value: unknown): value is Entry {
     isFiniteNumber(e['start']) &&
     isFiniteNumber(e['end']) &&
     e['start'] >= 0 &&
-    e['end'] - e['start'] >= MIN_LOOP_SECONDS;
+    isLongEnough(e['start'], e['end']);
   return (
     (noRange || range) &&
     typeof e['enabled'] === 'boolean' &&

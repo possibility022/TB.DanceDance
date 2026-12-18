@@ -24,6 +24,11 @@ describe('LoopStore', () => {
     expect(store.get('a')).toBeNull();
   });
 
+  it('keeps a part of 0.1 s that rounding makes a hair shorter', () => {
+    store.save('a', { ...LOOP, range: { start: 7.9, end: 8 } });
+    expect(store.get('a')?.range).toEqual({ start: 7.9, end: 8 });
+  });
+
   it('gives back what was saved, per recording', () => {
     store.save('a', LOOP);
     store.save('b', { ...LOOP, enabled: false });

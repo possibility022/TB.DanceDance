@@ -999,9 +999,7 @@ describe('PracticePlayer', () => {
         expect(fixture.componentInstance.loopRange().end).toBe(20);
       });
 
-      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
-      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
-      it.fails('does not let the start pass the end', () => {
+      it('does not let the start pass the end', () => {
         for (let i = 0; i < 6; i++) press('ArrowRight', { shiftKey: true }, handle('Loop start'));
         const { start, end } = fixture.componentInstance.loopRange();
         expect(end).toBe(8);
@@ -1009,9 +1007,7 @@ describe('PracticePlayer', () => {
         expect(end - start).toBeGreaterThan(0.09);
       });
 
-      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
-      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
-      it.fails('does not let the end pass the start', () => {
+      it('does not let the end pass the start', () => {
         for (let i = 0; i < 6; i++) press('ArrowLeft', { shiftKey: true }, handle('Loop end'));
         const { start, end } = fixture.componentInstance.loopRange();
         expect(start).toBe(4);
@@ -1119,9 +1115,7 @@ describe('PracticePlayer', () => {
         expect(range().end).toBe(20);
       });
 
-      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
-      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
-      it.fails('does not let the start cross the end', () => {
+      it('does not let the start cross the end', () => {
         const start = handle('Loop start');
         pointer(start, 'pointerdown', 40);
         pointer(start, 'pointermove', 150);
@@ -1132,9 +1126,7 @@ describe('PracticePlayer', () => {
         expect(store().get('v1')?.range?.end).toBe(8);
       });
 
-      // Known bug (see the report): MIN_LOOP_SECONDS is compared with a difference such as
-      // 8 - 7.9 = 0.0999..., so the other edge jumps. Change `it.fails` to `it` once fixed.
-      it.fails('does not let the end cross the start', () => {
+      it('does not let the end cross the start', () => {
         const end = handle('Loop end');
         pointer(end, 'pointerdown', 80);
         pointer(end, 'pointermove', 10);
