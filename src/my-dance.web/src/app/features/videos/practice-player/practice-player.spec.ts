@@ -662,6 +662,30 @@ describe('PracticePlayer', () => {
     });
 
     describe('saving', () => {
+      it('saves no range when only the switch, the pause or the speed changed', () => {
+        openPlayer('plain');
+        click('Options');
+        el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
+        render();
+        expect(store().get('plain')).toEqual(
+          expect.objectContaining({ range: null, enabled: true }),
+        );
+        click('Slower');
+        expect(store().get('plain')?.range).toBeNull();
+      });
+
+      it('saves the range once a part is chosen, and keeps a remembered one', () => {
+        openPlayer('plain');
+        click('Options');
+        click('Loop next 5 s');
+        expect(store().get('plain')?.range).toEqual({ start: 0, end: 5 });
+        seed('kept', { ...SAVED, enabled: false });
+        openPlayer('kept');
+        click('Options');
+        click('Slower');
+        expect(store().get('kept')?.range).toEqual({ start: 4, end: 8 });
+      });
+
       it('does not save what changes while the options are closed', () => {
         seed('v1', { ...SAVED, muted: false });
         openPlayer('v1');

@@ -163,6 +163,8 @@ export class PracticePlayer implements PlayerCommands {
   private dragMoved = false;
   /** The saved settings apply when the options open the first time for a recording, not again. */
   private savedApplied = false;
+  /** A part was chosen or remembered; otherwise the loop is the whole recording and saves no range. */
+  private rangeChosen = false;
   /** The person chose the sound before the options opened: that wins over the saved one. */
   private soundChosen = false;
   private frameRequest: number | null = null;
@@ -305,6 +307,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.loop.cancelWait();
     this.loopRange.set(setLoopStart(this.loopRange(), time, this.duration()));
+    this.rangeChosen = true;
     this.setLoopEnabled(true);
   }
 
@@ -312,6 +315,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!this.ready()) return;
     this.loop.cancelWait();
     this.loopRange.set(setLoopEnd(this.loopRange(), time, this.duration()));
+    this.rangeChosen = true;
     this.setLoopEnabled(true);
   }
 
@@ -330,6 +334,7 @@ export class PracticePlayer implements PlayerCommands {
   loopNext(): void {
     if (!this.ready()) return;
     this.loop.cancelWait();
+    this.rangeChosen = true;
     this.loopRange.set(loopFrom(this.video.currentTime, QUICK_LOOP_SECONDS, this.duration()));
     this.setLoopEnabled(true);
     this.announce(`Loop on. ${this.loopText()}`);
@@ -373,6 +378,7 @@ export class PracticePlayer implements PlayerCommands {
     const range = this.loopRange();
     if (next.start === range.start && next.end === range.end) return false;
     this.loopRange.set(next);
+    this.rangeChosen = true;
     this.syncLoop();
     this.showFrameAt(frameAt);
     return true;
@@ -616,6 +622,7 @@ export class PracticePlayer implements PlayerCommands {
     const saved = id ? this.store.get(id) : null;
     this.storedText = saved ? settingsText(saved) : null;
     this.loopEnabled.set(saved?.enabled ?? false);
+    this.rangeChosen = !!saved?.range;
     this.loopRange.set(saved?.range ?? { start: 0, end: 0 });
     this.loopPause.set(saved?.pauseSeconds ?? 0);
     this.syncLoop();
@@ -633,6 +640,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!saved) return;
     this.storedText = settingsText(saved);
     if (saved.range) {
+      this.rangeChosen = true;
       this.loopRange.set(this.ready() ? fitLoop(saved.range, this.duration()) : saved.range);
     }
     this.loopEnabled.set(saved.enabled);
@@ -652,7 +660,7 @@ export class PracticePlayer implements PlayerCommands {
     if (!id || !this.optionsOpen()) return;
     const range = this.loopRange();
     const settings: SavedSettings = {
-      range: range.end > range.start ? range : null,
+      range: this.rangeChosen && range.end > range.start ? range : null,
       enabled: this.loopEnabled(),
       pauseSeconds: this.loopPause(),
       rate: this.rate(),
