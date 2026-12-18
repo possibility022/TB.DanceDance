@@ -551,7 +551,6 @@ describe('PracticePlayer', () => {
     };
     const store = () => TestBed.inject(LoopStore);
     const section = () => el.querySelector<HTMLElement>('section.options')!;
-    const strip = () => el.querySelector<HTMLElement>('.track')!;
     const band = () => el.querySelector<HTMLElement>('.loop-part');
     const handle = (part: 'Loop start' | 'Loop end') =>
       el.querySelector<HTMLElement>(`[role="slider"][aria-label="${part}"]`)!;
@@ -1462,6 +1461,867 @@ describe('PracticePlayer', () => {
         pointer(band()!, 'pointerdown', 60);
         pointer(band()!, 'pointermove', 80);
         expect(el.querySelector('.is-countdown')).toBeNull();
+      });
+    });
+  });
+
+  describe('the reworked controls', () => {
+    const SAVED: SavedSettings = {
+      range: { start: 4, end: 8 },
+      enabled: true,
+      pauseSeconds: 2,
+      rate: 0.5,
+      muted: true,
+    };
+    const store = () => TestBed.inject(LoopStore);
+    const state = () => fixture.componentInstance;
+    const live = () => el.querySelector('[aria-live="polite"]')?.textContent;
+    const unavailable = (name: string) => button(name).getAttribute('aria-disabled') === 'true';
+    const clearButton = () =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Clear loop');
+    const openPlayer = (videoId: string | null, saved?: SavedSettings) => {
+      fixture.destroy();
+      if (saved && videoId) store().save(videoId, saved);
+      fixture = TestBed.createComponent(PracticePlayer);
+      fixture.componentRef.setInput('src', SRC);
+      fixture.componentRef.setInput('videoId', videoId);
+      render();
+      el = fixture.nativeElement;
+      video = el.querySelector('video')!;
+      media = fakeMedia(video);
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+    };
+    /** A new recording whose length is not known yet. */
+    const unload = () => {
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'unloaded'));
+      render();
+    };
+    const setBuffered = (ranges: [number, number][]) =>
+      Object.defineProperty(video, 'buffered', {
+        configurable: true,
+        get: () => ({
+          length: ranges.length,
+          start: (i: number) => ranges[i][0],
+          end: (i: number) => ranges[i][1],
+        }),
+      });
+
+    describe('before the length is known', () => {
+      beforeEach(() => unload());
+
+      it('shows Loading over the picture and no other overlay', () => {
+        expect(el.querySelector('.overlay.is-loading[role="status"]')?.textContent).toContain(
+          'Loading',
+        );
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+      });
+
+      it('marks the dock as loading and disables the timeline', () => {
+        expect(el.querySelector('.dock')!.classList.contains('is-loading')).toBe(true);
+        expect(el.querySelector('.timeline')!.classList.contains('is-disabled')).toBe(true);
+        expect(thumb().getAttribute('aria-disabled')).toBe('true');
+        expect(thumb().tabIndex).toBe(-1);
+      });
+
+      it('makes the steps unavailable, though they can still be focused', () => {
+        for (const name of [
+          'Back 5 seconds',
+          'Back to start',
+          'One frame back',
+          'One frame forward',
+          'Forward 5 seconds',
+        ]) {
+          expect(unavailable(name), name).toBe(true);
+          expect(button(name).disabled, name).toBe(false);
+        }
+      });
+
+      it('does not step or seek', () => {
+        click('Forward 5 seconds');
+        click('Back 5 seconds');
+        click('One frame forward');
+        press('ArrowRight');
+        press('End');
+        expect(video.currentTime).toBe(0);
+        expect(state().time()).toBe(0);
+      });
+
+      it('cannot turn the loop on, from the keys or the panel', () => {
+        press('l');
+        press('[');
+        press(']');
+        expect(state().loopEnabled()).toBe(false);
+        click('Options');
+        expect(el.querySelector('fieldset')!.disabled).toBe(true);
+      });
+
+      it('still opens the options and turns the sound off', () => {
+        click('Options');
+        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+        click('Sound off');
+        expect(video.muted).toBe(true);
+      });
+
+      it('takes the Loading away, and enables the controls, when the length arrives', () => {
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        expect(el.querySelector('.overlay.is-loading')).toBeNull();
+        expect(el.querySelector('.dock')!.classList.contains('is-loading')).toBe(false);
+        expect(unavailable('Back 5 seconds')).toBe(false);
+        expect(thumb().tabIndex).toBe(0);
+      });
+
+      it('says there is a problem instead of Loading when the recording fails', () => {
+        video.dispatchEvent(new Event('error'));
+        render();
+        expect(el.querySelector('[role="alert"]')).not.toBeNull();
+        expect(el.querySelector('.overlay.is-loading')).toBeNull();
+      });
+
+      it('shows Loading again after Try again, and then the picture', () => {
+        video.dispatchEvent(new Event('error'));
+        render();
+        click('Try again');
+        expect(media.load).toHaveBeenCalledTimes(1);
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+        expect(el.querySelector('.overlay.is-loading')).not.toBeNull();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        expect(el.querySelector('.overlay')).toBeNull();
+      });
+
+      it('keeps the loop it had when Try again reports no length yet', () => {
+        openPlayer('v1', SAVED);
+        video.dispatchEvent(new Event('error'));
+        render();
+        click('Try again');
+        expect(state().loopRange()).toEqual({ start: 4, end: 8 });
+      });
+    });
+
+    describe('when the recording failed after it had loaded', () => {
+      beforeEach(() => {
+        video.dispatchEvent(new Event('error'));
+        render();
+      });
+
+      it('shows the problem and not Loading', () => {
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain('couldn’t play');
+        expect(el.querySelector('.overlay.is-loading')).toBeNull();
+      });
+
+      it('keeps the controls working', () => {
+        timeUpdate(10);
+        click('Back 5 seconds');
+        expect(video.currentTime).toBe(5);
+        press('[');
+        expect(state().loopEnabled()).toBe(true);
+        click('Options');
+        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+      });
+
+      it('goes away when the video plays', () => {
+        video.dispatchEvent(new Event('play'));
+        render();
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+      });
+    });
+
+    describe('Clear loop', () => {
+      it('is not there without a loop', () => {
+        expect(clearButton()).toBeUndefined();
+      });
+
+      it('appears when a part is chosen, with a name', () => {
+        timeUpdate(4);
+        press('[');
+        expect(clearButton()).toBeDefined();
+        expect(clearButton()!.disabled).toBe(false);
+      });
+
+      it('stays when the loop is off but a part is still chosen', () => {
+        timeUpdate(4);
+        press('[');
+        press('l');
+        expect(state().loopEnabled()).toBe(false);
+        expect(clearButton()).toBeDefined();
+      });
+
+      it('is there for a loop that is on without a chosen part, as when the switch is turned on', () => {
+        press('l');
+        expect(state().loopEnabled()).toBe(true);
+        expect(state().rangeChosen()).toBe(false);
+        expect(clearButton()).toBeDefined();
+      });
+
+      it('turns the loop off, forgets the part and shows the whole recording', () => {
+        timeUpdate(4);
+        press('[');
+        timeUpdate(9);
+        press(']');
+        click('Clear loop');
+        expect(state().loopEnabled()).toBe(false);
+        expect(state().rangeChosen()).toBe(false);
+        expect(state().loopRange()).toEqual({ start: 0, end: 20 });
+        expect(el.querySelector('.loop-part')).toBeNull();
+        expect(el.querySelectorAll('.loop-handle')).toHaveLength(0);
+        expect(clearButton()).toBeUndefined();
+        expect(live()).toBe('Loop cleared');
+      });
+
+      it('lets the video play on past the old end', () => {
+        timeUpdate(4);
+        press('[');
+        timeUpdate(8);
+        press(']');
+        click('Clear loop');
+        void video.play();
+        timeUpdate(15);
+        expect(video.currentTime).toBe(15);
+      });
+
+      it('goes back to Back to start for the bar', () => {
+        timeUpdate(4);
+        press('[');
+        timeUpdate(9);
+        press(']');
+        expect(el.querySelector('[aria-label="Back to start of loop"]')).not.toBeNull();
+        click('Clear loop');
+        expect(el.querySelector('[aria-label="Back to start of loop"]')).toBeNull();
+        timeUpdate(7);
+        click('Back to start');
+        expect(video.currentTime).toBe(0);
+      });
+
+      it('ends a countdown', () => {
+        vi.useFakeTimers();
+        timeUpdate(4);
+        press('[');
+        timeUpdate(8);
+        press(']');
+        click('Options');
+        setPause(3);
+        void video.play();
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        click('Clear loop');
+        expect(el.querySelector('.is-countdown')).toBeNull();
+        media.play.mockClear();
+        vi.advanceTimersByTime(5000);
+        expect(media.play).not.toHaveBeenCalled();
+      });
+
+      it('is stored as off and without a part, also with the options closed', () => {
+        openPlayer('v1', SAVED);
+        expect(clearButton()).toBeDefined();
+        click('Clear loop');
+        expect(store().get('v1')).toEqual({
+          range: null,
+          enabled: false,
+          pauseSeconds: 2,
+          rate: 0.5,
+          muted: true,
+        });
+      });
+
+      it('is stored as off and without a part, with the options open', () => {
+        openPlayer('v1', SAVED);
+        click('Options');
+        click('Clear loop');
+        expect(store().get('v1')).toMatchObject({ range: null, enabled: false });
+      });
+
+      it('comes back with the part chosen the next time', () => {
+        openPlayer('v1', SAVED);
+        click('Clear loop');
+        openPlayer('v1');
+        expect(state().loopEnabled()).toBe(false);
+        expect(state().rangeChosen()).toBe(false);
+        expect(state().loopRange()).toEqual({ start: 0, end: 20 });
+        expect(clearButton()).toBeUndefined();
+      });
+
+      it('writes nothing for a recording that was never touched', () => {
+        openPlayer('plain');
+        const save = vi.spyOn(store(), 'save');
+        press('m');
+        press('f');
+        timeUpdate(5);
+        expect(save).not.toHaveBeenCalled();
+        expect(store().get('plain')).toBeNull();
+      });
+    });
+
+    describe('the nudge buttons', () => {
+      beforeEach(() => {
+        openPlayer('v1', SAVED);
+        click('Options');
+      });
+      const range = () => state().loopRange();
+
+      it.each([
+        ['Loop start −1 s', { start: 3, end: 8 }],
+        ['Loop start −0.1 s', { start: 3.9, end: 8 }],
+        ['Loop start +0.1 s', { start: 4.1, end: 8 }],
+        ['Loop start +1 s', { start: 5, end: 8 }],
+        ['Loop end −1 s', { start: 4, end: 7 }],
+        ['Loop end −0.1 s', { start: 4, end: 7.9 }],
+        ['Loop end +0.1 s', { start: 4, end: 8.1 }],
+        ['Loop end +1 s', { start: 4, end: 9 }],
+      ])('%s moves the edge', (name, expected) => {
+        click(name);
+        expect(range().start).toBeCloseTo(expected.start, 10);
+        expect(range().end).toBeCloseTo(expected.end, 10);
+      });
+
+      it('shows the frame at the edge that moved and stops playback', () => {
+        void video.play();
+        click('Loop end +1 s');
+        expect(media.pause).toHaveBeenCalled();
+        expect(video.currentTime).toBe(9);
+        click('Loop start −1 s');
+        expect(video.currentTime).toBe(3);
+      });
+
+      it('saves each move', () => {
+        click('Loop start +1 s');
+        expect(store().get('v1')?.range).toEqual({ start: 5, end: 8 });
+        click('Loop end +1 s');
+        expect(store().get('v1')?.range).toEqual({ start: 5, end: 9 });
+      });
+
+      it('stops the start at 0 and the end at the end of the recording', () => {
+        click('Loop start −1 s');
+        click('Loop start −1 s');
+        click('Loop start −1 s');
+        click('Loop start −1 s');
+        click('Loop start −1 s');
+        expect(range().start).toBe(0);
+        for (let i = 0; i < 14; i++) click('Loop end +1 s');
+        expect(range().end).toBe(20);
+      });
+
+      it('does nothing at the limit: no jump, no save', () => {
+        for (let i = 0; i < 4; i++) click('Loop start −1 s');
+        expect(range().start).toBe(0);
+        video.currentTime = 11;
+        const save = vi.spyOn(store(), 'save');
+        click('Loop start −1 s');
+        click('Loop start −0.1 s');
+        expect(save).not.toHaveBeenCalled();
+        expect(video.currentTime).toBe(11);
+      });
+
+      it('does not let the start pass the end', () => {
+        for (let i = 0; i < 6; i++) click('Loop start +1 s');
+        expect(range().end).toBe(8);
+        expect(range().start).toBeCloseTo(7.9, 10);
+      });
+
+      it('does not let the end pass the start', () => {
+        for (let i = 0; i < 6; i++) click('Loop end −1 s');
+        expect(range().start).toBe(4);
+        expect(range().end).toBeCloseTo(4.1, 10);
+      });
+
+      it('chooses a part when there was none, and turns the loop on', () => {
+        openPlayer('fresh');
+        click('Options');
+        expect(state().rangeChosen()).toBe(false);
+        click('Loop start +1 s');
+        expect(range()).toEqual({ start: 1, end: 20 });
+        expect(state().rangeChosen()).toBe(true);
+        expect(state().loopEnabled()).toBe(true);
+        expect(store().get('fresh')).toMatchObject({
+          enabled: true,
+          range: { start: 1, end: 20 },
+        });
+      });
+
+      it('does not choose a part for a nudge that moves nothing', () => {
+        openPlayer('fresh');
+        click('Options');
+        click('Loop start −1 s');
+        click('Loop end +1 s');
+        expect(state().rangeChosen()).toBe(false);
+        expect(state().loopEnabled()).toBe(false);
+        expect(store().get('fresh')).toBeNull();
+      });
+
+      it('shows the new place in the typed fields and on the timeline', () => {
+        click('Loop start +1 s');
+        const fields = el.querySelectorAll<HTMLInputElement>('app-loop-panel input[type="text"]');
+        expect([...fields].map((f) => f.value)).toEqual(['0:05.00', '0:08.00']);
+        expect(handle('Loop start').getAttribute('aria-valuenow')).toBe('5.00');
+      });
+
+      const handle = (part: string) =>
+        el.querySelector<HTMLElement>(`[role="slider"][aria-label="${part}"]`)!;
+    });
+
+    describe('the pause stepper', () => {
+      beforeEach(() => {
+        openPlayer('v1');
+        click('Options');
+      });
+
+      it('starts at 0 s, which cannot go lower', () => {
+        expect(pauseText()).toBe('0 s');
+        expect(unavailable('Shorter pause')).toBe(true);
+        expect(unavailable('Longer pause')).toBe(false);
+        click('Shorter pause');
+        expect(pauseText()).toBe('0 s');
+        expect(state().loopPause()).toBe(0);
+      });
+
+      it('goes up and down one second at a time', () => {
+        click('Longer pause');
+        click('Longer pause');
+        expect(pauseText()).toBe('2 s');
+        click('Shorter pause');
+        expect(pauseText()).toBe('1 s');
+        expect(unavailable('Shorter pause')).toBe(false);
+      });
+
+      it('stops at 10 s', () => {
+        for (let i = 0; i < 15; i++) click('Longer pause');
+        expect(pauseText()).toBe('10 s');
+        expect(state().loopPause()).toBe(10);
+        expect(unavailable('Longer pause')).toBe(true);
+        expect(unavailable('Shorter pause')).toBe(false);
+      });
+
+      it('is a group with a name, and the readout is an output', () => {
+        const group = el.querySelector<HTMLElement>('.stepper')!;
+        expect(group.getAttribute('role')).toBe('group');
+        expect(
+          el.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
+        ).toContain('Pause between repeats');
+        expect(el.querySelector('output.pause-value')).not.toBeNull();
+      });
+
+      it('is saved, and shown again the next time', () => {
+        click('Longer pause');
+        click('Longer pause');
+        click('Longer pause');
+        expect(store().get('v1')?.pauseSeconds).toBe(3);
+        openPlayer('v1');
+        expect(pauseText()).toBe('3 s');
+        expect(state().loopPause()).toBe(3);
+      });
+
+      it('does not save a click that changes nothing', () => {
+        const save = vi.spyOn(store(), 'save');
+        click('Shorter pause');
+        expect(save).not.toHaveBeenCalled();
+      });
+
+      it('makes the loop wait that long', () => {
+        vi.useFakeTimers();
+        setPause(2);
+        timeUpdate(4);
+        press('[');
+        timeUpdate(8);
+        press(']');
+        void video.play();
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')?.textContent).toContain('Next repeat in 2 s');
+      });
+    });
+
+    describe('the speed card', () => {
+      beforeEach(() => click('Options'));
+      const pressed = (name: string) => button(name).getAttribute('aria-pressed');
+
+      it('shows the speed large, and marks the matching preset as pressed', () => {
+        expect(speedText()).toBe('1x');
+        expect(pressed('Speed 1x')).toBe('true');
+        for (const name of ['Speed 0.25x', 'Speed 0.5x', 'Speed 0.75x', 'Speed 1.5x', 'Speed 2x']) {
+          expect(pressed(name), name).toBe('false');
+        }
+      });
+
+      it('moves the mark and the readout with a preset', () => {
+        click('Speed 0.75x');
+        expect(speedText()).toBe('0.75x');
+        expect(pressed('Speed 0.75x')).toBe('true');
+        expect(pressed('Speed 1x')).toBe('false');
+        expect(video.playbackRate).toBe(0.75);
+        expect(state().rate()).toBe(0.75);
+      });
+
+      it('marks no preset for a speed between them', () => {
+        click('Speed 0.5x');
+        click('Faster');
+        expect(speedText()).toBe('0.55x');
+        expect(el.querySelectorAll('.presets [aria-pressed="true"]')).toHaveLength(0);
+      });
+
+      it('names the presets by speed, in a group', () => {
+        const names = [...el.querySelectorAll('.presets button')].map((b) =>
+          b.getAttribute('aria-label'),
+        );
+        expect(names).toEqual([
+          'Speed 0.25x',
+          'Speed 0.5x',
+          'Speed 0.75x',
+          'Speed 1x',
+          'Speed 1.5x',
+          'Speed 2x',
+        ]);
+        expect(el.querySelector('.presets')!.getAttribute('aria-label')).toBe('Common speeds');
+      });
+
+      it('resets to normal, and the reset is unavailable at normal', () => {
+        expect(unavailable('Reset speed')).toBe(true);
+        click('Reset speed');
+        expect(state().rate()).toBe(1);
+        click('Speed 2x');
+        expect(unavailable('Reset speed')).toBe(false);
+        click('Reset speed');
+        expect(state().rate()).toBe(1);
+        expect(speedText()).toBe('1x');
+        expect(pressed('Speed 1x')).toBe('true');
+        expect(unavailable('Reset speed')).toBe(true);
+      });
+
+      it('follows the keys', () => {
+        press('+');
+        expect(speedText()).toBe('1.05x');
+        press('r');
+        expect(pressed('Speed 1x')).toBe('true');
+      });
+
+      it('makes Slower and Faster unavailable at the limits', () => {
+        click('Speed 0.25x');
+        expect(unavailable('Slower')).toBe(true);
+        click('Slower');
+        expect(state().rate()).toBe(0.25);
+        click('Speed 2x');
+        expect(unavailable('Faster')).toBe(true);
+      });
+    });
+
+    describe('the keys with the options closed', () => {
+      it('[ and ] mark the start and the end of the loop', () => {
+        timeUpdate(4);
+        const open = press('[');
+        expect(open.defaultPrevented).toBe(true);
+        timeUpdate(9);
+        press(']');
+        expect(state().loopRange()).toEqual({ start: 4, end: 9 });
+        expect(state().loopEnabled()).toBe(true);
+        expect(state().rangeChosen()).toBe(true);
+        expect(live()).toBe('Loop on. From 0:04.00 to 0:09.00');
+      });
+
+      it('l turns the loop on and off', () => {
+        const event = press('l');
+        expect(event.defaultPrevented).toBe(true);
+        expect(state().loopEnabled()).toBe(true);
+        press('L');
+        expect(state().loopEnabled()).toBe(false);
+      });
+
+      it('show the loop on the timeline though the options are closed', () => {
+        timeUpdate(4);
+        press('[');
+        expect(el.querySelector('.loop-part')).not.toBeNull();
+        expect(el.querySelectorAll('.loop-handle')).toHaveLength(2);
+      });
+
+      it.each(['-', '+', '=', '_', 'r'])('%s is left alone, and changes no speed', (key) => {
+        const event = press(key);
+        expect(event.defaultPrevented).toBe(false);
+        expect(state().rate()).toBe(1);
+        expect(video.playbackRate).toBe(1);
+      });
+
+      it('the speed keys work once the options are open', () => {
+        click('Options');
+        expect(press('-').defaultPrevented).toBe(true);
+        expect(state().rate()).toBe(0.95);
+        click('Options');
+        expect(press('-').defaultPrevented).toBe(false);
+        expect(state().rate()).toBe(0.95);
+      });
+    });
+
+    describe('the buttons of the bar', () => {
+      it('go five seconds back and forward', () => {
+        timeUpdate(12);
+        click('Back 5 seconds');
+        expect(video.currentTime).toBe(7);
+        click('Forward 5 seconds');
+        expect(video.currentTime).toBe(12);
+        expect(state().time()).toBe(12);
+      });
+
+      it('stop at the start and at the end of the recording', () => {
+        timeUpdate(3);
+        click('Back 5 seconds');
+        expect(video.currentTime).toBe(0);
+        click('Back 5 seconds');
+        expect(video.currentTime).toBe(0);
+        timeUpdate(18);
+        click('Forward 5 seconds');
+        expect(video.currentTime).toBe(20);
+        click('Forward 5 seconds');
+        expect(video.currentTime).toBe(20);
+      });
+
+      it('go back to the start of the loop when there is a part, and say so', () => {
+        expect(button('Back to start')).toBeTruthy();
+        timeUpdate(6);
+        press('[');
+        timeUpdate(12);
+        press(']');
+        timeUpdate(10);
+        expect(button('Back to start of loop')).toBeTruthy();
+        click('Back to start of loop');
+        expect(video.currentTime).toBe(6);
+      });
+
+      it('go back to the start of the recording when the loop is off or has no part', () => {
+        timeUpdate(6);
+        press('[');
+        timeUpdate(12);
+        press(']');
+        press('l');
+        expect(button('Back to start')).toBeTruthy();
+        timeUpdate(10);
+        click('Back to start');
+        expect(video.currentTime).toBe(0);
+        press('l');
+        expect(button('Back to start of loop')).toBeTruthy();
+      });
+
+      it('step one frame at a time and pause', () => {
+        timeUpdate(5);
+        void video.play();
+        click('One frame forward');
+        expect(media.pause).toHaveBeenCalled();
+        // The frame steps go to the middle of a frame, as in the steps above.
+        expect(video.currentTime).toBeCloseTo(151.5 / 30, 4);
+        click('One frame back');
+        expect(video.currentTime).toBeCloseTo(150.5 / 30, 4);
+      });
+
+      it('end a countdown when one of them moves the position', () => {
+        vi.useFakeTimers();
+        timeUpdate(4);
+        press('[');
+        timeUpdate(8);
+        press(']');
+        click('Options');
+        setPause(3);
+        void video.play();
+        timeUpdate(8);
+        click('Back 5 seconds');
+        expect(el.querySelector('.is-countdown')).toBeNull();
+      });
+    });
+
+    describe('the Options panel', () => {
+      const section = () => el.querySelector<HTMLElement>('section.options')!;
+
+      it('is hidden until Options is pressed, and the player says so', () => {
+        expect(section().hidden).toBe(true);
+        expect(el.classList.contains('has-options')).toBe(false);
+        click('Options');
+        expect(section().hidden).toBe(false);
+        expect(el.classList.contains('has-options')).toBe(true);
+        click('Options');
+        expect(section().hidden).toBe(true);
+        expect(el.classList.contains('has-options')).toBe(false);
+      });
+
+      it('has the Options button with aria-expanded and aria-controls', () => {
+        expect(button('Options').getAttribute('aria-expanded')).toBe('false');
+        expect(button('Options').getAttribute('aria-controls')).toBe(section().id);
+        click('Options');
+        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+      });
+
+      it('has the cards Part, Repeat, Speed and Shortcuts, each named by its heading', () => {
+        const cards = [...section().querySelectorAll<HTMLElement>('app-option-card')];
+        const titles = cards.map((c) => c.querySelector('h2')?.textContent?.trim());
+        expect(titles).toEqual(['Part', 'Repeat', 'Speed', 'Shortcuts']);
+        for (const card of cards) {
+          expect(card.getAttribute('role')).toBe('group');
+          expect(card.querySelector(`#${card.getAttribute('aria-labelledby')}`)).toBe(
+            card.querySelector('h2'),
+          );
+        }
+      });
+
+      it('holds the part, the pause, the speed and the shortcuts', () => {
+        expect(section().querySelector('input[role="switch"]')).not.toBeNull();
+        expect(section().querySelector('output.pause-value')).not.toBeNull();
+        expect(section().querySelector('app-speed-control')).not.toBeNull();
+        expect(section().querySelector('app-shortcut-list details')).not.toBeNull();
+      });
+
+      it('has the part cards without a button to take a time from the playhead', () => {
+        expect(section().querySelectorAll('app-time-field')).toHaveLength(2);
+        expect(section().querySelectorAll('app-time-field button')).toHaveLength(0);
+      });
+
+      it('keeps the timeline, the bar and the Options button outside of it', () => {
+        expect(section().querySelector('app-timeline')).toBeNull();
+        expect(section().contains(button('Options'))).toBe(false);
+        expect(el.querySelector('.dock app-timeline')).not.toBeNull();
+        expect(el.querySelector('.dock .bar')).not.toBeNull();
+      });
+    });
+
+    describe('what is saved with the options closed', () => {
+      beforeEach(() => openPlayer('v1', { ...SAVED, enabled: false }));
+
+      it('saves a loop change, and keeps the stored speed and sound', () => {
+        press('l');
+        expect(store().get('v1')).toEqual(SAVED);
+        timeUpdate(10);
+        press(']');
+        expect(store().get('v1')).toEqual({ ...SAVED, range: { start: 4, end: 10 } });
+      });
+
+      it('does not save the sound chosen meanwhile, nor write it with a later loop change', () => {
+        openPlayer('v1', { ...SAVED, enabled: false, muted: false });
+        press('m');
+        expect(state().muted()).toBe(true);
+        expect(store().get('v1')?.muted).toBe(false);
+        press('l');
+        expect(store().get('v1')?.muted).toBe(false);
+        expect(store().get('v1')?.enabled).toBe(true);
+      });
+
+      it('does not save a speed that the video reports by itself', () => {
+        video.playbackRate = 1.5;
+        video.dispatchEvent(new Event('ratechange'));
+        press('l');
+        expect(store().get('v1')?.rate).toBe(0.5);
+      });
+
+      it('saves a dragged part', () => {
+        timeUpdate(1);
+        const track = el.querySelector<HTMLElement>('.track')!;
+        mockTrack();
+        pointer(track, 'pointerdown', 100);
+        pointer(track, 'pointermove', 160);
+        pointer(track, 'pointerup', 160);
+        expect(store().get('v1')).toEqual({ ...SAVED, range: { start: 10, end: 16 } });
+      });
+
+      it('saves the speed and the sound, with the loop, once the options are open', () => {
+        click('Options');
+        click('Speed 1.5x');
+        expect(store().get('v1')).toMatchObject({ rate: 1.5, muted: true });
+        click('Sound on');
+        expect(store().get('v1')?.muted).toBe(false);
+      });
+    });
+
+    describe('the sound chosen before the options open', () => {
+      it('wins over the saved sound, while the saved speed applies', () => {
+        openPlayer('v1', { ...SAVED, muted: false });
+        press('m');
+        expect(video.muted).toBe(true);
+        click('Options');
+        expect(state().muted()).toBe(true);
+        expect(video.muted).toBe(true);
+        expect(state().rate()).toBe(0.5);
+        expect(video.playbackRate).toBe(0.5);
+      });
+
+      it('wins the other way round too', () => {
+        openPlayer('v1', { ...SAVED, muted: true });
+        press('m');
+        press('m');
+        click('Options');
+        expect(video.muted).toBe(false);
+      });
+
+      it('is what the options then save', () => {
+        openPlayer('v1', { ...SAVED, muted: false });
+        press('m');
+        click('Options');
+        click('Speed 2x');
+        expect(store().get('v1')).toMatchObject({ muted: true, rate: 2 });
+      });
+
+      it('does not apply when nothing was chosen: the saved sound comes', () => {
+        openPlayer('v1', { ...SAVED, muted: true });
+        expect(video.muted).toBe(false);
+        click('Options');
+        expect(video.muted).toBe(true);
+      });
+
+      it('is forgotten for the next recording', () => {
+        openPlayer('v1', { ...SAVED, muted: false });
+        press('m');
+        store().save('v2', { ...SAVED, muted: false, rate: 1.25 });
+        fixture.componentRef.setInput('videoId', 'v2');
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+        click('Options');
+        expect(state().muted()).toBe(false);
+        expect(state().rate()).toBe(1.25);
+      });
+    });
+
+    describe('what is loaded', () => {
+      const bufferedWidth = () => el.querySelector<HTMLElement>('.buffered')!.style.width;
+
+      it('is nothing at first', () => {
+        expect(state().bufferedEnd()).toBe(0);
+        expect(bufferedWidth()).toBe('0%');
+      });
+
+      it('is the end of the loaded range around the playhead, from the progress event', () => {
+        setBuffered([
+          [0, 3],
+          [4, 12],
+        ]);
+        video.currentTime = 5;
+        video.dispatchEvent(new Event('progress'));
+        render();
+        expect(state().bufferedEnd()).toBe(12);
+        expect(bufferedWidth()).toBe('60%');
+      });
+
+      it('takes a range that begins just after the playhead, as the next frames are close', () => {
+        setBuffered([[5.4, 9]]);
+        video.currentTime = 5;
+        video.dispatchEvent(new Event('progress'));
+        expect(state().bufferedEnd()).toBe(9);
+      });
+
+      it('ignores a range that is far ahead of or behind the playhead', () => {
+        setBuffered([[8, 15]]);
+        video.currentTime = 5;
+        video.dispatchEvent(new Event('progress'));
+        expect(state().bufferedEnd()).toBe(0);
+        setBuffered([[0, 4]]);
+        video.dispatchEvent(new Event('progress'));
+        expect(state().bufferedEnd()).toBe(0);
+      });
+
+      it('is nothing when nothing is loaded', () => {
+        setBuffered([]);
+        video.dispatchEvent(new Event('progress'));
+        expect(state().bufferedEnd()).toBe(0);
+      });
+
+      it('starts again for the next recording', () => {
+        setBuffered([[0, 12]]);
+        video.dispatchEvent(new Event('progress'));
+        expect(state().bufferedEnd()).toBe(12);
+        unload();
+        expect(state().bufferedEnd()).toBe(0);
       });
     });
   });
