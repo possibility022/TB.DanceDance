@@ -2584,6 +2584,20 @@ describe('PracticePlayer', () => {
       expect(document.activeElement).toBe(button('Play'));
     });
 
+    it('does not act on a held Escape, but does not let it through either', () => {
+      click('Options');
+      click('Keyboard shortcuts');
+      expect(press('Escape', { repeat: true }, pop()).defaultPrevented).toBe(true);
+      expect(pop().hidden).toBe(false);
+      press('Escape', {}, pop());
+      expect(opened()).toBe(true);
+      expect(press('Escape', { repeat: true }).defaultPrevented).toBe(true);
+      expect(opened()).toBe(true);
+      press('Escape');
+      expect(opened()).toBe(false);
+      expect(press('Escape', { repeat: true }).defaultPrevented).toBe(false);
+    });
+
     it('does nothing with Escape when nothing is open', () => {
       expect(press('Escape').defaultPrevented).toBe(false);
     });

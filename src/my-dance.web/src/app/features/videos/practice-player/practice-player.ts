@@ -468,6 +468,8 @@ export class PracticePlayer implements PlayerCommands {
   private onEscape(event: KeyboardEvent): boolean {
     if (event.defaultPrevented || event.isComposing || this.doc.fullscreenElement) return false;
     if (focusKind(event.target) === 'text') return false;
+    // A held key must not close the list and then the options in one go: it is used, not acted on.
+    if (event.repeat) return this.shortcutsOpen() || this.optionsOpen();
     const inside = (id: string) =>
       !!(event.target instanceof Node && this.doc.getElementById(id)?.contains(event.target));
     if (this.shortcutsOpen()) {
