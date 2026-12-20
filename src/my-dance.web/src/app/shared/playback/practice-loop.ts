@@ -37,6 +37,26 @@ export function isUsableDuration(duration: number): boolean {
   return Number.isFinite(duration) && duration >= MIN_LOOP_SECONDS;
 }
 
+/** The part taken when none is chosen: this much before the position and this much after it. */
+export const DEFAULT_LOOP_BEFORE_SECONDS = 5;
+export const DEFAULT_LOOP_AFTER_SECONDS = 10;
+
+/**
+ * A part from 5 s before `time` to 10 s after it. At the start or the end of the recording it is
+ * moved to keep its length, and a recording shorter than that is taken whole.
+ */
+export function defaultLoop(time: number, duration: number): LoopRange {
+  const length = usable(duration);
+  const span = DEFAULT_LOOP_BEFORE_SECONDS + DEFAULT_LOOP_AFTER_SECONDS;
+  if (length <= span) return { start: 0, end: length };
+  const start = clamp(
+    (Number.isFinite(time) ? time : 0) - DEFAULT_LOOP_BEFORE_SECONDS,
+    0,
+    length - span,
+  );
+  return { start, end: start + span };
+}
+
 /** The whole recording. */
 export function fullRange(duration: number): LoopRange {
   return { start: 0, end: usable(duration) };

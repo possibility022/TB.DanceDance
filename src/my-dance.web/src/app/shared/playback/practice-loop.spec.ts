@@ -7,6 +7,7 @@ import {
   MAX_LOOP_PAUSE_SECONDS,
   MIN_LOOP_SECONDS,
   clampPause,
+  defaultLoop,
   fitLoop,
   fullRange,
   isUsableDuration,
@@ -42,6 +43,31 @@ describe('isUsableDuration', () => {
     [42, true],
   ])('%s is %s', (duration, expected) => {
     expect(isUsableDuration(duration)).toBe(expected);
+  });
+});
+
+describe('defaultLoop', () => {
+  it('takes 5 s before the position to 10 s after it', () => {
+    expect(defaultLoop(40, 126)).toEqual({ start: 35, end: 50 });
+  });
+
+  it('keeps its length near the start of the recording', () => {
+    expect(defaultLoop(2, 126)).toEqual({ start: 0, end: 15 });
+    expect(defaultLoop(0, 126)).toEqual({ start: 0, end: 15 });
+  });
+
+  it('keeps its length near the end of the recording', () => {
+    expect(defaultLoop(124, 126)).toEqual({ start: 111, end: 126 });
+    expect(defaultLoop(126, 126)).toEqual({ start: 111, end: 126 });
+  });
+
+  it('takes a recording of 15 s or less whole', () => {
+    expect(defaultLoop(3, 12)).toEqual({ start: 0, end: 12 });
+    expect(defaultLoop(0, 15)).toEqual({ start: 0, end: 15 });
+  });
+
+  it('starts at 0 for a position that is not a number', () => {
+    expect(defaultLoop(NaN, 100)).toEqual({ start: 0, end: 15 });
   });
 });
 
