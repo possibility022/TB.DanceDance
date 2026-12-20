@@ -66,6 +66,8 @@ export class VideoPlayer {
   readonly canLoadMoreComments = signal(false);
   private currentCommentsPage = 0;
   private readonly videoId = signal<string | null>(null);
+  /** The practice options are open: only the header and the player stay, so nothing pulls the page away. */
+  readonly focusMode = signal(false);
 
   readonly siblings = signal<readonly VideoInformation[]>([]);
   readonly posterUrl = computed(() => this.info()?.thumbnailUrl ?? null);

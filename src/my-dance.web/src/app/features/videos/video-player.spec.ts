@@ -273,9 +273,9 @@ describe('VideoPlayer', () => {
     afterEach(() => vi.restoreAllMocks());
 
     const deleteButton = (fixture: ComponentFixture<VideoPlayer>) =>
-      fixture.nativeElement.querySelector('button[aria-label="Delete recording"]') as
-        | HTMLButtonElement
-        | null;
+      fixture.nativeElement.querySelector(
+        'button[aria-label="Delete recording"]',
+      ) as HTMLButtonElement | null;
 
     it('shows the Delete button when the user owns the recording', () => {
       const { fixture } = createFixture({ video: { ...CONVERTED, isOwner: true } });
@@ -323,6 +323,62 @@ describe('VideoPlayer', () => {
       expect(deleteVideo).toHaveBeenCalledWith('vid1');
       expect(navigate).not.toHaveBeenCalled();
       expect(component.deleting()).toBe(false);
+    });
+  });
+
+  describe('focus mode with the practice options open', () => {
+    const below = (el: HTMLElement) => el.querySelector<HTMLElement>('.below')!;
+    const setOptions = (fixture: ComponentFixture<VideoPlayer>, open: boolean) => {
+      fixture.debugElement
+        .query((d) => d.name === 'app-practice-player')
+        .triggerEventHandler('optionsOpenChange', open);
+      fixture.detectChanges();
+    };
+
+    it('hides the siblings, the tabs and the comments, and keeps the header and the player', () => {
+      const { fixture } = createFixture({
+        groupId: 'g1',
+        getVideosForGroup: vi.fn(() =>
+          of({ items: [{ ...CONVERTED, blobId: 'b2', videoId: 'v2' }] }),
+        ),
+      });
+      const el: HTMLElement = fixture.nativeElement;
+      expect(below(el).hidden).toBe(false);
+      setOptions(fixture, true);
+      expect(below(el).hidden).toBe(true);
+      expect(below(el).querySelector('app-video-list')).not.toBeNull();
+      expect(below(el).querySelector('app-comments-section')).not.toBeNull();
+      expect(below(el).querySelector('[role="tablist"]')).not.toBeNull();
+      expect(el.querySelector('h1')?.hidden).toBe(false);
+      expect(el.querySelector('app-practice-player')).not.toBeNull();
+      expect(getComputedStyle(below(el)).display).toBe('none');
+    });
+
+    it('hides the comments when there are no siblings, and brings everything back', () => {
+      const { fixture } = createFixture({});
+      const el: HTMLElement = fixture.nativeElement;
+      setOptions(fixture, true);
+      expect(below(el).hidden).toBe(true);
+      expect(below(el).querySelector('app-comments-section')).not.toBeNull();
+      setOptions(fixture, false);
+      expect(below(el).hidden).toBe(false);
+    });
+
+    it('keeps the loaded comments and the tab when it comes back', () => {
+      const { fixture } = createFixture({
+        groupId: 'g1',
+        getVideosForGroup: vi.fn(() =>
+          of({ items: [{ ...CONVERTED, blobId: 'b2', videoId: 'v2' }] }),
+        ),
+      });
+      const el: HTMLElement = fixture.nativeElement;
+      fixture.componentInstance.setTab('comments');
+      fixture.detectChanges();
+      const section = below(el).querySelector('app-comments-section');
+      setOptions(fixture, true);
+      setOptions(fixture, false);
+      expect(below(el).querySelector('app-comments-section')).toBe(section);
+      expect(fixture.componentInstance.activeTab()).toBe('comments');
     });
   });
 
@@ -382,7 +438,9 @@ describe('VideoPlayer', () => {
     });
 
     it('hides load more once every comment has been loaded', () => {
-      const getCommentsForVideo = vi.fn(() => of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }));
+      const getCommentsForVideo = vi.fn(() =>
+        of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }),
+      );
       const { component } = createFixture({ getCommentsForVideo });
       expect(component.canLoadMoreComments()).toBe(false);
     });
@@ -411,7 +469,9 @@ describe('VideoPlayer', () => {
     });
 
     it('loadMoreComments is a no-op while already loading or when there is nothing more to load', () => {
-      const getCommentsForVideo = vi.fn(() => of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }));
+      const getCommentsForVideo = vi.fn(() =>
+        of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }),
+      );
       const { component } = createFixture({ getCommentsForVideo });
 
       expect(getCommentsForVideo).toHaveBeenCalledTimes(1);
