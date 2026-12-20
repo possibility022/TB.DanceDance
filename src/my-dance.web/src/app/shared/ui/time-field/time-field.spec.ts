@@ -72,28 +72,9 @@ describe('TimeField', () => {
       expect(atPlayhead).toHaveBeenCalledTimes(1);
     });
 
-    it('is left out with showButton off, and the field still works', () => {
-      set('showButton', false);
-      expect(button()).toBeNull();
-      expect(field()).not.toBeNull();
-      type('1:05');
-      expect(changed).toHaveBeenCalledWith(65);
-    });
-
-    it('comes back when showButton is on again', () => {
-      set('showButton', false);
-      set('showButton', true);
-      expect(button()).not.toBeNull();
-    });
-
     it('is disabled while the playhead cannot be used', () => {
       set('playheadUsable', false);
       expect(button()!.disabled).toBe(true);
-    });
-
-    it('keeps the label of the field when the button is gone', () => {
-      set('showButton', false);
-      expect(fixture.nativeElement.querySelector('label').textContent).toBe('Start');
     });
   });
 });

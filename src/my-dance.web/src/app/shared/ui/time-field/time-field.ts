@@ -35,16 +35,14 @@ let nextId = 0;
     @if (invalid()) {
       <p class="error" role="alert" [id]="id + '-error'">Type a time such as 1:23.5</p>
     }
-    @if (showButton()) {
-      <button
-        type="button"
-        class="button is-small is-fullwidth"
-        [disabled]="!playheadUsable()"
-        (click)="atPlayhead.emit()"
-      >
-        {{ buttonText() }}
-      </button>
-    }
+    <button
+      type="button"
+      class="button is-small is-fullwidth"
+      [disabled]="!playheadUsable()"
+      (click)="atPlayhead.emit()"
+    >
+      {{ buttonText() }}
+    </button>
   `,
   styles: `
     :host {
@@ -81,8 +79,6 @@ export class TimeField {
   readonly label = input.required<string>();
   readonly value = input.required<number>();
   readonly playheadUsable = input(true);
-  /** False for a field without the button that takes the time from the playhead. */
-  readonly showButton = input(true);
   /** The button that takes the time from the playhead. */
   readonly buttonLabel = input('');
   readonly changed = output<number>();
