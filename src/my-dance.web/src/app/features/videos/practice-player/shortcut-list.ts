@@ -1,14 +1,25 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { SHORTCUT_LIST } from './player-shortcuts';
 
-/** The keys of the player, folded away until asked for. */
+/** The keys of the player, folded away until asked for, or flat. */
 @Component({
   selector: 'app-shortcut-list',
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <details class="shortcuts">
-      <summary>Keyboard shortcuts</summary>
+    @if (folded()) {
+      <details class="shortcuts">
+        <summary>Keyboard shortcuts</summary>
+        <ng-container *ngTemplateOutlet="body" />
+      </details>
+    } @else {
+      <div class="shortcuts">
+        <ng-container *ngTemplateOutlet="body" />
+      </div>
+    }
+    <ng-template #body>
       <p class="is-size-7 mt-2">Speed keys work only while Options is open.</p>
       <dl>
         @for (item of list; track item.text) {
@@ -25,7 +36,7 @@ import { SHORTCUT_LIST } from './player-shortcuts';
           </div>
         }
       </dl>
-    </details>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -55,4 +66,6 @@ import { SHORTCUT_LIST } from './player-shortcuts';
 })
 export class ShortcutList {
   readonly list = SHORTCUT_LIST;
+  /** Folded away in a summary, or shown flat, as in a popover of its own. */
+  readonly folded = input(true);
 }

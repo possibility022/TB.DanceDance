@@ -72,9 +72,6 @@
   <app-option-card title="Speed">
     <app-speed-control [rate]="rate()" (rateChange)="setRate($event)" />
   </app-option-card>
-  <app-option-card title="Shortcuts">
-    <app-shortcut-list />
-  </app-option-card>
 </section>
 
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
@@ -154,6 +151,15 @@
 
     <div class="extras">
       <app-tool-button
+        class="help"
+        icon="help"
+        label="Keyboard shortcuts"
+        popup="dialog"
+        [expanded]="shortcutsOpen()"
+        [controls]="shortcutsId"
+        (pressed)="toggleShortcuts()"
+      />
+      <app-tool-button
         [icon]="muted() ? 'muted' : 'volume'"
         [label]="muted() ? 'Sound on' : 'Sound off'"
         [shortcut]="shortcuts.mute"
@@ -176,5 +182,15 @@
         (pressed)="toggleOptions()"
       />
     </div>
+  </div>
+  <div
+    class="shortcuts-pop"
+    role="dialog"
+    aria-label="Keyboard shortcuts"
+    tabindex="-1"
+    [id]="shortcutsId"
+    [hidden]="!shortcutsOpen()"
+  >
+    <app-shortcut-list [folded]="false" />
   </div>
 </div>

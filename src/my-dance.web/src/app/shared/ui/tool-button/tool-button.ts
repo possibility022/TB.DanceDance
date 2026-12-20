@@ -21,6 +21,7 @@ import { Icon, IconName } from '../icon/icon';
       [attr.aria-pressed]="toggled()"
       [attr.aria-expanded]="expanded()"
       [attr.aria-controls]="controls()"
+      [attr.aria-haspopup]="popup()"
       (click)="press()"
     >
       <app-icon [name]="icon()" />
@@ -89,6 +90,8 @@ export class ToolButton {
   readonly toggled = input<boolean | null>(null);
   /** For a button that opens and closes something; null for one that does not. */
   readonly expanded = input<boolean | null>(null);
+  /** The kind of popup the button opens, for `aria-haspopup`; null for none. */
+  readonly popup = input<string | null>(null);
   /** The id of what `expanded` opens. */
   readonly controls = input<string | null>(null);
   readonly pressed = output<void>();

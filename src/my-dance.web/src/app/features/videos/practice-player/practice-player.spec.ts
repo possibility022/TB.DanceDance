@@ -2327,10 +2327,10 @@ describe('PracticePlayer', () => {
         expect(button('Options').getAttribute('aria-expanded')).toBe('true');
       });
 
-      it('has the cards Part, Repeat, Speed and Shortcuts, each named by its heading', () => {
+      it('has the cards Part, Repeat and Speed, each named by its heading', () => {
         const cards = [...section().querySelectorAll<HTMLElement>('app-option-card')];
         const titles = cards.map((c) => c.querySelector('h2')?.textContent?.trim());
-        expect(titles).toEqual(['Part', 'Repeat', 'Speed', 'Shortcuts']);
+        expect(titles).toEqual(['Part', 'Repeat', 'Speed']);
         for (const card of cards) {
           expect(card.getAttribute('role')).toBe('group');
           expect(card.querySelector(`#${card.getAttribute('aria-labelledby')}`)).toBe(
@@ -2339,11 +2339,11 @@ describe('PracticePlayer', () => {
         }
       });
 
-      it('holds the part, the pause, the speed and the shortcuts', () => {
+      it('holds the part, the pause and the speed, and not the shortcuts', () => {
         expect(section().querySelector('input[role="switch"]')).not.toBeNull();
         expect(section().querySelector('output.pause-value')).not.toBeNull();
         expect(section().querySelector('app-speed-control')).not.toBeNull();
-        expect(section().querySelector('app-shortcut-list details')).not.toBeNull();
+        expect(section().querySelector('app-shortcut-list')).toBeNull();
       });
 
       it('has the part card with readouts and no typed fields', () => {
@@ -2510,9 +2510,128 @@ describe('PracticePlayer', () => {
     });
   });
 
-  it('lists the keyboard shortcuts', () => {
-    const list = el.querySelector('details.shortcuts')!;
-    expect(list.querySelector('summary')?.textContent).toContain('Keyboard shortcuts');
+  describe('the list of keys and Escape', () => {
+    const help = () => button('Keyboard shortcuts');
+    const pop = () => el.querySelector<HTMLElement>('.shortcuts-pop')!;
+    const opened = () => fixture.componentInstance.optionsOpen();
+
+    it('has a button for it, with the popup attributes, and the list hidden', () => {
+      expect(help().getAttribute('aria-haspopup')).toBe('dialog');
+      expect(help().getAttribute('aria-expanded')).toBe('false');
+      expect(help().getAttribute('aria-controls')).toBe(pop().id);
+      expect(pop().hidden).toBe(true);
+      expect(pop().getAttribute('role')).toBe('dialog');
+    });
+
+    it('opens the list flat, with the note and the Options tags, and moves into it', () => {
+      click('Keyboard shortcuts');
+      expect(pop().hidden).toBe(false);
+      expect(help().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(pop());
+      expect(pop().querySelector('details')).toBeNull();
+      expect(pop().textContent).toContain('Speed keys work only while Options is open.');
+      expect(pop().textContent).toContain('Close the options / this list');
+      expect(pop().textContent).toContain('(Options)');
+    });
+
+    it('closes with Escape and gives the focus back to its button', () => {
+      click('Keyboard shortcuts');
+      const event = press('Escape', {}, pop());
+      expect(event.defaultPrevented).toBe(true);
+      expect(pop().hidden).toBe(true);
+      expect(document.activeElement).toBe(help());
+    });
+
+    it('closes before the options do', () => {
+      click('Options');
+      click('Keyboard shortcuts');
+      press('Escape', {}, pop());
+      expect(opened()).toBe(true);
+      press('Escape');
+      expect(opened()).toBe(false);
+    });
+
+    it('closes by a click outside it, but not by a click inside it', () => {
+      click('Keyboard shortcuts');
+      pop().click();
+      render();
+      expect(pop().hidden).toBe(false);
+      document.body.click();
+      render();
+      expect(pop().hidden).toBe(true);
+    });
+
+    it('closes with its own button', () => {
+      click('Keyboard shortcuts');
+      click('Keyboard shortcuts');
+      expect(pop().hidden).toBe(true);
+    });
+
+    it('closes the options with Escape and puts the focus on the Options button', () => {
+      click('Options');
+      button('Longer pause').focus();
+      press('Escape', {}, button('Longer pause'));
+      expect(opened()).toBe(false);
+      expect(document.activeElement).toBe(button('Options'));
+    });
+
+    it('closes the options with Escape on the page, leaving the focus where it is', () => {
+      click('Options');
+      button('Play').focus();
+      press('Escape', {}, button('Play'));
+      expect(opened()).toBe(false);
+      expect(document.activeElement).toBe(button('Play'));
+    });
+
+    it('does nothing with Escape when nothing is open', () => {
+      expect(press('Escape').defaultPrevented).toBe(false);
+    });
+
+    it('leaves Escape to a text field, to a handler that took it, and to full screen', () => {
+      click('Options');
+      const input = document.createElement('input');
+      input.type = 'text';
+      el.append(input);
+      press('Escape', {}, input);
+      expect(opened()).toBe(true);
+      const taken = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      taken.preventDefault();
+      document.body.dispatchEvent(taken);
+      expect(opened()).toBe(true);
+      Object.defineProperty(document, 'fullscreenElement', {
+        get: () => document.body,
+        configurable: true,
+      });
+      press('Escape');
+      expect(opened()).toBe(true);
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement;
+    });
+
+    it('says when the options open and close, and false for a new recording', () => {
+      const seen: boolean[] = [];
+      fixture.componentInstance.optionsOpenChange.subscribe((open) => seen.push(open));
+      click('Options');
+      press('Escape');
+      click('Options');
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob7'));
+      render();
+      expect(seen).toEqual([true, false, true, false]);
+    });
+
+    it('puts the list away for a new recording', () => {
+      click('Keyboard shortcuts');
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob7'));
+      render();
+      expect(pop().hidden).toBe(true);
+    });
+  });
+
+  it('lists the keyboard shortcuts in the popover', () => {
+    const list = el.querySelector('.shortcuts-pop .shortcuts')!;
     expect(list.textContent).toContain('One frame back or forward');
   });
 });

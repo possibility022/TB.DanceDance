@@ -9,13 +9,14 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
-import { FocusKind } from '../../../shared/keyboard/focus-kind';
+import { FocusKind, focusKind } from '../../../shared/keyboard/focus-kind';
 import {
   DEFAULT_FRAME_SECONDS,
   FrameReport,
@@ -75,6 +76,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
   host: {
     '[class.has-options]': 'optionsOpen()',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:click)': 'onDocumentClick($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
 })
@@ -112,6 +114,11 @@ export class PracticePlayer implements PlayerCommands {
   /** The advanced controls: loop, speed and the shortcuts for them. Hidden until asked for. */
   readonly optionsOpen = signal(false);
   readonly optionsId = `practice-options-${nextId++}`;
+  /** Said whenever the options open or close, for a page that makes room for them. */
+  readonly optionsOpenChange = output<boolean>();
+  /** The list of keys in a popover, for desktop screens. */
+  readonly shortcutsOpen = signal(false);
+  readonly shortcutsId = `practice-shortcuts-${nextId++}`;
 
   readonly loopEnabled = signal(false);
   /** A part was chosen or remembered; otherwise the loop is the whole recording and saves no range. */
@@ -185,11 +192,17 @@ export class PracticePlayer implements PlayerCommands {
   // --- Commands ---
 
   toggleOptions(): void {
+    this.setOptionsOpen(!this.optionsOpen());
+  }
+
+  private setOptionsOpen(open: boolean): void {
+    if (open === this.optionsOpen()) return;
     const panel = this.host.nativeElement.querySelector<HTMLElement>(`#${this.optionsId}`);
     // Closing with the focus inside would lose it: it goes back to the button that opened it.
     const hadFocus = !!panel?.contains(this.doc.activeElement);
-    this.optionsOpen.update((open) => !open);
-    if (this.optionsOpen()) {
+    this.optionsOpen.set(open);
+    this.optionsOpenChange.emit(open);
+    if (open) {
       this.loadSaved();
       // The panel is shown after this render: the focus moves into it, so the keyboard follows.
       afterNextRender(() => panel?.focus(), { injector: this.injector });
@@ -198,7 +211,30 @@ export class PracticePlayer implements PlayerCommands {
         .querySelector<HTMLElement>(`button[aria-controls="${this.optionsId}"]`)
         ?.focus();
     }
-    this.announce(this.optionsOpen() ? 'Options open' : 'Options closed');
+    this.announce(open ? 'Options open' : 'Options closed');
+  }
+
+  toggleShortcuts(): void {
+    if (this.shortcutsOpen()) {
+      this.closeShortcuts(true);
+      return;
+    }
+    this.shortcutsOpen.set(true);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`#${this.shortcutsId}`)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Closes the list of keys; the focus goes back to its button when asked. */
+  closeShortcuts(returnFocus: boolean): void {
+    if (!this.shortcutsOpen()) return;
+    this.shortcutsOpen.set(false);
+    if (returnFocus) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`button[aria-controls="${this.shortcutsId}"]`)
+        ?.focus();
+    }
   }
 
   togglePlay(): void {
@@ -421,7 +457,39 @@ export class PracticePlayer implements PlayerCommands {
   // --- Keys ---
 
   onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.onEscape(event)) {
+      event.preventDefault();
+      return;
+    }
     if (handlePlayerShortcut(event, this)) event.preventDefault();
+  }
+
+  /** Escape closes the list of keys, then the options. Typing and full screen keep theirs. */
+  private onEscape(event: KeyboardEvent): boolean {
+    if (event.defaultPrevented || event.isComposing || this.doc.fullscreenElement) return false;
+    if (focusKind(event.target) === 'text') return false;
+    const inside = (id: string) =>
+      !!(event.target instanceof Node && this.doc.getElementById(id)?.contains(event.target));
+    if (this.shortcutsOpen()) {
+      this.closeShortcuts(inside(this.shortcutsId) || event.target === this.doc.body);
+      return true;
+    }
+    if (this.optionsOpen()) {
+      this.setOptionsOpen(false);
+      return true;
+    }
+    return false;
+  }
+
+  /** A click anywhere else puts the list of keys away. */
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.shortcutsOpen() || !(event.target instanceof Node)) return;
+    const root = this.host.nativeElement;
+    const popover = root.querySelector(`#${this.shortcutsId}`);
+    const opener = root.querySelector(`button[aria-controls="${this.shortcutsId}"]`);
+    if (!popover?.contains(event.target) && !opener?.contains(event.target)) {
+      this.closeShortcuts(false);
+    }
   }
 
   /** The position slider: the arrows step like everywhere on the page, Page Up and Down further. */
@@ -567,6 +635,8 @@ export class PracticePlayer implements PlayerCommands {
     this.resumeAfterScrub = false;
     this.loadSettled.set(false);
     this.optionsOpen.set(false);
+    this.shortcutsOpen.set(false);
+    this.optionsOpenChange.emit(false);
     this.savedApplied = false;
     this.soundChosen = false;
     this.rate.set(NORMAL_PLAYBACK_RATE);

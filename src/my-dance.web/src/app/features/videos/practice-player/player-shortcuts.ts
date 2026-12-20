@@ -33,6 +33,7 @@ export const PLAYER_SHORTCUTS = {
   loop: 'L',
   mute: 'M',
   fullscreen: 'F',
+  escape: 'Esc',
 } as const;
 
 export const SHORTCUT_LIST: readonly {
@@ -56,6 +57,7 @@ export const SHORTCUT_LIST: readonly {
   { text: 'Loop on or off', keys: PLAYER_SHORTCUTS.loop },
   { text: 'Sound on or off', keys: PLAYER_SHORTCUTS.mute },
   { text: 'Full screen', keys: PLAYER_SHORTCUTS.fullscreen },
+  { text: 'Close the options / this list', keys: PLAYER_SHORTCUTS.escape },
 ];
 
 /**

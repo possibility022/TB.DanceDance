@@ -22,6 +22,12 @@ describe('ToolButton', () => {
     expect(inner().hasAttribute('aria-controls')).toBe(false);
   });
 
+  it('names the kind of popup it opens, and nothing by default', () => {
+    expect(inner().hasAttribute('aria-haspopup')).toBe(false);
+    set('popup', 'dialog');
+    expect(inner().getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
   it('says whether what it opens is open', () => {
     set('expanded', false);
     expect(inner().getAttribute('aria-expanded')).toBe('false');

@@ -19,6 +19,14 @@ describe('ShortcutList', () => {
     expect(details.querySelector('summary')?.textContent).toBe('Keyboard shortcuts');
   });
 
+  it('can be shown flat, without the summary', () => {
+    const fixture = TestBed.createComponent(ShortcutList);
+    fixture.componentRef.setInput('folded', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('details')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('dl > div')).toHaveLength(SHORTCUT_LIST.length);
+  });
+
   it('lists every shortcut with its keys', () => {
     expect(rows()).toHaveLength(SHORTCUT_LIST.length);
     SHORTCUT_LIST.forEach((item, i) => {

@@ -166,6 +166,7 @@ describe('handlePlayerShortcut', () => {
         'Loop on or off',
         'Sound on or off',
         'Full screen',
+        'Close the options / this list',
       ]);
     });
   });
