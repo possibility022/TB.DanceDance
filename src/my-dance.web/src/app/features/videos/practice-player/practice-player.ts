@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   Injector,
+  Renderer2,
   DestroyRef,
   ElementRef,
   afterNextRender,
@@ -58,6 +59,8 @@ const BUFFERING_DELAY_MS = 300;
 const LONG_STEP_SECONDS = 10;
 
 let nextId = 0;
+/** The screens that have the button for the list of keys; the style sheet says the same. */
+const SHORTCUTS_QUERY = '(hover: hover) and (pointer: fine) and (min-width: 1024px)';
 
 /** iOS Safari can only show the <video> itself in full screen. */
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -76,7 +79,6 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
   host: {
     '[class.has-options]': 'optionsOpen()',
     '(document:keydown)': 'onKeydown($event)',
-    '(document:click)': 'onDocumentClick($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
 })
@@ -90,6 +92,9 @@ export class PracticePlayer implements PlayerCommands {
 
   private readonly store = inject(LoopStore);
   private readonly injector = inject(Injector);
+  private readonly renderer = inject(Renderer2);
+  /** What listens while the list of keys is open: and nothing otherwise. */
+  private stopWatchingShortcuts: (() => void) | null = null;
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
@@ -179,6 +184,7 @@ export class PracticePlayer implements PlayerCommands {
       );
     });
     inject(DestroyRef).onDestroy(() => {
+      this.unwatchShortcuts();
       this.loop.dispose();
       this.stopWatchingFrames();
       clearTimeout(this.bufferingTimer);
@@ -220,6 +226,7 @@ export class PracticePlayer implements PlayerCommands {
       return;
     }
     this.shortcutsOpen.set(true);
+    this.watchShortcuts();
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>(`#${this.shortcutsId}`)?.focus(),
       { injector: this.injector },
@@ -230,11 +237,52 @@ export class PracticePlayer implements PlayerCommands {
   closeShortcuts(returnFocus: boolean): void {
     if (!this.shortcutsOpen()) return;
     this.shortcutsOpen.set(false);
+    this.unwatchShortcuts();
     if (returnFocus) {
       this.host.nativeElement
         .querySelector<HTMLElement>(`button[aria-controls="${this.shortcutsId}"]`)
         ?.focus();
     }
+  }
+
+  /**
+   * While the list is open: a click or a move of the focus elsewhere puts it away, and so does a
+   * screen that no longer has the button for it (a tablet turned, a window made narrow).
+   */
+  private watchShortcuts(): void {
+    this.unwatchShortcuts();
+    const stops = [
+      this.renderer.listen('document', 'click', (event: MouseEvent) => this.onDocumentClick(event)),
+      this.renderer.listen('document', 'focusout', (event: FocusEvent) => {
+        // No new target is a window that lost the focus, not a person who went elsewhere.
+        if (event.relatedTarget instanceof Node && !this.inShortcuts(event.relatedTarget)) {
+          this.closeShortcuts(false);
+        }
+      }),
+    ];
+    const query = this.doc.defaultView?.matchMedia?.(SHORTCUTS_QUERY);
+    if (query) {
+      const changed = (event: { matches: boolean }) => {
+        if (!event.matches) this.closeShortcuts(false);
+      };
+      query.addEventListener('change', changed);
+      stops.push(() => query.removeEventListener('change', changed));
+    }
+    this.stopWatchingShortcuts = () => stops.forEach((stop) => stop());
+  }
+
+  private unwatchShortcuts(): void {
+    this.stopWatchingShortcuts?.();
+    this.stopWatchingShortcuts = null;
+  }
+
+  /** Whether a node is the list of keys, or the button that opens it. */
+  private inShortcuts(node: Node): boolean {
+    const root = this.host.nativeElement;
+    return (
+      !!root.querySelector(`#${this.shortcutsId}`)?.contains(node) ||
+      !!root.querySelector(`button[aria-controls="${this.shortcutsId}"]`)?.contains(node)
+    );
   }
 
   togglePlay(): void {
@@ -486,12 +534,7 @@ export class PracticePlayer implements PlayerCommands {
   /** A click anywhere else puts the list of keys away. */
   onDocumentClick(event: MouseEvent): void {
     if (!this.shortcutsOpen() || !(event.target instanceof Node)) return;
-    const root = this.host.nativeElement;
-    const popover = root.querySelector(`#${this.shortcutsId}`);
-    const opener = root.querySelector(`button[aria-controls="${this.shortcutsId}"]`);
-    if (!popover?.contains(event.target) && !opener?.contains(event.target)) {
-      this.closeShortcuts(false);
-    }
+    if (!this.inShortcuts(event.target)) this.closeShortcuts(false);
   }
 
   /** The position slider: the arrows step like everywhere on the page, Page Up and Down further. */
@@ -640,6 +683,7 @@ export class PracticePlayer implements PlayerCommands {
     if (this.optionsOpen()) this.optionsOpenChange.emit(false);
     this.optionsOpen.set(false);
     this.shortcutsOpen.set(false);
+    this.unwatchShortcuts();
     this.savedApplied = false;
     this.soundChosen = false;
     this.rate.set(NORMAL_PLAYBACK_RATE);
