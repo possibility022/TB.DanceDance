@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
+import { SHORTCUT_LIST } from './player-shortcuts';
 import { PracticePlayer } from './practice-player';
 
 const STORAGE_KEY = 'practicePlayer.settings.v1';
@@ -2627,6 +2628,465 @@ describe('PracticePlayer', () => {
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob7'));
       render();
       expect(pop().hidden).toBe(true);
+    });
+  });
+
+  describe('the readouts of the part', () => {
+    const startText = () =>
+      el.querySelector('app-loop-panel output[id$="-start"]')!.textContent!.trim();
+    const endText = () =>
+      el.querySelector('app-loop-panel output[id$="-end"]')!.textContent!.trim();
+    const lengthText = () => el.querySelector('app-loop-panel .length output')!.textContent!.trim();
+
+    it('show the whole recording at first: start, end and length', () => {
+      expect(startText()).toBe('0:00.0');
+      expect(endText()).toBe('0:20.0');
+      expect(lengthText()).toBe('20.0 s');
+    });
+
+    it('name what they show', () => {
+      const labels = [...el.querySelectorAll('app-loop-panel p.readout span')].map((span) =>
+        span.textContent?.trim(),
+      );
+      expect(labels).toEqual(['Start', 'End']);
+      expect(el.querySelector('app-loop-panel p.length span')?.textContent?.trim()).toBe('Length');
+    });
+
+    it('follow [ and ]', () => {
+      timeUpdate(4.2);
+      press('[');
+      expect(startText()).toBe('0:04.2');
+      expect(endText()).toBe('0:20.0');
+      expect(lengthText()).toBe('15.8 s');
+      timeUpdate(9.5);
+      press(']');
+      expect(endText()).toBe('0:09.5');
+      expect(lengthText()).toBe('5.3 s');
+    });
+
+    it('follow the nudges, to the tenth of a second', () => {
+      click('Options');
+      timeUpdate(4);
+      press('[');
+      timeUpdate(8);
+      press(']');
+      click('Loop start +0.1 s');
+      expect(startText()).toBe('0:04.1');
+      click('Loop end −1 s');
+      expect(endText()).toBe('0:07.0');
+      expect(lengthText()).toBe('2.9 s');
+    });
+
+    it('follow a drag on the timeline', () => {
+      mockTrack();
+      const track = el.querySelector<HTMLElement>('.track')!;
+      pointer(track, 'pointerdown', 120);
+      pointer(track, 'pointermove', 40);
+      pointer(track, 'pointerup', 40);
+      expect(startText()).toBe('0:04.0');
+      expect(endText()).toBe('0:12.0');
+      expect(lengthText()).toBe('8.0 s');
+    });
+
+    it('show minutes in a longer recording', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(PracticePlayer);
+      fixture.componentRef.setInput('src', SRC);
+      render();
+      el = fixture.nativeElement;
+      video = el.querySelector('video')!;
+      media = fakeMedia(video, 200);
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      timeUpdate(65.5);
+      press('[');
+      expect(startText()).toBe('1:05.5');
+      expect(endText()).toBe('3:20.0');
+    });
+
+    it('go back to the whole recording with Clear loop', () => {
+      timeUpdate(4);
+      press('[');
+      click('Clear loop');
+      expect(startText()).toBe('0:00.0');
+      expect(endText()).toBe('0:20.0');
+    });
+
+    it('show the saved part when a recording opens', () => {
+      fixture.destroy();
+      TestBed.inject(LoopStore).save('v1', {
+        range: { start: 4.25, end: 9.5 },
+        enabled: true,
+        pauseSeconds: 0,
+        rate: 1,
+        muted: false,
+      });
+      fixture = TestBed.createComponent(PracticePlayer);
+      fixture.componentRef.setInput('src', SRC);
+      fixture.componentRef.setInput('videoId', 'v1');
+      render();
+      el = fixture.nativeElement;
+      video = el.querySelector('video')!;
+      media = fakeMedia(video);
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      expect(startText()).toBe('0:04.2');
+      expect(endText()).toBe('0:09.5');
+      expect(lengthText()).toBe('5.3 s');
+    });
+
+    it('are text only: nothing in the options takes typing', () => {
+      expect(el.querySelector('section.options input[type="text"]')).toBeNull();
+      expect(el.querySelector('section.options app-time-field')).toBeNull();
+    });
+
+    it('are what the nudge groups are described by', () => {
+      const groups = el.querySelectorAll('app-loop-panel .nudges');
+      expect(groups).toHaveLength(2);
+      const described = [...groups].map((group) =>
+        el.querySelector(`#${group.getAttribute('aria-describedby')}`),
+      );
+      expect(described[0]).toBe(el.querySelector('output[id$="-start"]'));
+      expect(described[1]).toBe(el.querySelector('output[id$="-end"]'));
+      timeUpdate(6);
+      press('[');
+      expect(described[0]!.textContent?.trim()).toBe('0:06.0');
+    });
+  });
+
+  describe('the popover of keys, in detail', () => {
+    const help = () => button('Keyboard shortcuts');
+    const pop = () => el.querySelector<HTMLElement>('.shortcuts-pop')!;
+    const options = () => fixture.componentInstance.optionsOpen();
+    const shortcuts = () => fixture.componentInstance.shortcutsOpen();
+    const escape = (target?: EventTarget, init: KeyboardEventInit = {}) =>
+      press('Escape', init, target);
+
+    it('has its button first among the extras, named after what it opens', () => {
+      const first = el.querySelector('.extras')!.firstElementChild!;
+      expect(first.tagName).toBe('APP-TOOL-BUTTON');
+      expect(first.classList.contains('help')).toBe(true);
+      expect(first.querySelector('button')!.getAttribute('aria-label')).toBe('Keyboard shortcuts');
+    });
+
+    it('is a dialog with a name that the focus can be put on', () => {
+      expect(pop().getAttribute('role')).toBe('dialog');
+      expect(pop().getAttribute('aria-label')).toBe('Keyboard shortcuts');
+      expect(pop().tabIndex).toBe(-1);
+      expect(pop().parentElement!.classList.contains('dock')).toBe(true);
+    });
+
+    it('keeps aria-expanded in step with the list', () => {
+      click('Keyboard shortcuts');
+      expect(help().getAttribute('aria-expanded')).toBe('true');
+      escape(pop());
+      expect(help().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('lists every shortcut, with the Esc line and the Options tags on the speed ones', () => {
+      click('Keyboard shortcuts');
+      const rows = [...pop().querySelectorAll('dl > div')];
+      expect(rows).toHaveLength(SHORTCUT_LIST.length);
+      const esc = rows.find((row) => row.textContent?.includes('Close the options / this list'))!;
+      expect(esc.querySelector('kbd')!.textContent).toBe('Esc');
+      expect(esc.querySelector('dt span')).toBeNull();
+      const tagged = rows
+        .filter((row) => row.querySelector('dt span')?.textContent === '(Options)')
+        .map((row) => row.querySelector('dt')!.textContent!.replace('(Options)', '').trim());
+      expect(tagged).toEqual(['Slower or faster', 'Normal speed']);
+    });
+
+    it('is not the folded list of the old Options card', () => {
+      expect(el.querySelector('details')).toBeNull();
+      expect(el.querySelectorAll('app-shortcut-list')).toHaveLength(1);
+    });
+
+    it('opens again after it was closed, with the focus moved into it', () => {
+      click('Keyboard shortcuts');
+      escape(pop());
+      click('Keyboard shortcuts');
+      expect(pop().hidden).toBe(false);
+      expect(document.activeElement).toBe(pop());
+    });
+
+    it('closes with Escape from the page, and the focus goes back to its button', () => {
+      click('Keyboard shortcuts');
+      const event = escape(document.body);
+      expect(event.defaultPrevented).toBe(true);
+      expect(shortcuts()).toBe(false);
+      expect(document.activeElement).toBe(help());
+    });
+
+    it('closes with Escape from elsewhere, and leaves the focus where it is', () => {
+      click('Keyboard shortcuts');
+      button('Play').focus();
+      escape(button('Play'));
+      expect(shortcuts()).toBe(false);
+      expect(document.activeElement).toBe(button('Play'));
+    });
+
+    it('closes with Escape from inside its content', () => {
+      click('Keyboard shortcuts');
+      escape(pop().querySelector('kbd')!);
+      expect(shortcuts()).toBe(false);
+      expect(document.activeElement).toBe(help());
+    });
+
+    it('leaves the options open and unannounced when Escape closes only the list', () => {
+      click('Options');
+      click('Keyboard shortcuts');
+      const seen: boolean[] = [];
+      fixture.componentInstance.optionsOpenChange.subscribe((open) => seen.push(open));
+      escape(pop());
+      expect(options()).toBe(true);
+      expect(seen).toEqual([]);
+      escape(document.body);
+      expect(options()).toBe(false);
+      expect(seen).toEqual([false]);
+    });
+
+    it('closes the list first from the options too, leaving the focus there', () => {
+      click('Options');
+      click('Keyboard shortcuts');
+      button('Longer pause').focus();
+      escape(button('Longer pause'));
+      expect(shortcuts()).toBe(false);
+      expect(options()).toBe(true);
+      expect(document.activeElement).toBe(button('Longer pause'));
+    });
+
+    it('stays when a click lands inside it, or on the text of its list', () => {
+      click('Keyboard shortcuts');
+      pop().querySelector<HTMLElement>('kbd')!.click();
+      pop().querySelector<HTMLElement>('dt')!.click();
+      render();
+      expect(shortcuts()).toBe(true);
+    });
+
+    it('is closed once, not closed and opened again, by a click on its own button', () => {
+      click('Keyboard shortcuts');
+      click('Keyboard shortcuts');
+      expect(shortcuts()).toBe(false);
+      click('Keyboard shortcuts');
+      expect(shortcuts()).toBe(true);
+    });
+
+    it('closes by a click on another button of the player', () => {
+      click('Keyboard shortcuts');
+      click('Back 5 seconds');
+      expect(shortcuts()).toBe(false);
+    });
+
+    it('closes by a click on the video, and the click still plays', () => {
+      click('Keyboard shortcuts');
+      video.click();
+      render();
+      expect(shortcuts()).toBe(false);
+      expect(media.play).toHaveBeenCalled();
+    });
+
+    it('does nothing for a click when it is closed', () => {
+      document.body.click();
+      render();
+      expect(shortcuts()).toBe(false);
+      expect(options()).toBe(false);
+    });
+
+    it('is put away, with the options, for a new recording', () => {
+      click('Options');
+      click('Keyboard shortcuts');
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob8'));
+      render();
+      expect(pop().hidden).toBe(true);
+      expect(shortcuts()).toBe(false);
+      expect(help().getAttribute('aria-expanded')).toBe('false');
+      expect(options()).toBe(false);
+    });
+  });
+
+  describe('Escape', () => {
+    const options = () => fixture.componentInstance.optionsOpen();
+
+    it('does nothing, and is not prevented, with nothing open', () => {
+      const event = press('Escape');
+      expect(event.defaultPrevented).toBe(false);
+      expect(options()).toBe(false);
+      expect(fixture.componentInstance.shortcutsOpen()).toBe(false);
+    });
+
+    it('closes the options, and is prevented', () => {
+      click('Options');
+      const event = press('Escape');
+      expect(event.defaultPrevented).toBe(true);
+      expect(options()).toBe(false);
+      expect(el.querySelector<HTMLElement>('section.options')!.hidden).toBe(true);
+      expect(el.classList.contains('has-options')).toBe(false);
+    });
+
+    it('says Options closed to screen readers', () => {
+      click('Options');
+      press('Escape');
+      expect(el.querySelector('[aria-live="polite"]')?.textContent).toBe('Options closed');
+    });
+
+    it('moves the focus into the options when they open', () => {
+      click('Options');
+      expect(document.activeElement).toBe(el.querySelector('section.options'));
+    });
+
+    it('puts the focus back on the Options button when it was inside the panel', () => {
+      click('Options');
+      button('Longer pause').focus();
+      press('Escape', {}, button('Longer pause'));
+      expect(document.activeElement).toBe(button('Options'));
+      expect(button('Options').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('also does that when the focus is on the panel itself', () => {
+      click('Options');
+      const panel = el.querySelector<HTMLElement>('section.options')!;
+      press('Escape', {}, panel);
+      expect(document.activeElement).toBe(button('Options'));
+    });
+
+    it('leaves the focus where it is when it was outside the panel', () => {
+      click('Options');
+      button('Back 5 seconds').focus();
+      press('Escape', {}, button('Back 5 seconds'));
+      expect(document.activeElement).toBe(button('Back 5 seconds'));
+    });
+
+    it.each(['text', 'search', 'number'])('is left to a %s field', (type) => {
+      click('Options');
+      const field = document.createElement('input');
+      field.type = type;
+      el.append(field);
+      const event = press('Escape', {}, field);
+      expect(event.defaultPrevented).toBe(false);
+      expect(options()).toBe(true);
+    });
+
+    it('is left to a text area', () => {
+      click('Options');
+      const area = document.createElement('textarea');
+      el.append(area);
+      press('Escape', {}, area);
+      expect(options()).toBe(true);
+    });
+
+    it('is left to a select, which is no text field, so the options close', () => {
+      click('Options');
+      const select = document.createElement('select');
+      el.append(select);
+      press('Escape', {}, select);
+      expect(options()).toBe(false);
+    });
+
+    it('is left to something that composes text', () => {
+      click('Options');
+      press('Escape', { isComposing: true });
+      expect(options()).toBe(true);
+    });
+
+    it('is left to a handler that already used it', () => {
+      click('Options');
+      const target = document.createElement('div');
+      el.append(target);
+      target.addEventListener('keydown', (e) => e.preventDefault());
+      press('Escape', {}, target);
+      expect(options()).toBe(true);
+    });
+
+    describe('in full screen', () => {
+      beforeEach(() =>
+        Object.defineProperty(document, 'fullscreenElement', {
+          get: () => el,
+          configurable: true,
+        }),
+      );
+      afterEach(
+        () => delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement,
+      );
+
+      it('leaves the options open, for the browser to leave full screen', () => {
+        click('Options');
+        const event = press('Escape');
+        expect(event.defaultPrevented).toBe(false);
+        expect(options()).toBe(true);
+      });
+
+      it('leaves the list of keys open too', () => {
+        click('Keyboard shortcuts');
+        press('Escape');
+        expect(fixture.componentInstance.shortcutsOpen()).toBe(true);
+      });
+    });
+
+    it('closes the options after full screen has ended', () => {
+      click('Options');
+      Object.defineProperty(document, 'fullscreenElement', {
+        get: () => el,
+        configurable: true,
+      });
+      press('Escape');
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement;
+      press('Escape');
+      expect(options()).toBe(false);
+    });
+
+    it('does not play, step or toggle anything else', () => {
+      click('Options');
+      press('Escape');
+      expect(media.play).not.toHaveBeenCalled();
+      expect(video.currentTime).toBe(0);
+    });
+  });
+
+  describe('optionsOpenChange', () => {
+    let seen: boolean[];
+    beforeEach(() => {
+      seen = [];
+      fixture.componentInstance.optionsOpenChange.subscribe((open) => seen.push(open));
+    });
+
+    it('says true when the options open and false when the button closes them', () => {
+      click('Options');
+      click('Options');
+      expect(seen).toEqual([true, false]);
+    });
+
+    it('says false when Escape closes them', () => {
+      click('Options');
+      press('Escape');
+      expect(seen).toEqual([true, false]);
+    });
+
+    it('says nothing for Escape with nothing open, or for the list of keys', () => {
+      press('Escape');
+      click('Keyboard shortcuts');
+      press('Escape');
+      expect(seen).toEqual([]);
+    });
+
+    it('says false when a new recording opens while they were open', () => {
+      click('Options');
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob5'));
+      render();
+      expect(seen).toEqual([true, false]);
+      expect(fixture.componentInstance.optionsOpen()).toBe(false);
+    });
+
+    it('also says false for a new recording when they were closed, so a page can rely on it', () => {
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob5'));
+      render();
+      expect(seen).toEqual([false]);
+    });
+
+    it('says what it says once per change, however often the same state is asked for', () => {
+      click('Options');
+      press('Escape');
+      press('Escape');
+      expect(seen).toEqual([true, false]);
     });
   });
 
