@@ -3173,6 +3173,241 @@ describe('PracticePlayer', () => {
     });
   });
 
+  describe('a drag inside the loop part', () => {
+    const SAVED: SavedSettings = {
+      range: { start: 4, end: 8 },
+      enabled: true,
+      pauseSeconds: 0,
+      rate: 1,
+      muted: false,
+    };
+    const store = () => TestBed.inject(LoopStore);
+    const state = () => fixture.componentInstance;
+    const band = () => el.querySelector<HTMLElement>('.loop-part')!;
+    const track = () => el.querySelector<HTMLElement>('.track')!;
+    const readouts = () =>
+      [...el.querySelectorAll('app-loop-panel p.readout output')].map((o) => o.textContent);
+    const openPlayer = (optionsOpen: boolean) => {
+      fixture.destroy();
+      store().save('v1', SAVED);
+      fixture = TestBed.createComponent(PracticePlayer);
+      fixture.componentRef.setInput('src', SRC);
+      fixture.componentRef.setInput('videoId', 'v1');
+      render();
+      el = fixture.nativeElement;
+      video = el.querySelector('video')!;
+      media = fakeMedia(video);
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+      mockTrack();
+      if (optionsOpen) click('Options');
+    };
+
+    describe.each([false, true])('with the options open: %s', (optionsOpen) => {
+      beforeEach(() => openPlayer(optionsOpen));
+
+      it('scrubs, and leaves the part, its readouts, the loop switch and the store alone', () => {
+        const before = readouts();
+        const save = vi.spyOn(store(), 'save');
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 130);
+        pointer(track(), 'pointermove', 20);
+        pointer(track(), 'pointerup', 20);
+        expect(video.currentTime).toBe(2);
+        expect(state().loopRange()).toEqual({ start: 4, end: 8 });
+        expect(state().loopEnabled()).toBe(true);
+        expect(state().rangeChosen()).toBe(true);
+        expect(readouts()).toEqual(before);
+        expect(save).not.toHaveBeenCalled();
+        expect(store().get('v1')).toEqual(SAVED);
+      });
+
+      it('says nothing about the loop to screen readers', () => {
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 100);
+        pointer(track(), 'pointerup', 100);
+        expect(el.querySelector('[aria-live="polite"]')?.textContent).not.toContain('Loop on');
+      });
+
+      it('pauses while it is held and plays on when let go, if it was playing', () => {
+        void video.play();
+        render();
+        media.pause.mockClear();
+        media.play.mockClear();
+        pointer(band(), 'pointerdown', 60);
+        expect(media.pause).toHaveBeenCalledTimes(1);
+        pointer(track(), 'pointermove', 100);
+        expect(media.play).not.toHaveBeenCalled();
+        pointer(track(), 'pointerup', 100);
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
+      it('stays paused when it was paused', () => {
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 100);
+        pointer(track(), 'pointerup', 100);
+        expect(media.play).not.toHaveBeenCalled();
+      });
+
+      it('plays on once only, though the browser also reports the lost capture', () => {
+        void video.play();
+        render();
+        media.play.mockClear();
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 100);
+        pointer(track(), 'pointerup', 100);
+        pointer(track(), 'lostpointercapture', 100);
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
+      it('plays on from a cancelled drag too', () => {
+        void video.play();
+        render();
+        media.play.mockClear();
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 100);
+        pointer(track(), 'pointercancel', 100);
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not bounce back at the end of the loop until it is let go', () => {
+        video.currentTime = 6;
+        void video.play();
+        render();
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 150);
+        timeUpdate(15);
+        expect(video.currentTime).toBe(15);
+        pointer(track(), 'pointerup', 150);
+        timeUpdate(15);
+        expect(video.currentTime).toBe(4);
+      });
+
+      it('shows the scrubbed position on the clock and the thumb meanwhile', () => {
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 120);
+        expect(state().time()).toBe(12);
+        expect(el.querySelector('.clock')!.textContent).toContain('0:12.0');
+        timeUpdate(5);
+        expect(state().time()).toBe(12);
+        pointer(track(), 'pointerup', 120);
+      });
+
+      it('ends the wait of a countdown', () => {
+        vi.useFakeTimers();
+        const pause = el.querySelector('output.pause-value');
+        click('Options');
+        click('Longer pause');
+        click('Longer pause');
+        expect(pause).not.toBeNull();
+        void video.play();
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        pointer(band(), 'pointerdown', 60);
+        expect(el.querySelector('.is-countdown')).toBeNull();
+        pointer(track(), 'pointerup', 60);
+        media.play.mockClear();
+        vi.advanceTimersByTime(5000);
+        expect(media.play).not.toHaveBeenCalled();
+      });
+
+      it('goes to the point for a tap inside the part, and keeps the loop and the store', () => {
+        const save = vi.spyOn(store(), 'save');
+        pointer(band(), 'pointerdown', 70);
+        pointer(track(), 'pointerup', 70);
+        expect(video.currentTime).toBe(7);
+        expect(state().loopRange()).toEqual({ start: 4, end: 8 });
+        expect(save).not.toHaveBeenCalled();
+      });
+
+      it('goes to the point for a tap that wobbles under 6 px, and not for the wobble', () => {
+        pointer(band(), 'pointerdown', 70);
+        pointer(track(), 'pointermove', 74);
+        pointer(track(), 'pointerup', 74);
+        expect(video.currentTime).toBe(7);
+      });
+
+      it('goes on playing from the point of a tap, if it was playing', () => {
+        void video.play();
+        render();
+        media.play.mockClear();
+        pointer(band(), 'pointerdown', 70);
+        pointer(track(), 'pointerup', 70);
+        expect(video.currentTime).toBe(7);
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
+      it('stays inside the recording on both sides', () => {
+        pointer(band(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 9999);
+        expect(video.currentTime).toBe(20);
+        pointer(track(), 'pointermove', -9999);
+        expect(video.currentTime).toBe(0);
+        pointer(track(), 'pointerup', -9999);
+        expect(state().loopRange()).toEqual({ start: 4, end: 8 });
+      });
+
+      it('still chooses a new part when the drag starts on the empty track, and turns the loop on', () => {
+        press('l');
+        expect(state().loopEnabled()).toBe(false);
+        pointer(track(), 'pointerdown', 150);
+        pointer(track(), 'pointermove', 100);
+        pointer(track(), 'pointerup', 100);
+        expect(state().loopRange()).toEqual({ start: 10, end: 15 });
+        expect(state().loopEnabled()).toBe(true);
+        expect(store().get('v1')?.range).toEqual({ start: 10, end: 15 });
+      });
+
+      it('does not scrub from the empty track: the video does not pause', () => {
+        void video.play();
+        render();
+        media.pause.mockClear();
+        pointer(track(), 'pointerdown', 150);
+        expect(media.pause).not.toHaveBeenCalled();
+        pointer(track(), 'pointerup', 150);
+      });
+
+      it('keeps the handles, which still change the part', () => {
+        const start = el.querySelector<HTMLElement>('[role="slider"][aria-label="Loop start"]')!;
+        pointer(start, 'pointerdown', 40);
+        pointer(track(), 'pointermove', 60);
+        pointer(track(), 'pointerup', 60);
+        expect(state().loopRange()).toEqual({ start: 6, end: 8 });
+        expect(readouts()[0]).toMatch(/^0:06\./);
+      });
+    });
+
+    describe('when the loop is off', () => {
+      beforeEach(() => {
+        openPlayer(false);
+        press('l');
+      });
+
+      it('has no part to press, so a drag chooses a part instead of scrubbing', () => {
+        expect(el.querySelector('.loop-part')).toBeNull();
+        pointer(track(), 'pointerdown', 60);
+        pointer(track(), 'pointermove', 100);
+        pointer(track(), 'pointerup', 100);
+        expect(state().loopRange()).toEqual({ start: 6, end: 10 });
+        expect(state().loopEnabled()).toBe(true);
+      });
+
+      it('has no part to press, so a tap goes to the point', () => {
+        pointer(track(), 'pointerdown', 60);
+        pointer(track(), 'pointerup', 60);
+        expect(video.currentTime).toBe(6);
+        expect(state().loopEnabled()).toBe(false);
+      });
+    });
+  });
+
+  it('no longer has the helpers of moving a loop, or of the quick loop', async () => {
+    const loop = await import('../../../shared/playback/practice-loop');
+    for (const name of ['moveLoop', 'loopFrom', 'QUICK_LOOP_SECONDS', 'isInLoop']) {
+      expect(name in loop, name).toBe(false);
+    }
+  });
+
   it('lists the keyboard shortcuts in the popover', () => {
     const list = el.querySelector('.shortcuts-pop .shortcuts')!;
     expect(list.textContent).toContain('One frame back or forward');
