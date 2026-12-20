@@ -10,7 +10,6 @@ import {
   fitLoop,
   fullRange,
   isUsableDuration,
-  moveLoop,
   setLoopEnd,
   setLoopStart,
   shouldRestart,
@@ -101,52 +100,6 @@ describe('setLoopEnd', () => {
 
   it('leaves room for the shortest loop at the very start', () => {
     expect(setLoopEnd(range, 0, 10)).toEqual({ start: 0, end: MIN_LOOP_SECONDS });
-  });
-});
-
-describe('moveLoop', () => {
-  const range = { start: 2, end: 5 };
-
-  it('slides the range both ways and keeps its length', () => {
-    expect(moveLoop(range, 3, 20)).toEqual({ start: 5, end: 8 });
-    const back = moveLoop({ start: 5, end: 8 }, -1.5, 20);
-    expect(back.start).toBeCloseTo(3.5);
-    expect(back.end - back.start).toBeCloseTo(3);
-  });
-
-  it('stops at the start of the recording', () => {
-    expect(moveLoop(range, -10, 20)).toEqual({ start: 0, end: 3 });
-  });
-
-  it('stops at the end of the recording', () => {
-    expect(moveLoop(range, 100, 20)).toEqual({ start: 17, end: 20 });
-  });
-
-  it('stays put for a move of 0', () => {
-    expect(moveLoop(range, 0, 20)).toEqual(range);
-  });
-
-  it('keeps the whole recording where it is', () => {
-    expect(moveLoop({ start: 0, end: 20 }, 4, 20)).toEqual({ start: 0, end: 20 });
-    expect(moveLoop({ start: 0, end: 20 }, -4, 20)).toEqual({ start: 0, end: 20 });
-  });
-
-  it('works with a recording of an odd, short length', () => {
-    const moved = moveLoop({ start: 0.5, end: 1.2 }, 5, 1.7);
-    expect(moved.end).toBeCloseTo(1.7);
-    expect(moved.end - moved.start).toBeCloseTo(0.7);
-    expect(moveLoop(range, 1, 0.05)).toEqual({ start: 0, end: 0.05 });
-  });
-
-  it('gives an empty range while the length is unknown', () => {
-    expect(moveLoop(range, 1, 0)).toEqual({ start: 0, end: 0 });
-    expect(moveLoop(range, 1, NaN)).toEqual({ start: 0, end: 0 });
-  });
-
-  it('fits the range to the recording when the move is not a number', () => {
-    expect(moveLoop(range, NaN, 20)).toEqual(range);
-    expect(moveLoop({ start: 2, end: 50 }, NaN, 20)).toEqual({ start: 2, end: 20 });
-    expect(moveLoop(range, Infinity, 20)).toEqual(range);
   });
 });
 

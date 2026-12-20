@@ -66,16 +66,6 @@ export function setLoopEnd(range: LoopRange, time: number, duration: number): Lo
   return { start, end };
 }
 
-/** Slides the whole range by `delta` seconds, keeping its length, and stops at either end. */
-export function moveLoop(range: LoopRange, delta: number, duration: number): LoopRange {
-  const length = usable(duration);
-  const fitted = fitLoop(range, length);
-  if (!Number.isFinite(delta)) return fitted;
-  const size = fitted.end - fitted.start;
-  const start = clamp(fitted.start + delta, 0, Math.max(0, length - size));
-  return { start, end: start + size };
-}
-
 /** How far an edge can go: the start up to the end, the end from the start, less the shortest part. */
 export function loopEdgeBounds(
   range: LoopRange,

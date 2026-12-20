@@ -13,7 +13,6 @@ import {
   dragLoopEdge,
   loopBetween,
   loopEdgeBounds,
-  moveLoop,
 } from '../../../shared/playback/practice-loop';
 import { formatExactTime } from '../../../shared/playback/time-text';
 
@@ -26,7 +25,11 @@ const LONG_STEP_SECONDS = 10;
 const TAP_PIXELS = 6;
 
 export type EdgeName = 'start' | 'end';
-type DragKind = 'track' | 'scrub' | 'band' | EdgeName;
+/**
+ * `scrub`: the thumb. `inside`: a press on the part, which scrubs like the thumb but, like a tap,
+ * only moves after a few pixels. `track`: the empty track, where a drag chooses a part.
+ */
+type DragKind = 'track' | 'scrub' | 'inside' | EdgeName;
 
 interface Drag {
   readonly kind: DragKind;
@@ -34,8 +37,6 @@ interface Drag {
   readonly startX: number;
   /** The time under the pointer when it went down. */
   readonly anchor: number;
-  /** The range when it went down. */
-  readonly from: LoopRange;
   moved: boolean;
 }
 
@@ -73,7 +74,7 @@ export interface RangeChange {
             class="loop-part"
             [style.left.%]="mark.left"
             [style.width.%]="mark.width"
-            (pointerdown)="down($event, 'band')"
+            (pointerdown)="down($event, 'inside')"
           ></span>
         }
         <span
@@ -183,13 +184,12 @@ export class Timeline {
       pointerId: event.pointerId,
       startX: event.clientX,
       anchor: this.timeAt(event.clientX),
-      from: this.range(),
       moved: false,
     };
     // Nothing to select or scroll while dragging.
     event.preventDefault();
-    if (kind === 'scrub') this.scrubStart.emit();
-    if (kind !== 'track' && kind !== 'band') (event.currentTarget as HTMLElement).focus?.();
+    if (kind === 'scrub' || kind === 'inside') this.scrubStart.emit();
+    if (kind !== 'track' && kind !== 'inside') (event.currentTarget as HTMLElement).focus?.();
   }
 
   move(event: PointerEvent): void {
@@ -210,11 +210,12 @@ export class Timeline {
         if (!drag.moved && Math.abs(event.clientX - drag.startX) < TAP_PIXELS) return;
         this.change(drag, loopBetween(drag.anchor, time, this.duration()), time);
         break;
-      case 'band': {
-        const next = moveLoop(drag.from, time - drag.anchor, this.duration());
-        this.change(drag, next, next.start);
+      case 'inside':
+        // A jitter of a tap is no scrub.
+        if (!drag.moved && Math.abs(event.clientX - drag.startX) < TAP_PIXELS) return;
+        drag.moved = true;
+        this.seek.emit(time);
         break;
-      }
       default: {
         const next = dragLoopEdge(this.range(), drag.kind, time, this.duration());
         this.change(drag, next, drag.kind === 'end' ? next.end : next.start);
@@ -226,18 +227,24 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
-    if (drag.kind === 'scrub') this.scrubEnd.emit();
-    // A tap on the part is a tap on the timeline: it goes there.
-    if ((drag.kind === 'track' || drag.kind === 'band') && !drag.moved) this.seek.emit(drag.anchor);
-    else if (drag.moved && drag.kind !== 'scrub') this.rangeDone.emit('pointer');
+    // A tap, on the part too, is a tap on the timeline: it goes there.
+    if ((drag.kind === 'track' || drag.kind === 'inside') && !drag.moved)
+      this.seek.emit(drag.anchor);
+    else if (drag.moved && !this.scrubs(drag)) this.rangeDone.emit('pointer');
+    if (this.scrubs(drag)) this.scrubEnd.emit();
   }
 
   cancel(event: PointerEvent): void {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
-    if (drag.kind === 'scrub') this.scrubEnd.emit();
-    if (drag.moved && drag.kind !== 'scrub') this.rangeDone.emit('pointer');
+    if (drag.moved && !this.scrubs(drag)) this.rangeDone.emit('pointer');
+    if (this.scrubs(drag)) this.scrubEnd.emit();
+  }
+
+  /** The thumb and a press on the part move the position, and never the part. */
+  private scrubs(drag: Drag): boolean {
+    return drag.kind === 'scrub' || drag.kind === 'inside';
   }
 
   // --- Keys ---

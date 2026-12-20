@@ -1491,22 +1491,25 @@ describe('PracticePlayer', () => {
         },
       );
 
-      it('does nothing for a plain click on the band', () => {
-        const save = vi.spyOn(store(), 'save');
-        media.pause.mockClear();
-        pointer(band()!, 'pointerdown', 60);
-        pointer(band()!, 'pointerup', 60);
-        expect(media.pause).not.toHaveBeenCalled();
-        expect(save).not.toHaveBeenCalled();
-      });
-
-      it('stops playback while the band is dragged', () => {
+      it('scrubs when dragged inside the part, and leaves the loop and the store as they were', () => {
         void video.play();
         render();
+        media.play.mockClear();
         pointer(band()!, 'pointerdown', 60);
-        pointer(band()!, 'pointermove', 100);
         expect(media.pause).toHaveBeenCalled();
+        pointer(band()!, 'pointermove', 100);
+        expect(video.currentTime).toBe(10);
         pointer(band()!, 'pointerup', 100);
+        expect(media.play).toHaveBeenCalledTimes(1);
+        expect(range()).toEqual({ start: 4, end: 8 });
+        expect(store().get('v1')?.range).toEqual({ start: 4, end: 8 });
+      });
+
+      it('seeks for a tap inside the part and keeps the loop', () => {
+        pointer(band()!, 'pointerdown', 60);
+        pointer(band()!, 'pointerup', 60);
+        expect(video.currentTime).toBe(6);
+        expect(range()).toEqual({ start: 4, end: 8 });
       });
 
       it('ends the drag when a mouse button was let go outside the window', () => {
@@ -1572,30 +1575,6 @@ describe('PracticePlayer', () => {
         expect(range().end).toBeGreaterThan(4);
         expect(range().end).toBeLessThan(4.2);
         pointer(end, 'pointerup', 10);
-      });
-
-      it('drags the whole band, keeping its length', () => {
-        pointer(band()!, 'pointerdown', 60);
-        pointer(band()!, 'pointermove', 100);
-        expect(range()).toEqual({ start: 8, end: 12 });
-        expect(video.currentTime).toBe(8);
-        expect(store().get('v1')?.range).toEqual({ start: 4, end: 8 });
-        pointer(band()!, 'pointerup', 100);
-        expect(store().get('v1')?.range).toEqual({ start: 8, end: 12 });
-      });
-
-      it('moves the band by how far the pointer went, not to where it is', () => {
-        pointer(band()!, 'pointerdown', 70);
-        pointer(band()!, 'pointermove', 50);
-        expect(range()).toEqual({ start: 2, end: 6 });
-      });
-
-      it('stops the band at either end of the recording', () => {
-        pointer(band()!, 'pointerdown', 60);
-        pointer(band()!, 'pointermove', 5000);
-        expect(range()).toEqual({ start: 16, end: 20 });
-        pointer(band()!, 'pointermove', -5000);
-        expect(range()).toEqual({ start: 0, end: 4 });
       });
 
       it('follows only the pointer that grabbed it', () => {
