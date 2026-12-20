@@ -63,4 +63,20 @@ describe('ToolButton', () => {
     inner().click();
     expect(pressed).toHaveBeenCalledTimes(1);
   });
+
+  it('can name a popup together with what it opens, and drops it again', () => {
+    set('popup', 'dialog');
+    set('expanded', false);
+    set('controls', 'pop-1');
+    expect(inner().getAttribute('aria-haspopup')).toBe('dialog');
+    expect(inner().getAttribute('aria-expanded')).toBe('false');
+    expect(inner().getAttribute('aria-controls')).toBe('pop-1');
+    set('popup', null);
+    expect(inner().hasAttribute('aria-haspopup')).toBe(false);
+  });
+
+  it('takes other kinds of popup', () => {
+    set('popup', 'menu');
+    expect(inner().getAttribute('aria-haspopup')).toBe('menu');
+  });
 });

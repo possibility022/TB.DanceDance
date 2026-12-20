@@ -172,4 +172,71 @@ describe('LoopPanel', () => {
     fixture.detectChanges();
     expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
   });
+
+  describe('the readouts', () => {
+    const readouts = () =>
+      [...el.querySelectorAll('p.readout')].map((p) => ({
+        label: p.querySelector('span')?.textContent?.trim(),
+        value: p.querySelector('output')?.textContent?.trim(),
+      }));
+    const setRange = (range: { start: number; end: number }) => {
+      fixture.componentRef.setInput('range', range);
+      fixture.detectChanges();
+    };
+
+    it('are output elements with the label Start or End', () => {
+      expect(readouts()).toEqual([
+        { label: 'Start', value: '0:02.0' },
+        { label: 'End', value: '0:05.2' },
+      ]);
+      expect(el.querySelectorAll('p.readout output')).toHaveLength(2);
+    });
+
+    it('round the times down, like the clock, and the length to the nearest tenth', () => {
+      setRange({ start: 1.99, end: 3.04 });
+      expect(readouts().map((r) => r.value)).toEqual(['0:01.9', '0:03.0']);
+      expect(el.querySelector('.length output')!.textContent).toBe('1.1 s');
+    });
+
+    it('show minutes and hours', () => {
+      setRange({ start: 65.5, end: 3725 });
+      expect(readouts().map((r) => r.value)).toEqual(['1:05.5', '1:02:05.0']);
+    });
+
+    it('show a part of 0 s as 0.0 s', () => {
+      setRange({ start: 0, end: 0 });
+      expect(el.querySelector('.length output')!.textContent).toBe('0.0 s');
+    });
+
+    it('have ids of their own, which differ between panels', () => {
+      const other = TestBed.createComponent(LoopPanel);
+      other.componentRef.setInput('enabled', false);
+      other.componentRef.setInput('range', { start: 0, end: 1 });
+      other.detectChanges();
+      const ids = [
+        ...el.querySelectorAll('p.readout output'),
+        ...other.nativeElement.querySelectorAll('p.readout output'),
+      ].map((o) => (o as HTMLElement).id);
+      expect(new Set(ids).size).toBe(4);
+    });
+
+    it('are what the two nudge groups are described by, in order', () => {
+      const groups = [...el.querySelectorAll('.nudges')];
+      expect(groups.map((g) => g.getAttribute('role'))).toEqual(['group', 'group']);
+      expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+        'Move the loop start',
+        'Move the loop end',
+      ]);
+      const ids = [...el.querySelectorAll('p.readout output')].map((o) => o.id);
+      expect(groups.map((g) => g.getAttribute('aria-describedby'))).toEqual(ids);
+    });
+
+    it('leave no typed field and no output for a typed time', () => {
+      expect(el.querySelector('input[type="text"]')).toBeNull();
+      expect(el.querySelector('app-time-field')).toBeNull();
+      const panel = fixture.componentInstance as unknown as Record<string, unknown>;
+      expect(panel['startChange']).toBeUndefined();
+      expect(panel['endChange']).toBeUndefined();
+    });
+  });
 });

@@ -53,4 +53,57 @@ describe('ShortcutList', () => {
     expect(loop.querySelector('dt span')).toBeNull();
     expect(loop.querySelector('kbd')?.textContent).toBe('L');
   });
+
+  describe('folded or flat', () => {
+    const make = (folded?: boolean) => {
+      const fixture = TestBed.createComponent(ShortcutList);
+      if (folded !== undefined) fixture.componentRef.setInput('folded', folded);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it('is folded by default', () => {
+      expect(make().nativeElement.querySelector('details.shortcuts')).not.toBeNull();
+      expect(make(true).nativeElement.querySelector('details.shortcuts')).not.toBeNull();
+    });
+
+    it('is flat with folded off: no details, no summary, the same content', () => {
+      const flat = make(false).nativeElement as HTMLElement;
+      expect(flat.querySelector('details')).toBeNull();
+      expect(flat.querySelector('summary')).toBeNull();
+      expect(flat.querySelector('div.shortcuts')).not.toBeNull();
+      expect(flat.querySelector('p')?.textContent).toBe(
+        'Speed keys work only while Options is open.',
+      );
+      expect(flat.querySelectorAll('dl > div')).toHaveLength(SHORTCUT_LIST.length);
+      expect(flat.querySelectorAll('dt span')).toHaveLength(2);
+    });
+
+    it('has the same rows folded and flat', () => {
+      const text = (host: HTMLElement) =>
+        [...host.querySelectorAll('dl > div')].map((row) => row.textContent?.replace(/\s+/g, ' '));
+      expect(text(make(false).nativeElement)).toEqual(text(make(true).nativeElement));
+    });
+
+    it('switches while it is shown', () => {
+      const fixture = make(true);
+      fixture.componentRef.setInput('folded', false);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('details')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('dl > div')).toHaveLength(SHORTCUT_LIST.length);
+      fixture.componentRef.setInput('folded', true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('details')).not.toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('dl > div')).toHaveLength(SHORTCUT_LIST.length);
+    });
+
+    it('lists Esc as the way to close the options and the list, without an Options tag', () => {
+      const flat = make(false).nativeElement as HTMLElement;
+      const row = [...flat.querySelectorAll('dl > div')].find((r) =>
+        r.textContent?.includes('Close the options / this list'),
+      )!;
+      expect(row.querySelector('kbd')!.textContent).toBe('Esc');
+      expect(row.querySelector('dt span')).toBeNull();
+    });
+  });
 });
