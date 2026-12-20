@@ -789,4 +789,319 @@ describe('Timeline', () => {
       expect(positionKey).not.toHaveBeenCalled();
     });
   });
+
+  describe('a press on the part, in detail', () => {
+    let order: string[];
+    let started: ReturnType<typeof vi.fn<() => void>>;
+    let ended: ReturnType<typeof vi.fn<() => void>>;
+    beforeEach(() => {
+      order = [];
+      started = vi.fn(() => {
+        order.push('start');
+      });
+      ended = vi.fn(() => {
+        order.push('end');
+      });
+      fixture.componentInstance.scrubStart.subscribe(started);
+      fixture.componentInstance.scrubEnd.subscribe(ended);
+      seek.mockImplementation((time) => {
+        order.push(`seek ${time}`);
+      });
+    });
+
+    it('says start, then the seek, then end, for a tap', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointerup', 60);
+      expect(order).toEqual(['start', 'seek 6', 'end']);
+    });
+
+    it('says start, the seeks of the drag, then end, with no seek at the end', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 90);
+      pointer(timeline(), 'pointermove', 110);
+      pointer(timeline(), 'pointerup', 110);
+      expect(order).toEqual(['start', 'seek 9', 'seek 11', 'end']);
+    });
+
+    it('does not scrub under 6 px, and does from 6 px', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 65.99);
+      expect(seek).not.toHaveBeenCalled();
+      pointer(timeline(), 'pointermove', 66);
+      expect(seek).toHaveBeenCalledTimes(1);
+      expect(seek.mock.calls[0][0]).toBeCloseTo(6.6, 10);
+    });
+
+    it('also takes 6 px to the left as a drag', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 54);
+      expect(seek).toHaveBeenCalledTimes(1);
+      expect(seek.mock.calls[0][0]).toBeCloseTo(5.4, 10);
+    });
+
+    it('scrubs backwards from where it was pressed, past the start of the part', () => {
+      pointer(band()!, 'pointerdown', 70);
+      pointer(timeline(), 'pointermove', 50);
+      pointer(timeline(), 'pointermove', 20);
+      expect(seek.mock.calls.map(([time]) => time)).toEqual([5, 2]);
+      pointer(timeline(), 'pointerup', 20);
+      expect(rangeChange).not.toHaveBeenCalled();
+    });
+
+    it('scrubs past the end of the part and the end of the recording', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 150);
+      pointer(timeline(), 'pointermove', 4000);
+      expect(seek.mock.calls.map(([time]) => time)).toEqual([15, 20]);
+    });
+
+    it('clamps on both sides in one drag, however far the pointer goes', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', -4000);
+      pointer(timeline(), 'pointermove', 4000);
+      pointer(timeline(), 'pointermove', -1);
+      expect(seek.mock.calls.map(([time]) => time)).toEqual([0, 20, 0]);
+    });
+
+    it('goes on scrubbing when the pointer is outside the track, as the capture sends its events', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 100);
+      expect(seek).toHaveBeenCalledTimes(1);
+      // The events of a captured pointer arrive at the timeline, however far from it.
+      pointer(timeline(), 'pointermove', 1500);
+      expect(seek).toHaveBeenLastCalledWith(20);
+    });
+
+    it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
+      'says end exactly once for %s, also when the browser sends more events after it',
+      (type) => {
+        pointer(band()!, 'pointerdown', 60);
+        pointer(timeline(), 'pointermove', 100);
+        pointer(timeline(), type, 100);
+        for (const after of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+          pointer(timeline(), after, 100);
+        }
+        expect(ended).toHaveBeenCalledTimes(1);
+        expect(started).toHaveBeenCalledTimes(1);
+        expect(rangeChange).not.toHaveBeenCalled();
+        expect(rangeDone).not.toHaveBeenCalled();
+      },
+    );
+
+    it('says end once for a tap too, though a browser also reports the lost capture', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointerup', 60);
+      pointer(timeline(), 'lostpointercapture', 60);
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(seek).toHaveBeenCalledTimes(1);
+    });
+
+    it('seeks nothing for a tap that is cancelled, and says start and end once', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointercancel', 60);
+      expect(seek).not.toHaveBeenCalled();
+      expect(order).toEqual(['start', 'end']);
+    });
+
+    it('ends when a mouse button was let go outside the window, with no more seeks', () => {
+      pointer(band()!, 'pointerdown', 60, { pointerType: 'mouse' });
+      pointer(timeline(), 'pointermove', 100, { pointerType: 'mouse', buttons: 1 });
+      expect(seek).toHaveBeenCalledTimes(1);
+      pointer(timeline(), 'pointermove', 130, { pointerType: 'mouse', buttons: 0 });
+      pointer(timeline(), 'pointermove', 150, { pointerType: 'mouse', buttons: 1 });
+      expect(seek).toHaveBeenCalledTimes(1);
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(rangeDone).not.toHaveBeenCalled();
+    });
+
+    it('goes on for a finger, which reports no buttons', () => {
+      pointer(band()!, 'pointerdown', 60, { pointerType: 'touch', buttons: 0 });
+      pointer(timeline(), 'pointermove', 100, { pointerType: 'touch', buttons: 0 });
+      expect(seek).toHaveBeenCalledWith(10);
+    });
+
+    it('lets a second pointer neither scrub nor end the first', () => {
+      pointer(band()!, 'pointerdown', 60, { pointerId: 1 });
+      pointer(band()!, 'pointerdown', 70, { pointerId: 2 });
+      pointer(timeline(), 'pointermove', 120, { pointerId: 2 });
+      pointer(timeline(), 'pointerup', 120, { pointerId: 2 });
+      pointer(timeline(), 'pointercancel', 120, { pointerId: 2 });
+      expect(started).toHaveBeenCalledTimes(1);
+      expect(seek).not.toHaveBeenCalled();
+      expect(ended).not.toHaveBeenCalled();
+      pointer(timeline(), 'pointermove', 100, { pointerId: 1 });
+      expect(seek).toHaveBeenCalledWith(10);
+    });
+
+    it('ignores the other mouse buttons', () => {
+      const down = pointer(band()!, 'pointerdown', 60, { button: 2 });
+      pointer(timeline(), 'pointermove', 100);
+      pointer(timeline(), 'pointerup', 100);
+      expect(down.defaultPrevented).toBe(false);
+      expect(started).not.toHaveBeenCalled();
+      expect(seek).not.toHaveBeenCalled();
+      expect(ended).not.toHaveBeenCalled();
+    });
+
+    it('prevents the page from selecting or scrolling, and takes hold of the pointer', () => {
+      const down = pointer(band()!, 'pointerdown', 60);
+      expect(down.defaultPrevented).toBe(true);
+      expect(capture).toHaveBeenCalledWith(1);
+    });
+
+    it('does nothing before it is ready, when the press is sent to it all the same', () => {
+      set('ready', false);
+      const event = new MouseEvent('pointerdown', { clientX: 60, bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      fixture.componentInstance.down(event as unknown as PointerEvent, 'inside');
+      pointer(timeline(), 'pointermove', 100);
+      pointer(timeline(), 'pointerup', 100);
+      expect(started).not.toHaveBeenCalled();
+      expect(seek).not.toHaveBeenCalled();
+      expect(ended).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('starts a new drag after the last one, with its own start and end', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 100);
+      pointer(timeline(), 'pointerup', 100);
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointerup', 60);
+      expect(started).toHaveBeenCalledTimes(2);
+      expect(ended).toHaveBeenCalledTimes(2);
+      expect(seek).toHaveBeenCalledTimes(2);
+    });
+
+    it('never emits a change of the part, whatever the drag', () => {
+      for (const x of [41, 60, 79, 80, 150, -200]) {
+        pointer(band()!, 'pointerdown', x);
+        pointer(timeline(), 'pointermove', x + 30);
+        pointer(timeline(), 'pointermove', x - 30);
+        pointer(timeline(), 'pointerup', x - 30);
+      }
+      expect(rangeChange).not.toHaveBeenCalled();
+      expect(rangeDone).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('which element is pressed decides', () => {
+    // 5 px of movement: under the threshold of a tap, and past the point where the thumb scrubs.
+    const cases: [string, () => Element, number, string][] = [
+      ['a handle', () => handle('Loop start'), 40, 'edge'],
+      ['the other handle', () => handle('Loop end'), 80, 'edge'],
+      ['the thumb', () => thumb(), 50, 'thumb'],
+      ['the part', () => band()!, 60, 'part'],
+      ['the empty track', () => track(), 150, 'empty'],
+      ['the rail', () => el.querySelector('.rail')!, 150, 'empty'],
+    ];
+    let started: ReturnType<typeof vi.fn<() => void>>;
+    beforeEach(() => {
+      started = vi.fn();
+      fixture.componentInstance.scrubStart.subscribe(started);
+    });
+
+    it.each(cases)('%s: what a 20 px drag does', (_name, target, x, kind) => {
+      pointer(target(), 'pointerdown', x);
+      pointer(timeline(), 'pointermove', x + 20);
+      pointer(timeline(), 'pointerup', x + 20);
+      expect(started).toHaveBeenCalledTimes(kind === 'thumb' || kind === 'part' ? 1 : 0);
+      expect(seek).toHaveBeenCalledTimes(kind === 'thumb' || kind === 'part' ? 1 : 0);
+      expect(rangeChange).toHaveBeenCalledTimes(kind === 'edge' || kind === 'empty' ? 1 : 0);
+      expect(rangeDone).toHaveBeenCalledTimes(kind === 'edge' || kind === 'empty' ? 1 : 0);
+    });
+
+    it.each(cases.filter(([, , , kind]) => kind !== 'edge'))(
+      '%s: what a 3 px wobble does (a handle follows any move, so it is left out)',
+      (_name, target, x) => {
+        pointer(target(), 'pointerdown', x);
+        pointer(timeline(), 'pointermove', x + 3);
+        pointer(timeline(), 'pointerup', x + 3);
+        expect(rangeChange).not.toHaveBeenCalled();
+        expect(rangeDone).not.toHaveBeenCalled();
+        expect(seek).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('lets the thumb scrub at once where the part would wait for 6 px', () => {
+      pointer(thumb(), 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 62);
+      expect(seek).toHaveBeenCalledTimes(1);
+      pointer(timeline(), 'pointerup', 62);
+      seek.mockClear();
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 62);
+      expect(seek).not.toHaveBeenCalled();
+    });
+
+    it('gives a press on the thumb over a handle to the thumb, not to the handle', () => {
+      // The handle and the thumb are both at 4 s; what was pressed is what counts.
+      set('time', 4);
+      pointer(thumb(), 'pointerdown', 40);
+      pointer(timeline(), 'pointermove', 90);
+      expect(rangeChange).not.toHaveBeenCalled();
+      expect(seek).toHaveBeenLastCalledWith(9);
+    });
+
+    it('gives a press on a handle at the edge of the part to the handle', () => {
+      pointer(handle('Loop start'), 'pointerdown', 40);
+      pointer(timeline(), 'pointermove', 20);
+      expect(lastChange().range).toEqual({ start: 2, end: 8 });
+      expect(started).not.toHaveBeenCalled();
+    });
+
+    it('gives a press just inside the part to the part, and one just outside to the empty track', () => {
+      pointer(band()!, 'pointerdown', 41);
+      pointer(timeline(), 'pointermove', 100);
+      pointer(timeline(), 'pointerup', 100);
+      expect(rangeChange).not.toHaveBeenCalled();
+      pointer(track(), 'pointerdown', 39);
+      pointer(timeline(), 'pointermove', 100);
+      pointer(timeline(), 'pointerup', 100);
+      expect(rangeChange).toHaveBeenCalledTimes(1);
+      expect(lastChange().range.start).toBeCloseTo(3.9, 10);
+      expect(lastChange().range.end).toBe(10);
+    });
+  });
+
+  describe('a press where the part would be, with the loop not shown', () => {
+    beforeEach(() => set('showLoop', false));
+
+    it('is a tap on the empty track, and seeks there', () => {
+      pointer(track(), 'pointerdown', 60);
+      pointer(timeline(), 'pointerup', 60);
+      expect(seek).toHaveBeenCalledWith(6);
+    });
+
+    it('chooses a part when dragged, and says no scrub', () => {
+      const started = vi.fn();
+      fixture.componentInstance.scrubStart.subscribe(started);
+      pointer(track(), 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 100);
+      expect(lastChange()).toEqual({ range: { start: 6, end: 10 }, frameAt: 10 });
+      pointer(timeline(), 'pointerup', 100);
+      expect(rangeDone).toHaveBeenCalledWith('pointer');
+      expect(started).not.toHaveBeenCalled();
+      expect(seek).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('choosing a part on the empty track, beside a part that is shown', () => {
+    it('still chooses a new part, also across the old one, and never scrubs', () => {
+      const started = vi.fn();
+      fixture.componentInstance.scrubStart.subscribe(started);
+      pointer(track(), 'pointerdown', 150);
+      pointer(timeline(), 'pointermove', 30);
+      expect(lastChange().range).toEqual({ start: 3, end: 15 });
+      pointer(timeline(), 'pointerup', 30);
+      expect(rangeDone).toHaveBeenCalledWith('pointer');
+      expect(started).not.toHaveBeenCalled();
+      expect(seek).not.toHaveBeenCalled();
+    });
+  });
+
+  it('keeps the page from scrolling under a finger on the timeline', () => {
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
+    expect(css).toMatch(/touch-action:\s*none/);
+  });
 });
