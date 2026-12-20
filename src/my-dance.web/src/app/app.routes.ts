@@ -117,6 +117,8 @@ export const routes: Routes = [
     // Param is the blob id — the key the stream/info endpoints use.
     path: 'videos/:blobId',
     title: 'Watch · Dance Dance',
+    // The player runs edge to edge; the page puts its own margin round the rest.
+    data: { fullWidth: true },
     canActivate: [autoLoginPartialRoutesGuard],
     loadComponent: () => import('./features/videos/video-player').then((m) => m.VideoPlayer),
   },

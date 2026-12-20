@@ -1,12 +1,14 @@
 @if (loading()) {
-  <progress class="progress is-primary" max="100" aria-label="Loading recording">Loading…</progress>
+  <div class="gutter">
+    <progress class="progress is-primary" max="100" aria-label="Loading recording">Loading…</progress>
+  </div>
 } @else if (failed()) {
-  <div class="notification is-danger is-light" role="alert">
+  <div class="notification is-danger is-light gutter" role="alert">
     <p class="block">We couldn’t load this recording.</p>
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (info(); as video) {
-  <header class="block">
+  <header class="block gutter">
     @if (editingName()) {
       <div class="field has-addons">
         <div class="control is-expanded">
@@ -83,12 +85,12 @@
       (optionsOpenChange)="playerOptionsOpen.set($event)"
     />
   } @else {
-    <div class="notification is-warning is-light">
+    <div class="notification is-warning is-light gutter">
       This recording is still processing and isn’t playable yet. Check back shortly.
     </div>
   }
 
-  <div class="below" [hidden]="focusMode()">
+  <div class="below gutter" [hidden]="focusMode()">
     @if (siblings().length > 0) {
       <div class="block mt-5">
         <div class="tabs is-boxed">
@@ -177,5 +179,5 @@
     }
   </div>
 } @else {
-  <p class="has-text-grey">Recording not found.</p>
+  <p class="has-text-grey gutter">Recording not found.</p>
 }

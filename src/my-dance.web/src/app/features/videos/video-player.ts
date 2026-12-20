@@ -39,6 +39,21 @@ const SIBLINGS_PAGE_SIZE = 100;
   imports: [RouterLink, LongDatePipe, CommentsSection, VideoList, PracticePlayer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './video-player.html',
+  styles: `
+    /* The page is full width for the player; everything else keeps the margin of a section. */
+    .gutter {
+      box-sizing: border-box;
+      max-width: 1408px;
+      margin-inline: auto;
+      padding-inline: 1.5rem;
+    }
+    header.gutter {
+      padding-top: 1.5rem;
+    }
+    .below {
+      padding-bottom: 3rem;
+    }
+  `,
 })
 export class VideoPlayer {
   /** Bound from the route `:blobId` param via withComponentInputBinding(). */
