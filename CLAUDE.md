@@ -140,6 +140,24 @@ Backend integration tests require Docker (Testcontainers pulls PostgreSQL and Az
 
 CI runs via `.github/workflows/pr-gated.yaml` and validates API, frontend, mobile, converter, and initializer on every PR.
 
+## Way of working: sub-agents
+
+Features and larger changes are done with three sub-agents, in this order:
+
+1. **Implementer** writes the change in small commits (one logical change each, green tests and build after every commit) and its own tests for what it changes. For UI work it also checks the result in a real browser (Playwright + Chromium, at a desktop and a phone size, with axe-core), and reports what it could not verify.
+2. **Reviewer** reads the diff (read-only) and reports ranked, concrete defects with a failure scenario and a fix, and runs the suite and the build.
+3. **Implementer again** fixes the reported issues, each fix in its own commit with a test.
+4. **Tester** goes last and writes tests for the final behaviour: gaps the implementer left, edge cases, and regressions. It changes no production code; a production bug it finds is reported with a reproduction and goes back to the implementer as a short fix (a full second review only when that fix is large).
+
+Why this order: review findings change behaviour, so tests written before the review get rewritten. A tester at the end describes what actually ships.
+
+Rules for every agent in this process:
+
+- Agents commit but never push and never open a PR. The orchestrating session runs the full suite and the build itself, then pushes and updates the PR description.
+- Work happens on a feature branch from `master`, with small commits: one logical change each, subject in the style of the existing history, ending with the Co-Authored-By trailer.
+- Browser-check scripts and screenshots stay outside the repo (for example `/tmp`), and any temporary harness route is reverted and never committed.
+- Reports must say plainly what was verified and what was not (for example real iOS Safari, multi-touch).
+
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan

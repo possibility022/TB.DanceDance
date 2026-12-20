@@ -57,4 +57,24 @@ describe('TimeField', () => {
     fixture.detectChanges();
     expect(button().textContent?.trim()).toBe('Start at current time');
   });
+
+  describe('the playhead button', () => {
+    const button = () => (fixture.nativeElement as HTMLElement).querySelector('button');
+    const set = (name: string, value: unknown) => {
+      fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+    };
+
+    it('is there by default, and reports a press', () => {
+      const atPlayhead = vi.fn();
+      fixture.componentInstance.atPlayhead.subscribe(atPlayhead);
+      button()!.click();
+      expect(atPlayhead).toHaveBeenCalledTimes(1);
+    });
+
+    it('is disabled while the playhead cannot be used', () => {
+      set('playheadUsable', false);
+      expect(button()!.disabled).toBe(true);
+    });
+  });
 });

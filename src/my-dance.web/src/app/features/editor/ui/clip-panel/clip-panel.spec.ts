@@ -73,6 +73,14 @@ describe('ClipPanel', () => {
     expect(clip()).toMatchObject({ in: 4, out: 6 });
   });
 
+  it('still shows the playhead buttons of the trim fields', () => {
+    open(projectWith({}));
+    const names = [...el.querySelectorAll('app-time-field button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(names).toEqual(['Start at playhead', 'End at playhead']);
+  });
+
   it('makes one undo step of a slider drag', () => {
     open(projectWith({}));
     const volume = control('Volume');

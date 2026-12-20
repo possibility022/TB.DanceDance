@@ -273,9 +273,9 @@ describe('VideoPlayer', () => {
     afterEach(() => vi.restoreAllMocks());
 
     const deleteButton = (fixture: ComponentFixture<VideoPlayer>) =>
-      fixture.nativeElement.querySelector('button[aria-label="Delete recording"]') as
-        | HTMLButtonElement
-        | null;
+      fixture.nativeElement.querySelector(
+        'button[aria-label="Delete recording"]',
+      ) as HTMLButtonElement | null;
 
     it('shows the Delete button when the user owns the recording', () => {
       const { fixture } = createFixture({ video: { ...CONVERTED, isOwner: true } });
@@ -323,6 +323,277 @@ describe('VideoPlayer', () => {
       expect(deleteVideo).toHaveBeenCalledWith('vid1');
       expect(navigate).not.toHaveBeenCalled();
       expect(component.deleting()).toBe(false);
+    });
+  });
+
+  describe('focus mode with the practice options open', () => {
+    const below = (el: HTMLElement) => el.querySelector<HTMLElement>('.below')!;
+    const setOptions = (fixture: ComponentFixture<VideoPlayer>, open: boolean) => {
+      fixture.debugElement
+        .query((d) => d.name === 'app-practice-player')
+        .triggerEventHandler('optionsOpenChange', open);
+      fixture.detectChanges();
+    };
+
+    it('hides the siblings, the tabs and the comments, and keeps the header and the player', () => {
+      const { fixture } = createFixture({
+        groupId: 'g1',
+        getVideosForGroup: vi.fn(() =>
+          of({ items: [{ ...CONVERTED, blobId: 'b2', videoId: 'v2' }] }),
+        ),
+      });
+      const el: HTMLElement = fixture.nativeElement;
+      expect(below(el).hidden).toBe(false);
+      setOptions(fixture, true);
+      expect(below(el).hidden).toBe(true);
+      expect(below(el).querySelector('app-video-list')).not.toBeNull();
+      expect(below(el).querySelector('app-comments-section')).not.toBeNull();
+      expect(below(el).querySelector('[role="tablist"]')).not.toBeNull();
+      expect(el.querySelector('h1')?.hidden).toBe(false);
+      expect(el.querySelector('app-practice-player')).not.toBeNull();
+      expect(getComputedStyle(below(el)).display).toBe('none');
+    });
+
+    it('hides the comments when there are no siblings, and brings everything back', () => {
+      const { fixture } = createFixture({});
+      const el: HTMLElement = fixture.nativeElement;
+      setOptions(fixture, true);
+      expect(below(el).hidden).toBe(true);
+      expect(below(el).querySelector('app-comments-section')).not.toBeNull();
+      setOptions(fixture, false);
+      expect(below(el).hidden).toBe(false);
+    });
+
+    it('keeps the loaded comments and the tab when it comes back', () => {
+      const { fixture } = createFixture({
+        groupId: 'g1',
+        getVideosForGroup: vi.fn(() =>
+          of({ items: [{ ...CONVERTED, blobId: 'b2', videoId: 'v2' }] }),
+        ),
+      });
+      const el: HTMLElement = fixture.nativeElement;
+      fixture.componentInstance.setTab('comments');
+      fixture.detectChanges();
+      const section = below(el).querySelector('app-comments-section');
+      setOptions(fixture, true);
+      setOptions(fixture, false);
+      expect(below(el).querySelector('app-comments-section')).toBe(section);
+      expect(fixture.componentInstance.activeTab()).toBe('comments');
+    });
+  });
+
+  describe('focus mode, in detail', () => {
+    const below = (el: HTMLElement) => el.querySelector<HTMLElement>('.below')!;
+    const withSiblings = () =>
+      createFixture({
+        groupId: 'g1',
+        getVideosForGroup: vi.fn(() =>
+          of({ items: [{ ...CONVERTED, blobId: 'b2', videoId: 'v2' }] }),
+        ),
+      });
+    const setOptions = (fixture: ComponentFixture<VideoPlayer>, open: boolean) => {
+      fixture.debugElement
+        .query((d) => d.name === 'app-practice-player')
+        .triggerEventHandler('optionsOpenChange', open);
+      fixture.detectChanges();
+    };
+
+    it('is off at first, with everything visible', () => {
+      const { fixture, component } = withSiblings();
+      expect(component.focusMode()).toBe(false);
+      expect(below(fixture.nativeElement).hasAttribute('hidden')).toBe(false);
+    });
+
+    it('puts the tabs, the list and the comments in one block that the player is not part of', () => {
+      const { fixture } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(below(el).querySelector('[role="tablist"]')).not.toBeNull();
+      expect(below(el).querySelector('app-video-list')).not.toBeNull();
+      expect(below(el).querySelector('app-comments-section')).not.toBeNull();
+      expect(below(el).querySelector('app-practice-player')).toBeNull();
+      expect(below(el).querySelector('h1')).toBeNull();
+    });
+
+    it('hides that block, and only that block, while the options are open', () => {
+      const { fixture, component } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      setOptions(fixture, true);
+      expect(component.focusMode()).toBe(true);
+      expect(below(el).hasAttribute('hidden')).toBe(true);
+      expect(el.querySelector('h1')).not.toBeNull();
+      expect(el.querySelector('h1')!.closest('[hidden]')).toBeNull();
+      expect(el.querySelector('.subtitle')?.closest('[hidden]') ?? null).toBeNull();
+      expect(el.querySelector('app-practice-player')!.closest('[hidden]')).toBeNull();
+    });
+
+    it('is not undone by a style: the element is not displayed', () => {
+      const { fixture } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(getComputedStyle(below(el)).display).not.toBe('none');
+      setOptions(fixture, true);
+      expect(getComputedStyle(below(el)).display).toBe('none');
+      setOptions(fixture, false);
+      expect(getComputedStyle(below(el)).display).not.toBe('none');
+    });
+
+    it('shows everything again when the options close, and says so twice without harm', () => {
+      const { fixture, component } = withSiblings();
+      setOptions(fixture, true);
+      setOptions(fixture, true);
+      setOptions(fixture, false);
+      setOptions(fixture, false);
+      expect(component.focusMode()).toBe(false);
+      expect(below(fixture.nativeElement).hasAttribute('hidden')).toBe(false);
+    });
+
+    it('keeps the same elements, so nothing is loaded again and nothing is lost', () => {
+      const { fixture, comments } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      const list = el.querySelector('app-video-list');
+      const section = el.querySelector('app-comments-section');
+      const tabs = el.querySelector('[role="tablist"]');
+      const requests = comments.getCommentsForVideo.mock.calls.length;
+      setOptions(fixture, true);
+      setOptions(fixture, false);
+      expect(el.querySelector('app-video-list')).toBe(list);
+      expect(el.querySelector('app-comments-section')).toBe(section);
+      expect(el.querySelector('[role="tablist"]')).toBe(tabs);
+      expect(comments.getCommentsForVideo.mock.calls.length).toBe(requests);
+    });
+
+    it('keeps the chosen tab and its panel', () => {
+      const { fixture, component } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      component.setTab('comments');
+      fixture.detectChanges();
+      setOptions(fixture, true);
+      expect(el.querySelector<HTMLElement>('#panel-comments')!.hidden).toBe(false);
+      expect(el.querySelector<HTMLElement>('#panel-recordings')!.hidden).toBe(true);
+      setOptions(fixture, false);
+      expect(el.querySelector('#tab-comments')!.getAttribute('aria-selected')).toBe('true');
+      expect(el.querySelector<HTMLElement>('#panel-comments')!.hidden).toBe(false);
+    });
+
+    it('works through the real Options button and Escape', () => {
+      const { fixture } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      const options = [
+        ...el.querySelectorAll<HTMLButtonElement>('app-practice-player button'),
+      ].find((b) => b.textContent?.trim() === 'Options')!;
+      expect(options.getAttribute('aria-expanded')).toBe('false');
+      options.click();
+      fixture.detectChanges();
+      expect(below(el).hasAttribute('hidden')).toBe(true);
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(below(el).hasAttribute('hidden')).toBe(false);
+    });
+
+    it('hides the comments of a recording without siblings as well, and brings them back', () => {
+      const { fixture } = createFixture({});
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[role="tablist"]')).toBeNull();
+      setOptions(fixture, true);
+      expect(below(el).hasAttribute('hidden')).toBe(true);
+      expect(below(el).querySelector('app-comments-section')).not.toBeNull();
+      setOptions(fixture, false);
+      expect(below(el).hasAttribute('hidden')).toBe(false);
+    });
+
+    it('is wrapped around the siblings and the comments in both cases', () => {
+      for (const options of [{}, { groupId: 'g1' }]) {
+        TestBed.resetTestingModule();
+        const { fixture } = createFixture(options);
+        const el: HTMLElement = fixture.nativeElement;
+        expect(
+          below(el).querySelector('app-comments-section'),
+          JSON.stringify(options),
+        ).not.toBeNull();
+      }
+    });
+
+    describe('while the recording is still processing', () => {
+      const processing = () =>
+        createFixture({ video: { videoId: 'vid1', blobId: 'blob1', converted: false } });
+      const warning = (el: HTMLElement) =>
+        el.querySelector<HTMLElement>('.notification.is-warning')!;
+
+      it('has no player, and shows the warning', () => {
+        const { fixture } = processing();
+        const el: HTMLElement = fixture.nativeElement;
+        expect(el.querySelector('app-practice-player')).toBeNull();
+        expect(warning(el).hasAttribute('hidden')).toBe(false);
+        expect(warning(el).textContent).toContain('still processing');
+      });
+
+      it('is never in focus mode, so the warning and everything below stay', () => {
+        const { fixture, component } = processing();
+        const el: HTMLElement = fixture.nativeElement;
+        component.playerOptionsOpen.set(true);
+        fixture.detectChanges();
+        expect(component.focusMode()).toBe(false);
+        expect(warning(el).hasAttribute('hidden')).toBe(false);
+        expect(below(el).hasAttribute('hidden')).toBe(false);
+      });
+    });
+  });
+
+  describe('focus mode that cannot outlive the player', () => {
+    it('ends when the recording is loaded again and has no player', () => {
+      const { fixture, component, videos } = createFixture({});
+      component.playerOptionsOpen.set(true);
+      fixture.detectChanges();
+      expect(component.focusMode()).toBe(true);
+      videos.getVideo.mockReturnValue(of({ videoInformation: { ...CONVERTED, converted: false } }));
+      videos.streamUrl.mockReturnValue(null as unknown as string);
+      component.load();
+      fixture.detectChanges();
+      expect(component.focusMode()).toBe(false);
+      expect(component.playerOptionsOpen()).toBe(false);
+      expect(fixture.nativeElement.querySelector('.below').hasAttribute('hidden')).toBe(false);
+    });
+
+    it('does not come back for the next player that never said it was open', () => {
+      const { fixture, component, videos } = createFixture({});
+      component.playerOptionsOpen.set(true);
+      videos.getVideo.mockReturnValue(of({ videoInformation: { ...CONVERTED, converted: false } }));
+      component.load();
+      videos.getVideo.mockReturnValue(of({ videoInformation: CONVERTED }));
+      component.load();
+      fixture.detectChanges();
+      expect(component.focusMode()).toBe(false);
+    });
+  });
+
+  describe('the scroll position around focus mode', () => {
+    let scrollTo: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
+    });
+    afterEach(() => {
+      scrollTo.mockRestore();
+      delete (window as unknown as { scrollY?: number }).scrollY;
+    });
+
+    it('goes back to where it was when the options close', async () => {
+      const { fixture, component } = createFixture({});
+      component.playerOptionsOpen.set(true);
+      fixture.detectChanges();
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      component.playerOptionsOpen.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 640 });
+    });
+
+    it('does not scroll when focus mode never started', async () => {
+      const { fixture } = createFixture({});
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(scrollTo).not.toHaveBeenCalled();
     });
   });
 
@@ -382,7 +653,9 @@ describe('VideoPlayer', () => {
     });
 
     it('hides load more once every comment has been loaded', () => {
-      const getCommentsForVideo = vi.fn(() => of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }));
+      const getCommentsForVideo = vi.fn(() =>
+        of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }),
+      );
       const { component } = createFixture({ getCommentsForVideo });
       expect(component.canLoadMoreComments()).toBe(false);
     });
@@ -411,7 +684,9 @@ describe('VideoPlayer', () => {
     });
 
     it('loadMoreComments is a no-op while already loading or when there is nothing more to load', () => {
-      const getCommentsForVideo = vi.fn(() => of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }));
+      const getCommentsForVideo = vi.fn(() =>
+        of({ items: [{ id: 'c1' }, { id: 'c2' }], totalCount: 2 }),
+      );
       const { component } = createFixture({ getCommentsForVideo });
 
       expect(getCommentsForVideo).toHaveBeenCalledTimes(1);
