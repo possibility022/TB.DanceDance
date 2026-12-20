@@ -345,8 +345,8 @@ describe('PracticePlayer', () => {
       expect(String(switchBox().checked)).toBe('false');
       expect(switchBox().checked).toBe(false);
       expect(el.querySelector('.loop-part')).toBeNull();
-      const fields = el.querySelectorAll<HTMLInputElement>('app-loop-panel input[type="text"]');
-      expect([...fields].map((f) => f.value)).toEqual(['0:00.00', '0:20.00']);
+      expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:00.0');
+      expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:20.0');
     });
 
     it('goes back to the start of the part at its end', () => {
@@ -372,23 +372,6 @@ describe('PracticePlayer', () => {
       const part = el.querySelector<HTMLElement>('.loop-part')!;
       expect(part.style.left).toBe('25%');
       expect(part.style.width).toBe('25%');
-    });
-
-    it('takes typed times', () => {
-      const [start, end] = el.querySelectorAll<HTMLInputElement>(
-        'app-loop-panel input[type="text"]',
-      );
-      end.value = '0:12';
-      end.dispatchEvent(new Event('input'));
-      end.dispatchEvent(new Event('change'));
-      start.value = '3.5';
-      start.dispatchEvent(new Event('input'));
-      start.dispatchEvent(new Event('change'));
-      render();
-      expect(switchBox().checked).toBe(true);
-      play();
-      timeUpdate(12);
-      expect(video.currentTime).toBe(3.5);
     });
 
     it('starts again when a part at the end of the recording ends', () => {
@@ -2049,10 +2032,10 @@ describe('PracticePlayer', () => {
         expect(store().get('fresh')).toBeNull();
       });
 
-      it('shows the new place in the typed fields and on the timeline', () => {
+      it('shows the new place in the readouts and on the timeline', () => {
         click('Loop start +1 s');
-        const fields = el.querySelectorAll<HTMLInputElement>('app-loop-panel input[type="text"]');
-        expect([...fields].map((f) => f.value)).toEqual(['0:05.00', '0:08.00']);
+        expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:05.0');
+        expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:08.0');
         expect(handle('Loop start').getAttribute('aria-valuenow')).toBe('5.00');
       });
 
@@ -2363,9 +2346,10 @@ describe('PracticePlayer', () => {
         expect(section().querySelector('app-shortcut-list details')).not.toBeNull();
       });
 
-      it('has the part cards without a button to take a time from the playhead', () => {
-        expect(section().querySelectorAll('app-time-field')).toHaveLength(2);
-        expect(section().querySelectorAll('app-time-field button')).toHaveLength(0);
+      it('has the part card with readouts and no typed fields', () => {
+        expect(section().querySelectorAll('app-time-field')).toHaveLength(0);
+        expect(section().querySelector('input[type="text"]')).toBeNull();
+        expect(section().querySelectorAll('app-loop-panel p.readout output')).toHaveLength(2);
       });
 
       it('keeps the timeline, the bar and the Options button outside of it', () => {

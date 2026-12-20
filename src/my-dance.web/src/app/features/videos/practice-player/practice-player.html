@@ -66,8 +66,6 @@
     [available]="ready()"
     [pauseSeconds]="loopPause()"
     (enabledChange)="setLoopEnabled($event)"
-    (startChange)="setLoopStartAt($event)"
-    (endChange)="setLoopEndAt($event)"
     (nudge)="nudgeLoop($event.part, $event.seconds)"
     (pauseChange)="setLoopPause($event)"
   />

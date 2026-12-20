@@ -100,33 +100,30 @@ describe('LoopPanel', () => {
   });
 
   describe('the edges', () => {
-    const fieldOf = (label: string) =>
-      [...el.querySelectorAll<HTMLInputElement>('app-time-field input')].find((i) =>
-        el.querySelector(`label[for="${i.id}"]`)?.textContent?.includes(label),
-      )!;
+    const readout = (part: 'start' | 'end') => el.querySelector(`output[id$="-${part}"]`)!;
 
-    it('has a typed time for each edge and no playhead button', () => {
-      expect(fieldOf('Loop start').value).toBe('0:02.00');
-      expect(fieldOf('Loop end').value).toBe('0:05.25');
-      expect(el.querySelectorAll('app-time-field button')).toHaveLength(0);
+    it('shows the start, the end and the length as text, with no typed field', () => {
+      expect(readout('start').textContent).toBe('0:02.0');
+      expect(readout('end').textContent).toBe('0:05.2');
+      expect(el.textContent).toContain('Length');
+      expect(el.querySelector('.length output')!.textContent).toBe('3.3 s');
+      expect(el.querySelector('input[type="text"]')).toBeNull();
+      expect(el.querySelector('app-time-field')).toBeNull();
     });
 
-    it('reports typed times', () => {
-      const start = vi.fn();
-      const end = vi.fn();
-      fixture.componentInstance.startChange.subscribe(start);
-      fixture.componentInstance.endChange.subscribe(end);
-      for (const [label, text] of [
-        ['Loop start', '3'],
-        ['Loop end', '0:09'],
-      ]) {
-        const field = fieldOf(label);
-        field.value = text;
-        field.dispatchEvent(new Event('input'));
-        field.dispatchEvent(new Event('change'));
+    it('follows the range', () => {
+      fixture.componentRef.setInput('range', { start: 4.25, end: 9.5 });
+      fixture.detectChanges();
+      expect(readout('start').textContent).toBe('0:04.2');
+      expect(readout('end').textContent).toBe('0:09.5');
+      expect(el.querySelector('.length output')!.textContent).toBe('5.3 s');
+    });
+
+    it('ties each readout to the nudge buttons of its edge', () => {
+      for (const part of ['start', 'end'] as const) {
+        const group = el.querySelectorAll('.nudges')[part === 'start' ? 0 : 1];
+        expect(group.getAttribute('aria-describedby')).toBe(readout(part).id);
       }
-      expect(start).toHaveBeenCalledWith(3);
-      expect(end).toHaveBeenCalledWith(9);
     });
 
     it('has four nudge buttons for each edge, each with the edge in its name', () => {

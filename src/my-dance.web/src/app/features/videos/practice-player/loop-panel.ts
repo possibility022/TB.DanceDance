@@ -6,7 +6,7 @@ import {
   clampPause,
 } from '../../../shared/playback/practice-loop';
 import { OptionCard } from './option-card';
-import { TimeField } from '../../../shared/ui/time-field/time-field';
+import { formatTime } from '../../../shared/playback/time-text';
 import { PLAYER_SHORTCUTS } from './player-shortcuts';
 
 let nextId = 0;
@@ -14,7 +14,7 @@ let nextId = 0;
 /** Which part repeats: on or off, where it starts and ends, and the pause between repeats. */
 @Component({
   selector: 'app-loop-panel',
-  imports: [OptionCard, TimeField],
+  imports: [OptionCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset [disabled]="!available()">
@@ -36,16 +36,15 @@ let nextId = 0;
         <div class="times">
           @for (part of parts; track part) {
             <div class="edge">
-              <app-time-field
-                [label]="part === 'start' ? 'Loop start' : 'Loop end'"
-                [showButton]="false"
-                [value]="part === 'start' ? range().start : range().end"
-                (changed)="part === 'start' ? startChange.emit($event) : endChange.emit($event)"
-              />
+              <p class="readout">
+                <span>{{ part === 'start' ? 'Start' : 'End' }}</span>
+                <output [id]="id + '-' + part">{{ time(part) }}</output>
+              </p>
               <div
                 class="nudges"
                 role="group"
                 [attr.aria-label]="part === 'start' ? 'Move the loop start' : 'Move the loop end'"
+                [attr.aria-describedby]="id + '-' + part"
               >
                 @for (step of nudges; track step.seconds) {
                   <button
@@ -61,6 +60,10 @@ let nextId = 0;
             </div>
           }
         </div>
+        <p class="length">
+          <span>Length</span>
+          <output>{{ length() }}</output>
+        </p>
       </app-option-card>
       <app-option-card title="Repeat">
         <p class="pause-label" [id]="id + '-pause'">Pause between repeats</p>
@@ -127,6 +130,21 @@ let nextId = 0;
       grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
       gap: 0.75rem;
     }
+    .readout,
+    .length {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.25rem;
+      font-size: 0.875rem;
+    }
+    .readout output,
+    .length output {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .length {
+      margin: 0.5rem 0 0;
+    }
     .nudges,
     .stepper {
       display: flex;
@@ -173,13 +191,15 @@ export class LoopPanel {
   readonly available = input(true);
   readonly pauseSeconds = input(0);
   readonly enabledChange = output<boolean>();
-  readonly startChange = output<number>();
-  readonly endChange = output<number>();
   /** An edge moved by a little: a nudge button. */
   readonly nudge = output<{ part: 'start' | 'end'; seconds: number }>();
   readonly pauseChange = output<number>();
 
   readonly parts = ['start', 'end'] as const;
+  readonly length = computed(() => {
+    const { start, end } = this.range();
+    return `${(Math.round((end - start) * 10) / 10).toFixed(1)} s`;
+  });
   readonly nudges = [
     { seconds: -1, text: '−1 s' },
     { seconds: -0.1, text: '−0.1 s' },
@@ -201,6 +221,11 @@ export class LoopPanel {
   });
 
   /** One second more or less of pause, inside the limits. */
+  time(part: 'start' | 'end'): string {
+    const { start, end } = this.range();
+    return formatTime(part === 'start' ? start : end);
+  }
+
   stepPause(direction: -1 | 1): void {
     const next = clampPause(this.pauseSeconds() + direction);
     if (next !== this.pauseSeconds()) this.pauseChange.emit(next);
