@@ -15,12 +15,12 @@ describe('LoopPanel', () => {
   });
 
   it('says how long the part is and that it is off', () => {
-    expect(el.textContent).toContain('Off. Turn it on to repeat 3.3 s over and over.');
+    expect(el.textContent).toContain('Off. Turn it on to repeat 3.25 s over and over.');
     fixture.componentRef.setInput('enabled', true);
     fixture.componentRef.setInput('pauseSeconds', 2);
     fixture.detectChanges();
     expect(el.textContent).toContain(
-      'Repeats 3.3 s over and over, with 2 s to get ready between repeats.',
+      'Repeats 3.25 s over and over, with 2 s to get ready between repeats.',
     );
   });
 
@@ -103,10 +103,10 @@ describe('LoopPanel', () => {
     const readout = (part: 'start' | 'end') => el.querySelector(`output[id$="-${part}"]`)!;
 
     it('shows the start, the end and the length as text, with no typed field', () => {
-      expect(readout('start').textContent).toBe('0:02.0');
-      expect(readout('end').textContent).toBe('0:05.2');
+      expect(readout('start').textContent).toBe('0:02.00');
+      expect(readout('end').textContent).toBe('0:05.25');
       expect(el.textContent).toContain('Length');
-      expect(el.querySelector('.length output')!.textContent).toBe('3.3 s');
+      expect(el.querySelector('.length output')!.textContent).toBe('3.25 s');
       expect(el.querySelector('input[type="text"]')).toBeNull();
       expect(el.querySelector('app-time-field')).toBeNull();
     });
@@ -114,9 +114,9 @@ describe('LoopPanel', () => {
     it('follows the range', () => {
       fixture.componentRef.setInput('range', { start: 4.25, end: 9.5 });
       fixture.detectChanges();
-      expect(readout('start').textContent).toBe('0:04.2');
-      expect(readout('end').textContent).toBe('0:09.5');
-      expect(el.querySelector('.length output')!.textContent).toBe('5.3 s');
+      expect(readout('start').textContent).toBe('0:04.25');
+      expect(readout('end').textContent).toBe('0:09.50');
+      expect(el.querySelector('.length output')!.textContent).toBe('5.25 s');
     });
 
     it('ties each readout to the nudge buttons of its edge', () => {
@@ -186,26 +186,26 @@ describe('LoopPanel', () => {
 
     it('are output elements with the label Start or End', () => {
       expect(readouts()).toEqual([
-        { label: 'Start', value: '0:02.0' },
-        { label: 'End', value: '0:05.2' },
+        { label: 'Start', value: '0:02.00' },
+        { label: 'End', value: '0:05.25' },
       ]);
       expect(el.querySelectorAll('p.readout output')).toHaveLength(2);
     });
 
-    it('round the times down, like the clock, and the length to the nearest tenth', () => {
+    it('give hundredths, like the handles, and the length to the hundredth', () => {
       setRange({ start: 1.99, end: 3.04 });
-      expect(readouts().map((r) => r.value)).toEqual(['0:01.9', '0:03.0']);
-      expect(el.querySelector('.length output')!.textContent).toBe('1.1 s');
+      expect(readouts().map((r) => r.value)).toEqual(['0:01.99', '0:03.04']);
+      expect(el.querySelector('.length output')!.textContent).toBe('1.05 s');
     });
 
     it('show minutes and hours', () => {
       setRange({ start: 65.5, end: 3725 });
-      expect(readouts().map((r) => r.value)).toEqual(['1:05.5', '1:02:05.0']);
+      expect(readouts().map((r) => r.value)).toEqual(['1:05.50', '1:02:05.00']);
     });
 
-    it('show a part of 0 s as 0.0 s', () => {
+    it('show a part of 0 s as 0.00 s', () => {
       setRange({ start: 0, end: 0 });
-      expect(el.querySelector('.length output')!.textContent).toBe('0.0 s');
+      expect(el.querySelector('.length output')!.textContent).toBe('0.00 s');
     });
 
     it('have ids of their own, which differ between panels', () => {

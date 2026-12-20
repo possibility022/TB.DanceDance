@@ -346,8 +346,8 @@ describe('PracticePlayer', () => {
       expect(String(switchBox().checked)).toBe('false');
       expect(switchBox().checked).toBe(false);
       expect(el.querySelector('.loop-part')).toBeNull();
-      expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:00.0');
-      expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:20.0');
+      expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:00.00');
+      expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:20.00');
     });
 
     it('goes back to the start of the part at its end', () => {
@@ -2035,8 +2035,8 @@ describe('PracticePlayer', () => {
 
       it('shows the new place in the readouts and on the timeline', () => {
         click('Loop start +1 s');
-        expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:05.0');
-        expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:08.0');
+        expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:05.00');
+        expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:08.00');
         expect(handle('Loop start').getAttribute('aria-valuenow')).toBe('5.00');
       });
 
@@ -2653,9 +2653,9 @@ describe('PracticePlayer', () => {
     const lengthText = () => el.querySelector('app-loop-panel .length output')!.textContent!.trim();
 
     it('show the whole recording at first: start, end and length', () => {
-      expect(startText()).toBe('0:00.0');
-      expect(endText()).toBe('0:20.0');
-      expect(lengthText()).toBe('20.0 s');
+      expect(startText()).toBe('0:00.00');
+      expect(endText()).toBe('0:20.00');
+      expect(lengthText()).toBe('20.00 s');
     });
 
     it('name what they show', () => {
@@ -2669,13 +2669,13 @@ describe('PracticePlayer', () => {
     it('follow [ and ]', () => {
       timeUpdate(4.2);
       press('[');
-      expect(startText()).toBe('0:04.2');
-      expect(endText()).toBe('0:20.0');
-      expect(lengthText()).toBe('15.8 s');
+      expect(startText()).toBe('0:04.20');
+      expect(endText()).toBe('0:20.00');
+      expect(lengthText()).toBe('15.80 s');
       timeUpdate(9.5);
       press(']');
-      expect(endText()).toBe('0:09.5');
-      expect(lengthText()).toBe('5.3 s');
+      expect(endText()).toBe('0:09.50');
+      expect(lengthText()).toBe('5.30 s');
     });
 
     it('follow the nudges, to the tenth of a second', () => {
@@ -2685,10 +2685,10 @@ describe('PracticePlayer', () => {
       timeUpdate(8);
       press(']');
       click('Loop start +0.1 s');
-      expect(startText()).toBe('0:04.1');
+      expect(startText()).toBe('0:04.10');
       click('Loop end −1 s');
-      expect(endText()).toBe('0:07.0');
-      expect(lengthText()).toBe('2.9 s');
+      expect(endText()).toBe('0:07.00');
+      expect(lengthText()).toBe('2.90 s');
     });
 
     it('follow a drag on the timeline', () => {
@@ -2697,9 +2697,9 @@ describe('PracticePlayer', () => {
       pointer(track, 'pointerdown', 120);
       pointer(track, 'pointermove', 40);
       pointer(track, 'pointerup', 40);
-      expect(startText()).toBe('0:04.0');
-      expect(endText()).toBe('0:12.0');
-      expect(lengthText()).toBe('8.0 s');
+      expect(startText()).toBe('0:04.00');
+      expect(endText()).toBe('0:12.00');
+      expect(lengthText()).toBe('8.00 s');
     });
 
     it('show minutes in a longer recording', () => {
@@ -2714,16 +2714,27 @@ describe('PracticePlayer', () => {
       render();
       timeUpdate(65.5);
       press('[');
-      expect(startText()).toBe('1:05.5');
-      expect(endText()).toBe('3:20.0');
+      expect(startText()).toBe('1:05.50');
+      expect(endText()).toBe('3:20.00');
     });
 
     it('go back to the whole recording with Clear loop', () => {
       timeUpdate(4);
       press('[');
       click('Clear loop');
-      expect(startText()).toBe('0:00.0');
-      expect(endText()).toBe('0:20.0');
+      expect(startText()).toBe('0:00.00');
+      expect(endText()).toBe('0:20.00');
+    });
+
+    it('say the same times as the handles', () => {
+      timeUpdate(4.25);
+      press('[');
+      timeUpdate(9.5);
+      press(']');
+      const handle = (name: string) =>
+        el.querySelector(`[role="slider"][aria-label="${name}"]`)!.getAttribute('aria-valuetext');
+      expect(handle('Loop start')).toBe(`Loop start ${startText()}`);
+      expect(handle('Loop end')).toBe(`Loop end ${endText()}`);
     });
 
     it('show the saved part when a recording opens', () => {
@@ -2744,9 +2755,9 @@ describe('PracticePlayer', () => {
       media = fakeMedia(video);
       video.dispatchEvent(new Event('loadedmetadata'));
       render();
-      expect(startText()).toBe('0:04.2');
-      expect(endText()).toBe('0:09.5');
-      expect(lengthText()).toBe('5.3 s');
+      expect(startText()).toBe('0:04.25');
+      expect(endText()).toBe('0:09.50');
+      expect(lengthText()).toBe('5.25 s');
     });
 
     it('are text only: nothing in the options takes typing', () => {
@@ -2764,7 +2775,7 @@ describe('PracticePlayer', () => {
       expect(described[1]).toBe(el.querySelector('output[id$="-end"]'));
       timeUpdate(6);
       press('[');
-      expect(described[0]!.textContent?.trim()).toBe('0:06.0');
+      expect(described[0]!.textContent?.trim()).toBe('0:06.00');
     });
   });
 

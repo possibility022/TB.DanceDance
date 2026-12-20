@@ -6,7 +6,7 @@ import {
   clampPause,
 } from '../../../shared/playback/practice-loop';
 import { OptionCard } from './option-card';
-import { formatTime } from '../../../shared/playback/time-text';
+import { formatExactTime } from '../../../shared/playback/time-text';
 import { PLAYER_SHORTCUTS } from './player-shortcuts';
 
 let nextId = 0;
@@ -198,7 +198,7 @@ export class LoopPanel {
   readonly parts = ['start', 'end'] as const;
   readonly length = computed(() => {
     const { start, end } = this.range();
-    return `${(Math.round((end - start) * 10) / 10).toFixed(1)} s`;
+    return `${(end - start).toFixed(2)} s`;
   });
   readonly nudges = [
     { seconds: -1, text: '−1 s' },
@@ -212,7 +212,7 @@ export class LoopPanel {
   readonly maxPause = MAX_LOOP_PAUSE_SECONDS;
   readonly summary = computed(() => {
     const { start, end } = this.range();
-    const length = `${(Math.round((end - start) * 10) / 10).toFixed(1)} s`;
+    const length = `${(end - start).toFixed(2)} s`;
     const pause = this.pauseSeconds();
     const between = pause > 0 ? `, with ${pause} s to get ready between repeats` : '';
     return this.enabled()
@@ -220,12 +220,13 @@ export class LoopPanel {
       : `Off. Turn it on to repeat ${length} over and over${between}.`;
   });
 
-  /** One second more or less of pause, inside the limits. */
+  /** A moment of the part as the handles say it, to the hundredth. */
   time(part: 'start' | 'end'): string {
     const { start, end } = this.range();
-    return formatTime(part === 'start' ? start : end);
+    return formatExactTime(part === 'start' ? start : end);
   }
 
+  /** One second more or less of pause, inside the limits. */
   stepPause(direction: -1 | 1): void {
     const next = clampPause(this.pauseSeconds() + direction);
     if (next !== this.pauseSeconds()) this.pauseChange.emit(next);
