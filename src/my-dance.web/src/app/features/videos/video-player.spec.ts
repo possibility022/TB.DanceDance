@@ -474,12 +474,12 @@ describe('VideoPlayer', () => {
       expect(el.querySelector<HTMLElement>('#panel-comments')!.hidden).toBe(false);
     });
 
-    it('works through the real Options button and Escape', () => {
+    it('works through the real Select part button and Escape', () => {
       const { fixture } = withSiblings();
       const el: HTMLElement = fixture.nativeElement;
       const options = [
         ...el.querySelectorAll<HTMLButtonElement>('app-practice-player button'),
-      ].find((b) => b.textContent?.trim() === 'Options')!;
+      ].find((b) => b.textContent?.trim() === 'Select part')!;
       expect(options.getAttribute('aria-expanded')).toBe('false');
       options.click();
       fixture.detectChanges();
