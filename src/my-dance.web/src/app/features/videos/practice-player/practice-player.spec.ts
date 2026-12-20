@@ -3076,10 +3076,10 @@ describe('PracticePlayer', () => {
       expect(fixture.componentInstance.optionsOpen()).toBe(false);
     });
 
-    it('also says false for a new recording when they were closed, so a page can rely on it', () => {
+    it('says nothing for a new recording when they were closed, nor at the first render', () => {
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob5'));
       render();
-      expect(seen).toEqual([false]);
+      expect(seen).toEqual([]);
     });
 
     it('says what it says once per change, however often the same state is asked for', () => {

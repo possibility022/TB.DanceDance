@@ -634,9 +634,10 @@ export class PracticePlayer implements PlayerCommands {
     this.scrubbing = false;
     this.resumeAfterScrub = false;
     this.loadSettled.set(false);
+    // Said only if there was something to say: not at the first render of every recording.
+    if (this.optionsOpen()) this.optionsOpenChange.emit(false);
     this.optionsOpen.set(false);
     this.shortcutsOpen.set(false);
-    this.optionsOpenChange.emit(false);
     this.savedApplied = false;
     this.soundChosen = false;
     this.rate.set(NORMAL_PLAYBACK_RATE);

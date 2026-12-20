@@ -528,25 +528,72 @@ describe('VideoPlayer', () => {
         expect(warning(el).textContent).toContain('still processing');
       });
 
-      it('binds hidden on the warning to the focus mode', () => {
+      it('is never in focus mode, so the warning and everything below stay', () => {
         const { fixture, component } = processing();
         const el: HTMLElement = fixture.nativeElement;
-        component.focusMode.set(true);
+        component.playerOptionsOpen.set(true);
         fixture.detectChanges();
-        expect(warning(el).hasAttribute('hidden')).toBe(true);
-        expect(getComputedStyle(warning(el)).display).toBe('none');
-        component.focusMode.set(false);
-        fixture.detectChanges();
+        expect(component.focusMode()).toBe(false);
         expect(warning(el).hasAttribute('hidden')).toBe(false);
+        expect(below(el).hasAttribute('hidden')).toBe(false);
       });
+    });
+  });
 
-      it('hides the block below too', () => {
-        const { fixture, component } = processing();
-        component.focusMode.set(true);
-        fixture.detectChanges();
-        expect(below(fixture.nativeElement).hasAttribute('hidden')).toBe(true);
-        expect(fixture.nativeElement.querySelector('h1')).not.toBeNull();
-      });
+  describe('focus mode that cannot outlive the player', () => {
+    it('ends when the recording is loaded again and has no player', () => {
+      const { fixture, component, videos } = createFixture({});
+      component.playerOptionsOpen.set(true);
+      fixture.detectChanges();
+      expect(component.focusMode()).toBe(true);
+      videos.getVideo.mockReturnValue(of({ videoInformation: { ...CONVERTED, converted: false } }));
+      videos.streamUrl.mockReturnValue(null as unknown as string);
+      component.load();
+      fixture.detectChanges();
+      expect(component.focusMode()).toBe(false);
+      expect(component.playerOptionsOpen()).toBe(false);
+      expect(fixture.nativeElement.querySelector('.below').hasAttribute('hidden')).toBe(false);
+    });
+
+    it('does not come back for the next player that never said it was open', () => {
+      const { fixture, component, videos } = createFixture({});
+      component.playerOptionsOpen.set(true);
+      videos.getVideo.mockReturnValue(of({ videoInformation: { ...CONVERTED, converted: false } }));
+      component.load();
+      videos.getVideo.mockReturnValue(of({ videoInformation: CONVERTED }));
+      component.load();
+      fixture.detectChanges();
+      expect(component.focusMode()).toBe(false);
+    });
+  });
+
+  describe('the scroll position around focus mode', () => {
+    let scrollTo: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
+    });
+    afterEach(() => {
+      scrollTo.mockRestore();
+      delete (window as unknown as { scrollY?: number }).scrollY;
+    });
+
+    it('goes back to where it was when the options close', async () => {
+      const { fixture, component } = createFixture({});
+      component.playerOptionsOpen.set(true);
+      fixture.detectChanges();
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      component.playerOptionsOpen.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 640 });
+    });
+
+    it('does not scroll when focus mode never started', async () => {
+      const { fixture } = createFixture({});
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(scrollTo).not.toHaveBeenCalled();
     });
   });
 

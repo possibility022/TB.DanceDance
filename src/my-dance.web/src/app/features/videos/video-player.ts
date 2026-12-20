@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
+  untracked,
   computed,
   effect,
   inject,
@@ -55,6 +58,7 @@ export class VideoPlayer {
   private readonly doc = inject(DOCUMENT);
   private readonly viewport = inject(ViewportScroller);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -67,7 +71,10 @@ export class VideoPlayer {
   private currentCommentsPage = 0;
   private readonly videoId = signal<string | null>(null);
   /** The practice options are open: only the header and the player stay, so nothing pulls the page away. */
-  readonly focusMode = signal(false);
+  readonly playerOptionsOpen = signal(false);
+  /** Only while there is a player to close them again: a recording without one shows everything. */
+  readonly focusMode = computed(() => this.playerOptionsOpen() && !!this.streamUrl());
+  private savedScroll: number | null = null;
 
   readonly siblings = signal<readonly VideoInformation[]>([]);
   readonly posterUrl = computed(() => this.info()?.thumbnailUrl ?? null);
@@ -101,6 +108,21 @@ export class VideoPlayer {
       // doesn't reset scroll. Bring the player back into view at the top.
       this.viewport.scrollToPosition([0, 0]);
     });
+    // The page below the player goes away and comes back: the person returns to where they were.
+    effect(() => {
+      const on = this.focusMode();
+      untracked(() => {
+        const win = this.doc.defaultView;
+        if (!win) return;
+        if (on) {
+          this.savedScroll = win.scrollY;
+        } else if (this.savedScroll !== null) {
+          const top = this.savedScroll;
+          this.savedScroll = null;
+          afterNextRender(() => win.scrollTo({ top }), { injector: this.injector });
+        }
+      });
+    });
     effect(() => {
       this.groupId();
       this.eventId();
@@ -113,6 +135,8 @@ export class VideoPlayer {
     this.loading.set(true);
     this.failed.set(false);
     this.streamUrl.set(null);
+    // The player that had them open is gone.
+    this.playerOptionsOpen.set(false);
 
     forkJoin({
       info: this.videos.getVideo(this.blobId()),

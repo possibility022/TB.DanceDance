@@ -80,10 +80,10 @@
       [poster]="posterUrl()"
       [label]="'Recording: ' + video.name"
       [videoId]="video.videoId ?? null"
-      (optionsOpenChange)="focusMode.set($event)"
+      (optionsOpenChange)="playerOptionsOpen.set($event)"
     />
   } @else {
-    <div class="notification is-warning is-light" [hidden]="focusMode()">
+    <div class="notification is-warning is-light">
       This recording is still processing and isn’t playable yet. Check back shortly.
     </div>
   }
