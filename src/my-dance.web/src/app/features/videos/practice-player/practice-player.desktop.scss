@@ -1,0 +1,49 @@
+/*
+ * A desktop with a mouse: one compact row (the clock left, the transport in the middle, the
+ * extras right) as wide as the page container, and the options as a readable card above it.
+ * While the options are open the picture gives up some height, so the card and the bar both fit.
+ */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .dock > app-timeline,
+  .bar {
+    max-width: 1344px;
+    margin-inline: auto;
+  }
+
+  .bar {
+    flex-wrap: nowrap;
+    gap: 1rem;
+  }
+
+  /* Equal sides keep the transport in the middle. */
+  .status,
+  .extras {
+    flex: 1 1 0;
+    justify-content: flex-end;
+  }
+
+  .status {
+    order: -1;
+    justify-content: flex-start;
+  }
+
+  .transport {
+    flex: none;
+    gap: 0.5rem;
+  }
+
+  .options:not([hidden]) {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem 2rem;
+    max-width: 56rem;
+    margin: 0.75rem auto;
+    padding: 0.75rem 1rem;
+    /* scrollIntoView stops short of the sticky bar. */
+    scroll-margin-bottom: 8.5rem;
+  }
+
+  :host(.has-options:not(:fullscreen)) .video {
+    max-height: min(70vh, calc(100dvh - 24rem));
+  }
+}

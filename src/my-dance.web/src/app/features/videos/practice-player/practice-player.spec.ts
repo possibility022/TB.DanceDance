@@ -2916,6 +2916,35 @@ describe('PracticePlayer', () => {
       expect(document.activeElement).toBe(el.querySelector('section.options'));
     });
 
+    describe('scrolling the options into view', () => {
+      let scrolled: ReturnType<typeof vi.fn<(options?: ScrollIntoViewOptions) => void>>;
+      const screen = (desktop: boolean) =>
+        ((window as unknown as { matchMedia: unknown }).matchMedia = vi.fn(() => ({
+          matches: desktop,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })));
+
+      beforeEach(() => {
+        scrolled = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+        el.querySelector<HTMLElement>('section.options')!.scrollIntoView = scrolled;
+      });
+      afterEach(() => delete (window as unknown as { matchMedia?: unknown }).matchMedia);
+
+      it('brings the card into view on a desktop, where it opens under the picture', () => {
+        screen(true);
+        click('Select part');
+        expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' });
+      });
+
+      it('leaves the scrolling to the focus on a phone', () => {
+        screen(false);
+        click('Select part');
+        expect(scrolled).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(el.querySelector('section.options'));
+      });
+    });
+
     it('puts the focus back on the Options button when it was inside the panel', () => {
       click('Select part');
       button('+1 s pause').focus();
