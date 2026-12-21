@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DOCUMENT,
   ElementRef,
   inject,
   signal,
@@ -14,6 +13,7 @@ import { formatTime } from '../model/timeline';
 import { DraftStore, DraftSummary } from './draft-store';
 import { LongDatePipe } from '../../../shared/format/long-date.pipe';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { ConfirmService } from '../../../shared/ui/confirm/confirm.service';
 
 /** Edits stored in this browser. */
 @Component({
@@ -36,7 +36,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 })
 export class DraftsPage {
   private readonly store = inject(DraftStore);
-  private readonly doc = inject(DOCUMENT);
+  private readonly confirmService = inject(ConfirmService);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   readonly loading = signal(true);
@@ -76,7 +76,13 @@ export class DraftsPage {
     const question = draft.readable
       ? `Delete “${this.title(draft)}”? Your recordings are not affected.`
       : 'Delete this edit that can’t be opened? Your recordings are not affected.';
-    if (!this.doc.defaultView?.confirm(question)) return;
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete edit?',
+      message: question,
+      confirmLabel: 'Delete edit',
+      danger: true,
+    });
+    if (!confirmed || this.deletingId() || this.deletingAll()) return;
 
     this.deletingId.set(draft.id);
     this.deleteProblem.set(null);
@@ -97,7 +103,13 @@ export class DraftsPage {
     if (this.deletingId() || this.deletingAll()) return;
     const question =
       'Delete all your edits in this browser? This can’t be undone. Your recordings are not affected.';
-    if (!this.doc.defaultView?.confirm(question)) return;
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete all edits?',
+      message: question,
+      confirmLabel: 'Delete all edits',
+      danger: true,
+    });
+    if (!confirmed || this.deletingId() || this.deletingAll()) return;
 
     this.deletingAll.set(true);
     this.deleteProblem.set(null);
