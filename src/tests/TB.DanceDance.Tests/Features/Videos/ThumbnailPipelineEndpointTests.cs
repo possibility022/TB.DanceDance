@@ -17,6 +17,13 @@ namespace TB.DanceDance.Tests.Features.Videos;
 /// covered by <see cref="VideoUploaderTests"/> (publish/listing) and
 /// <see cref="AccessManagement.AccessServiceTests"/> (sharing rules) is not repeated here.
 /// </summary>
+/// <remarks>
+/// Runs on its own, not in parallel with other test classes: several tests here make every
+/// existing video ineligible and then expect exact results, and the Postgres container is an
+/// assembly fixture shared by all classes, so a converted video added by another class at the
+/// same time used to show up in the results.
+/// </remarks>
+[Collection(nameof(ThumbnailPipelineCollection))]
 public class ThumbnailPipelineEndpointTests(WebAppFixture App) : TestBaseWithAssemblyFixture<WebAppFixture>
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
@@ -31,9 +38,9 @@ public class ThumbnailPipelineEndpointTests(WebAppFixture App) : TestBaseWithAss
         ApiRoutes.Video.GetSingle.Replace("{blobId}", blobId);
 
     /// <summary>
-    /// WebAppFixture's Postgres container is shared across every test in this class (xunit runs
-    /// them sequentially), so leftover rows from earlier tests could otherwise win the
-    /// "next video for thumbnail" pick instead of the one this test just created.
+    /// WebAppFixture's Postgres container is shared across the whole test assembly, so leftover
+    /// rows from earlier tests could otherwise win the "next video for thumbnail" pick instead of
+    /// the one this test just created. (Rows added concurrently are ruled out by the collection.)
     /// </summary>
     private async Task MakeAllExistingVideosIneligibleForThumbnail()
     {
@@ -275,3 +282,7 @@ public class ThumbnailPipelineEndpointTests(WebAppFixture App) : TestBaseWithAss
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
+
+/// <summary>Runs <see cref="ThumbnailPipelineEndpointTests"/> with no other test class in parallel.</summary>
+[CollectionDefinition(nameof(ThumbnailPipelineCollection), DisableParallelization = true)]
+public class ThumbnailPipelineCollection;
