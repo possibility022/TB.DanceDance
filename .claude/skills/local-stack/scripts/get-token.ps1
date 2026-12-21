@@ -8,8 +8,10 @@
       1 -> testemail@email.com
       2 -> testemail2@email.com
 
-    Uses curl.exe (-k) so it works under both Windows PowerShell 5.1 and PowerShell 7
-    without -SkipCertificateCheck. Prints token metadata to stderr and the raw token to
+    Uses curl (-k) so it works under Windows PowerShell 5.1 and PowerShell 7 (Windows,
+    Linux, macOS) without -SkipCertificateCheck. On Windows that is curl.exe, because
+    "curl" is an alias of Invoke-WebRequest in Windows PowerShell. Without PowerShell on
+    Linux/macOS, use get-token.sh instead. Prints token metadata to stderr and the raw token to
     stdout, so `$t = ./get-token.ps1 -Raw` captures just the JWT.
 
 .EXAMPLE
@@ -60,7 +62,11 @@ $body = ($fields.GetEnumerator() | ForEach-Object {
         "$($_.Key)=$([uri]::EscapeDataString([string]$_.Value))"
     }) -join '&'
 
-$response = curl.exe -s -k -X POST "$AuthUrl/connect/token" `
+# "curl" is an Invoke-WebRequest alias in Windows PowerShell; elsewhere the binary is plain curl.
+$onWindows = $PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows
+$curl = if ($onWindows) { 'curl.exe' } else { 'curl' }
+
+$response = & $curl -s -k -X POST "$AuthUrl/connect/token" `
     -H 'Content-Type: application/x-www-form-urlencoded' `
     -H 'Accept: application/json' `
     --data $body
