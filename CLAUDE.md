@@ -49,9 +49,17 @@ dotnet build ./src/mobile/TB.DanceDance.Mobile/ -c Release -f net11.0-android --
 
 ### Certificates (local HTTPS)
 ```powershell
-tools/generateAuthSigningCert.ps1   # auth server signing cert
-tools/generateCertificate.ps1       # API TLS cert
+# Windows
+dotnet dev-certs https -ep $env:USERPROFILE\.aspnet\https\aspnetapp.pfx -p 2918379123298173918273861   # API + auth TLS cert
+tools/generateAuthSigningCert.ps1   # auth server signing certs -> .env.authserver-certs
 ```
+```bash
+# Linux / macOS (openssl)
+tools/generateDevCertificate.sh     # API + auth TLS cert -> ~/.aspnet/https/aspnetapp.pfx
+tools/generateAuthSigningCert.sh    # auth server signing certs -> .env.authserver-certs
+```
+`tools/generateCertificate.ps1` makes the Azure App Service certificate, not a local one. See
+README.md for the Linux `host.docker.internal` hosts entry.
 
 ## Architecture
 
