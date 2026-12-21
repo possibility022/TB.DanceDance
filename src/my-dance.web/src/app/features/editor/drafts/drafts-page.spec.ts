@@ -58,7 +58,7 @@ describe('DraftsPage', () => {
     const items = [...el.querySelectorAll('li')].map((li) =>
       li.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(items[0]).toContain('Waltz 1 clip · 1:03.0 · Last changed 04 June 2026');
+    expect(items[0]).toContain('Waltz 1 clip · 1:03.0 · Last changed 4 June 2026');
     expect(items[1]).toContain('Untitled edit 3 clips · 0:05.0');
     expect(el.querySelector('[aria-label="Open Waltz"]')?.getAttribute('href')).toBe('/editor/d1');
     expect(el.querySelector('a[href="/editor/new"]')?.textContent).toContain('New edit');

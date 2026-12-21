@@ -12,12 +12,13 @@ import { RouterLink } from '@angular/router';
 
 import { formatTime } from '../model/timeline';
 import { DraftStore, DraftSummary } from './draft-store';
+import { LongDatePipe } from '../../../shared/format/long-date.pipe';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 /** Edits stored in this browser. */
 @Component({
   selector: 'app-drafts-page',
-  imports: [RouterLink, DatePipe, EmptyState],
+  imports: [RouterLink, DatePipe, LongDatePipe, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './drafts-page.html',
   styles: `

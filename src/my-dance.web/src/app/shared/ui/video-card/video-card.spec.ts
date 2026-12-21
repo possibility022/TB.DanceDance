@@ -48,7 +48,7 @@ describe('VideoCard', () => {
     const el = (await setup(CONVERTED)).nativeElement as HTMLElement;
     expect(el.querySelector('h3')?.textContent).toContain('Waltz basics');
     const meta = el.querySelector('p')?.textContent ?? '';
-    expect(meta).toContain('04 June 2026');
+    expect(meta).toContain('4 June 2026');
     expect(meta).not.toContain('3:21');
     expect(el.querySelector('.video-card__duration')?.textContent?.trim()).toBe('3:21');
   });
