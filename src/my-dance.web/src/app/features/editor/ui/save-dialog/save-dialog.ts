@@ -232,7 +232,11 @@ export class SaveDialog {
     });
   }
 
-  /** For the route guard: false when the user stays to let the work finish. */
+  /**
+   * For the route guard: false when the user stays to let the work finish. The browser's own confirm
+   * on purpose: the guard needs the answer at once, and this dialog sits in the top layer, above any
+   * Bulma modal of the shared ConfirmService.
+   */
   confirmLeave(): boolean {
     if (!this.busy()) return true;
     const leave =
