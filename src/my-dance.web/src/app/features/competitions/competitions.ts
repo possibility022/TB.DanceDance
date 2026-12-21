@@ -6,11 +6,12 @@ import { CompetitionsService } from '../../core/api/competitions.service';
 import { CompetitionSummaryResponse } from '../../core/api/api-models';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CompetitionCreateDialog } from './competition-create-dialog';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 
 /** List of the owner's competitions, with a create dialog. */
 @Component({
   selector: 'app-competitions',
-  imports: [RouterLink, LongDatePipe, CompetitionCreateDialog],
+  imports: [RouterLink, LongDatePipe, CompetitionCreateDialog, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './competitions.html',
 })

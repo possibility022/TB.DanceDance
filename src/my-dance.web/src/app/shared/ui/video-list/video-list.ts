@@ -3,15 +3,18 @@ import { Params } from '@angular/router';
 
 import { VideoInformation } from '../../../core/api/api-models';
 import { VideoCard } from '../video-card/video-card';
+import { EmptyState } from '../empty-state/empty-state';
 
 /** Responsive grid of recordings, with an empty-state message. */
 @Component({
   selector: 'app-video-list',
-  imports: [VideoCard],
+  imports: [VideoCard, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (videos().length === 0) {
-      <p class="has-text-grey">{{ emptyMessage() }}</p>
+      <app-empty-state [heading]="emptyMessage()" [message]="emptyHint()">
+        <ng-content select="[empty-action]" />
+      </app-empty-state>
     } @else {
       <div class="columns is-multiline">
         @for (video of videos(); track video.videoId ?? video.blobId ?? $index) {
@@ -42,6 +45,8 @@ import { VideoCard } from '../video-card/video-card';
 export class VideoList {
   readonly videos = input.required<readonly VideoInformation[]>();
   readonly emptyMessage = input('No recordings yet.');
+  /** A line under the empty message: what to do next. */
+  readonly emptyHint = input('');
   /** Show a per-card Edit action (owner-only, processed recordings). */
   readonly editable = input(false);
   readonly shareable = input(false);

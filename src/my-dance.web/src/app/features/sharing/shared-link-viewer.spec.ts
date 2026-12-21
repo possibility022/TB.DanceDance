@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { SharedLinkViewer } from './shared-link-viewer';
@@ -38,6 +39,7 @@ function createFixture(opts: {
   TestBed.configureTestingModule({
     imports: [SharedLinkViewer],
     providers: [
+      provideRouter([]),
       { provide: SharingService, useValue: sharing },
       { provide: CommentsService, useValue: comments },
       { provide: AuthService, useValue: { isAuthenticated: authed } },

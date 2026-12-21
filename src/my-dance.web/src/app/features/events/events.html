@@ -1,10 +1,34 @@
-<header class="events-page__header">
-  <div>
-    <h1 class="title">Events</h1>
-    <p class="subtitle">Workshops, competitions and showcases, with their recordings.</p>
-  </div>
-  <button type="button" class="button is-primary" (click)="openCreateModal()">Create event</button>
-</header>
+@if (selected(); as event) {
+  <button type="button" class="button is-ghost back-link" (click)="clearSelection()">
+    <app-icon name="back" />
+    <span>All events</span>
+  </button>
+  <header class="page-header">
+    <div>
+      <h1 #eventHeading class="title" tabindex="-1">{{ event.name }}</h1>
+      <p class="subtitle">{{ event.date | longDate }}</p>
+    </div>
+    <div class="buttons">
+      <button type="button" class="button is-primary" (click)="openUploadDialog()">Upload</button>
+      <a class="button is-light" [routerLink]="['/events', event.id, 'manage']">Manage invites</a>
+    </div>
+  </header>
+} @else {
+  <header class="page-header">
+    <div>
+      <h1 #listHeading class="title" tabindex="-1">Events</h1>
+      <p class="subtitle">Workshops, competitions and showcases, with their recordings.</p>
+    </div>
+    <!-- With no events yet, the empty state offers this instead. -->
+    @if (loading() || failed() || items().length > 0) {
+      <div class="buttons">
+        <button type="button" class="button is-primary" (click)="openCreateModal()">
+          Create event
+        </button>
+      </div>
+    }
+  </header>
+}
 
 @if (loading()) {
   <progress class="progress is-primary" max="100" aria-label="Loading events">
@@ -16,95 +40,71 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (selected(); as event) {
-  <section class="box events-page__panel events-page__recordings-panel">
-    <div class="events-page__detail-header block">
-      <div>
-        <button type="button" class="button is-light is-small mb-3" (click)="clearSelection()">
-          Back to events
-        </button>
-        <h2 class="title is-4 mb-1">{{ event.name }}</h2>
-        <p class="subtitle is-6 has-text-grey">{{ event.date | longDate }}</p>
-      </div>
-      <div class="events-page__detail-meta">
-        <span class="tag is-info is-light">Recordings</span>
-        <button type="button" class="button is-primary is-small" (click)="openUploadDialog()">
-          Upload
-        </button>
-        <a class="button is-light is-small" [routerLink]="['/events', event.id, 'manage']">
-          Manage invites
-        </a>
-      </div>
+  @if (videosLoading()) {
+    <progress class="progress is-primary" max="100" aria-label="Loading recordings">
+      Loading&hellip;
+    </progress>
+  } @else if (videosFailed()) {
+    <div class="notification is-danger is-light" role="alert">
+      <p class="block">We couldn't load this event's recordings.</p>
+      <button type="button" class="button is-danger" (click)="select(event)">Try again</button>
     </div>
+  } @else {
+    <h2 class="is-sr-only">Recordings</h2>
+    <app-video-list
+      [videos]="videos()"
+      [scopeEventId]="event.id ?? ''"
+      emptyMessage="No recordings yet"
+      emptyHint="Upload the first recording of this event."
+    >
+      <button empty-action type="button" class="button is-primary" (click)="openUploadDialog()">
+        Upload
+      </button>
+    </app-video-list>
 
-    @if (videosLoading()) {
-      <progress class="progress is-primary" max="100" aria-label="Loading recordings">
-        Loading&hellip;
-      </progress>
-    } @else if (videosFailed()) {
-      <div class="notification is-danger is-light" role="alert">
-        <p class="block">We couldn't load this event's recordings.</p>
-        <button type="button" class="button is-danger" (click)="select(event)">Try again</button>
+    @if (videosCanLoadMore()) {
+      <div class="block has-text-centered">
+        <button
+          type="button"
+          class="button"
+          [class.is-loading]="videosLoadingMore()"
+          [disabled]="videosLoadingMore()"
+          (click)="loadMoreVideos()"
+        >
+          Load more
+        </button>
       </div>
-    } @else {
-      <app-video-list
-        [videos]="videos()"
-        [scopeEventId]="event.id ?? ''"
-        emptyMessage="No recordings for this event yet."
-      />
-
-      @if (videosCanLoadMore()) {
-        <div class="block has-text-centered">
-          <button
-            type="button"
-            class="button"
-            [class.is-loading]="videosLoadingMore()"
-            [disabled]="videosLoadingMore()"
-            (click)="loadMoreVideos()"
-          >
-            Load more
-          </button>
-        </div>
-      }
     }
-  </section>
-} @else {
-  <section
-    class="box events-page__panel events-page__event-list-panel"
-    aria-labelledby="events-list-title"
+  }
+} @else if (items().length === 0) {
+  <app-empty-state
+    heading="No events yet"
+    message="Create an event for a workshop, competition or showcase and collect its recordings in one place."
   >
-    <div class="events-page__panel-header">
-      <div>
-        <h2 id="events-list-title" class="title is-5 mb-1">Your events</h2>
-        <p class="is-size-7 has-text-grey">{{ items().length }} total events</p>
-      </div>
-    </div>
-
-    @if (items().length === 0) {
-      <div class="content mt-4">
-        <p class="has-text-grey">You don't have access to any events yet.</p>
-        <button type="button" class="button is-primary is-light" (click)="openCreateModal()">
-          Create the first event
+    <button type="button" class="button is-primary" (click)="openCreateModal()">
+      Create the first event
+    </button>
+  </app-empty-state>
+} @else {
+  @for (group of eventSeasonGroups(); track group.key) {
+    <h2 class="events-page__section-label">{{ group.label }}</h2>
+    <nav class="panel mb-5" [attr.aria-label]="group.label + ' events'">
+      @for (event of group.events; track event.id ?? $index) {
+        <button
+          type="button"
+          class="panel-block events-page__event-button"
+          [attr.data-event-id]="event.id"
+          (click)="select(event)"
+        >
+          <span class="is-flex-grow-1">
+            <span class="has-text-weight-semibold is-block">{{ event.name }}</span>
+            <span class="is-size-7 has-text-text-weak">{{ event.date | longDate }}</span>
+          </span>
+          <app-icon name="chevronRight" />
         </button>
-      </div>
-    } @else {
-      @for (group of eventSeasonGroups(); track group.key) {
-        <h3 class="events-page__section-label">{{ group.label }}</h3>
-        <div class="events-page__list">
-          @for (event of group.events; track event.id ?? $index) {
-            <button type="button" class="events-page__event-button" (click)="select(event)">
-              <span>
-                <span class="events-page__event-name">{{ event.name }}</span>
-                <span class="events-page__event-date is-size-7 has-text-grey">
-                  {{ event.date | longDate }}
-                </span>
-              </span>
-              <span class="events-page__event-arrow" aria-hidden="true">&rsaquo;</span>
-            </button>
-          }
-        </div>
       }
-    }
-  </section>
+    </nav>
+  }
 }
 
 <app-upload-dialog
@@ -114,12 +114,18 @@
   (closed)="closeUploadDialog()"
 />
 
-<div class="modal" [class.is-active]="createModalOpen()">
+<div
+  class="modal"
+  [class.is-active]="createModalOpen()"
+  [appModal]="createModalOpen()"
+  (dismiss)="closeCreateModal()"
+  aria-labelledby="create-event-title"
+>
   <div class="modal-background" (click)="closeCreateModal()"></div>
   <div class="modal-card">
     <header class="modal-card-head">
-      <p class="modal-card-title">Create an event</p>
-      <button type="button" class="delete" aria-label="close" (click)="closeCreateModal()"></button>
+      <h2 class="modal-card-title" id="create-event-title" tabindex="-1">Create an event</h2>
+      <button type="button" class="delete" aria-label="Close dialog" (click)="closeCreateModal()"></button>
     </header>
 
     <form [formGroup]="form" (ngSubmit)="createEvent()">
@@ -140,8 +146,10 @@
               formControlName="name"
               maxlength="200"
               autocomplete="off"
+              aria-describedby="event-name-help"
             />
           </div>
+          <p id="event-name-help" class="help">Required.</p>
         </div>
 
         <div class="field">
@@ -152,7 +160,7 @@
         </div>
       </section>
 
-      <footer class="modal-card-foot events-page__modal-actions">
+      <footer class="modal-card-foot">
         <button type="button" class="button" [disabled]="creating()" (click)="closeCreateModal()">
           Cancel
         </button>

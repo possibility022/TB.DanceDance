@@ -32,6 +32,9 @@ const ICONS = {
   fullscreen: 'M8 3H4v4M16 3h4v4M4 17v4h4M20 17v4h-4',
   settings:
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  chevronRight: 'M9 6l6 6-6 6',
   exitFullscreen: 'M8 3v4H4M16 3v4h4M4 17h4v4M20 17h-4v4',
 } as const;
 
@@ -64,8 +67,8 @@ export type IconName = keyof typeof ICONS;
       flex: none;
     }
     svg {
-      width: 1.25rem;
-      height: 1.25rem;
+      width: var(--app-icon-size, 1.25rem);
+      height: var(--app-icon-size, 1.25rem);
     }
   `,
 })

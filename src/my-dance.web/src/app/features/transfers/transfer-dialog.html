@@ -1,18 +1,18 @@
-<div class="modal" [class.is-active]="open()">
+<div
+  class="modal"
+  [class.is-active]="open()"
+  [appModal]="open()"
+  (dismiss)="close()"
+  aria-labelledby="transfer-dialog-title"
+>
   <div class="modal-background" (click)="close()"></div>
   <div class="modal-card">
     <header class="modal-card-head">
-      <p class="modal-card-title">Transfer "{{ videoName() }}"</p>
-      <button type="button" class="delete" aria-label="close" (click)="close()"></button>
+      <h2 class="modal-card-title" id="transfer-dialog-title" tabindex="-1">Transfer “{{ videoName() }}”</h2>
+      <button type="button" class="delete" aria-label="Close dialog" (click)="close()"></button>
     </header>
 
     <section class="modal-card-body">
-      <p class="block">
-        Transferring <strong>gives this recording away</strong>: once the recipient opens the link
-        and accepts, ownership moves to them immediately. If this was a mistake, you can roll it
-        back from <strong>My Transfers</strong> for 30 days after they accept.
-      </p>
-
       @if (existingTransfer()) {
         <div class="notification is-warning is-light">
           <p class="block">
@@ -33,14 +33,19 @@
           <p class="block">
             Transfer link created. Send it to the person you want to give this recording to.
           </p>
-          <p class="block has-text-grey is-size-7">
-            Once they accept, you can still roll it back from <strong>My Transfers</strong> for 30
+          <p class="block has-text-text-weak is-size-7">
+            Once they accept, you can still roll it back from <strong>My transfers</strong> for 30
             days.
           </p>
           <app-copy-link [url]="shareUrl()" [message]="shareMessage()" />
         </div>
       } @else {
-        <form [formGroup]="transferForm" (ngSubmit)="transfer()">
+        <p class="notification is-warning is-light">
+          Transferring <strong>gives this recording away</strong>: once the recipient opens the
+          link and accepts, ownership moves to them immediately. If this was a mistake, you can roll
+          it back from <strong>My transfers</strong> for 30 days after they accept.
+        </p>
+        <form id="transfer-form" [formGroup]="transferForm" (ngSubmit)="transfer()">
           <div class="field">
             <label class="label" for="transfer-expiration">Link expires after (days)</label>
             <div class="control">
@@ -54,16 +59,6 @@
               />
             </div>
           </div>
-          <div class="field">
-            <button
-              type="submit"
-              class="button is-warning"
-              [class.is-loading]="transferring()"
-              [disabled]="transferForm.invalid || transferring()"
-            >
-              Create transfer link
-            </button>
-          </div>
           @if (transferFailed()) {
             <p class="help is-danger">
               We couldn't create the transfer. The recording must be private, converted, and not
@@ -73,5 +68,22 @@
         </form>
       }
     </section>
+
+    <footer class="modal-card-foot">
+      <button type="button" class="button" (click)="close()">
+        {{ transferResult() ? 'Done' : 'Cancel' }}
+      </button>
+      @if (!existingTransfer() && !transferResult()) {
+        <button
+          type="submit"
+          form="transfer-form"
+          class="button is-warning"
+          [class.is-loading]="transferring()"
+          [disabled]="transferForm.invalid || transferring()"
+        >
+          Create transfer link
+        </button>
+      }
+    </footer>
   </div>
 </div>

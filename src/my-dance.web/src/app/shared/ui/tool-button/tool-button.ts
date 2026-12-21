@@ -57,8 +57,8 @@ import { Icon, IconName } from '../icon/icon';
     }
     .tool[aria-pressed='true'],
     .tool[aria-expanded='true'] {
-      background: var(--bulma-link-light);
-      color: var(--bulma-link-dark);
+      background: var(--app-accent-soft);
+      color: var(--app-accent);
     }
     .tool:not([aria-disabled]):active {
       background: var(--bulma-background-active);

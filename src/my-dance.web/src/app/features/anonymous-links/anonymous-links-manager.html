@@ -76,13 +76,13 @@
       <button type="button" class="button is-danger" (click)="load()">Try again</button>
     </div>
   } @else if (links().length === 0) {
-    <p class="has-text-grey mt-3">No links yet.</p>
+    <p class="has-text-text-weak mt-3">No links yet.</p>
   } @else {
     @if (revokeFailed()) {
       <p class="help is-danger mt-3" role="alert">We couldn't revoke the link. Please try again.</p>
     }
-    <div class="table-container mt-3">
-      <table class="table is-fullwidth is-striped">
+    <div class="table-container mt-3" tabindex="0" role="region" aria-label="Links for people without an account">
+      <table class="table is-fullwidth is-striped stack-table">
         <thead>
           <tr>
             <th scope="col">Name</th>
@@ -96,11 +96,11 @@
         <tbody>
           @for (link of links(); track link.id) {
             <tr>
-              <td>{{ link.name || '—' }}</td>
-              <td>{{ link.status }}</td>
-              <td>{{ link.createdAt | longDate }}</td>
-              <td>{{ link.expireAt | longDate }}</td>
-              <td>{{ link.createdByName || '—' }}</td>
+              <td data-label="Name">{{ link.name || '—' }}</td>
+              <td data-label="Status">{{ link.status }}</td>
+              <td data-label="Created">{{ link.createdAt | longDate }}</td>
+              <td data-label="Expires">{{ link.expireAt | longDate }}</td>
+              <td data-label="Created by">{{ link.createdByName || '—' }}</td>
               <td class="has-text-right">
                 @if (link.status === 'Active') {
                   <button

@@ -28,6 +28,7 @@ import { CommentEdit, CommentReport, CommentsSection } from '../comments/comment
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { VideoList } from '../../shared/ui/video-list/video-list';
 import { PracticePlayer } from './practice-player/practice-player';
+import { DurationPipe } from '../../shared/format/duration.pipe';
 
 export type SidebarTab = 'comments' | 'recordings';
 
@@ -36,19 +37,28 @@ const SIBLINGS_PAGE_SIZE = 100;
 
 @Component({
   selector: 'app-video-player',
-  imports: [RouterLink, LongDatePipe, CommentsSection, VideoList, PracticePlayer],
+  imports: [RouterLink, LongDatePipe, CommentsSection, VideoList, PracticePlayer, DurationPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './video-player.html',
   styles: `
     /* The page is full width for the player; everything else keeps the margin of a section. */
+    /* Lines the text up with the navbar: Bulma's container, plus a margin on small screens. */
     .gutter {
       box-sizing: border-box;
-      max-width: 1408px;
-      margin-inline: auto;
       padding-inline: 1.5rem;
     }
+    @media screen and (min-width: 1024px) {
+      .gutter {
+        padding-inline: 0;
+      }
+    }
     header.gutter {
-      padding-top: 1.5rem;
+      margin-top: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .video-player__heading {
+      flex: 1 1 20rem;
+      min-width: 0;
     }
     .below {
       padding-bottom: 3rem;

@@ -42,7 +42,7 @@ describe('GroupsList', () => {
   it('shows an empty state when the user administers no groups', () => {
     const { fixture } = createFixture(vi.fn(() => of({ groups: [] })));
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain("don't administer any groups");
+    expect(el.textContent).toContain('You don’t run any groups yet');
   });
 
   it('shows a failure state and allows retrying', () => {

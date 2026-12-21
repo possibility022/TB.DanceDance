@@ -46,7 +46,7 @@ export const routes: Routes = [
   },
   {
     path: 'videos/upload',
-    title: 'Upload · Dance Dance',
+    title: 'Upload a recording · Dance Dance',
     canActivate: [autoLoginPartialRoutesGuard],
     loadComponent: () => import('./features/upload/upload').then((m) => m.Upload),
   },
@@ -59,7 +59,7 @@ export const routes: Routes = [
   {
     // Above `editor/:draftId` so that "new" isn't captured as an id.
     path: 'editor/new',
-    title: 'Edit · Dance Dance',
+    title: 'New edit · Dance Dance',
     canActivate: [autoLoginPartialRoutesGuard],
     loadComponent: () => import('./features/editor/ui/new-edit-page').then((m) => m.NewEditPage),
   },

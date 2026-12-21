@@ -16,13 +16,14 @@ import { TransfersService } from '../../core/api/transfers.service';
 import { TransferSummaryResponse } from '../../core/api/api-models';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
+import { Modal } from '../../shared/ui/modal/modal';
 
 const DEFAULT_EXPIRATION_DAYS = 7;
 
 /** Modal: create a transfer link that gives ownership of a single recording to the recipient. */
 @Component({
   selector: 'app-transfer-dialog',
-  imports: [ReactiveFormsModule, CopyLink],
+  imports: [ReactiveFormsModule, CopyLink, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transfer-dialog.html',
 })

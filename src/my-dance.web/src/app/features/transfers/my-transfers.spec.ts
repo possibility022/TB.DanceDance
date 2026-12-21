@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { MyTransfers } from './my-transfers';
@@ -18,7 +19,7 @@ function createFixture(overrides: {
 
   TestBed.configureTestingModule({
     imports: [MyTransfers],
-    providers: [{ provide: TransfersService, useValue: transfers }],
+    providers: [provideRouter([]), { provide: TransfersService, useValue: transfers }],
   });
 
   const fixture: ComponentFixture<MyTransfers> = TestBed.createComponent(MyTransfers);
@@ -121,5 +122,12 @@ describe('MyTransfers', () => {
     const { component, transfers } = createFixture({});
     component.revoke({});
     expect(transfers.revokeTransfer).not.toHaveBeenCalled();
+  });
+
+  it('statusLabel turns the status into words', () => {
+    const { component } = createFixture({});
+    expect(component.statusLabel({ status: 'RolledBack' } as TransferSummaryResponse)).toBe('Rolled back');
+    expect(component.statusLabel({ status: 'Pending' } as TransferSummaryResponse)).toBe('Pending');
+    expect(component.statusLabel({} as TransferSummaryResponse)).toBe('');
   });
 });

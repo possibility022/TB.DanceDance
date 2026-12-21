@@ -1,4 +1,4 @@
-<header class="group-videos__header">
+<header class="page-header">
   <div>
     <h1 class="title">Lesson recordings</h1>
     <p class="subtitle">Recordings from your regular groups, newest first.</p>
@@ -19,11 +19,14 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (sortedVideos().length === 0) {
-  <div class="notification is-info is-light">
-    <p class="block">It looks like you don’t have access to any group recordings yet.</p>
-    <a class="button is-info" routerLink="/videos/requestassignment">Request access</a>
-  </div>
+  <app-empty-state
+    heading="No group recordings yet"
+    message="Ask to join a group to see its lesson recordings here."
+  >
+    <a class="button is-primary" routerLink="/videos/requestassignment">Request access</a>
+  </app-empty-state>
 } @else {
+  <h2 class="is-sr-only">Recordings</h2>
   <div class="columns is-multiline">
     @for (video of sortedVideos(); track video.videoId ?? video.blobId ?? $index) {
       <div class="column is-one-third-desktop is-half-tablet">

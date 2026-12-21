@@ -20,6 +20,7 @@ type Copied = 'link' | 'message' | null;
           readonly
           [value]="url()"
           aria-label="Share link"
+          (focus)="$any($event.target).select()"
         />
       </div>
       @if (hasMessage()) {
@@ -28,7 +29,6 @@ type Copied = 'link' | 'message' | null;
             type="button"
             class="button is-small"
             (click)="copyMessage()"
-            aria-label="Copy a ready-to-send message with the link"
           >
             {{ copied() === 'message' ? 'Copied!' : 'Copy message' }}
           </button>
@@ -39,12 +39,12 @@ type Copied = 'link' | 'message' | null;
           type="button"
           class="button is-small"
           (click)="copyLink()"
-          aria-label="Copy just the link"
         >
           {{ copied() === 'link' ? 'Copied!' : 'Copy link' }}
         </button>
       </div>
     </div>
+    <span class="is-sr-only" aria-live="polite">{{ copied() ? 'Copied to clipboard' : '' }}</span>
   `,
   styles: `
     :host {
@@ -52,6 +52,19 @@ type Copied = 'link' | 'message' | null;
     }
     .field {
       margin-bottom: 0;
+    }
+    @media screen and (max-width: 768px) {
+      .field.has-addons {
+        flex-wrap: wrap;
+        row-gap: 0.5rem;
+      }
+      .field.has-addons .control.is-expanded {
+        flex-basis: 100%;
+      }
+      .field.has-addons .control .input,
+      .field.has-addons .control:nth-child(2) .button {
+        border-radius: var(--bulma-radius);
+      }
     }
   `,
 })

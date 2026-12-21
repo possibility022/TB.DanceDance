@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { CompetitionsService } from '../../core/api/competitions.service';
 import { CommentVisibility, COMMENT_VISIBILITY_LABELS } from '../../shared/format/enums';
+import { Modal } from '../../shared/ui/modal/modal';
 
 const VISIBILITY_OPTIONS = [
   CommentVisibility.LoggedInOnly,
@@ -15,7 +16,7 @@ const VISIBILITY_OPTIONS = [
 /** Modal form for creating a new competition. */
 @Component({
   selector: 'app-competition-create-dialog',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './competition-create-dialog.html',
 })

@@ -37,12 +37,20 @@ const MAX_NAME_LENGTH = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div>
-      <h1 class="title">New edit</h1>
+      <header class="page-header">
+        <div>
+          <h1 class="title">New edit</h1>
+          <p class="subtitle">
+            Choose one or more of your recordings to cut, slow down, mirror or caption. The
+            originals never change.
+          </p>
+        </div>
+      </header>
       @if (problem(); as message) {
         <div class="notification is-danger is-light" role="alert">{{ message }}</div>
         <div class="buttons">
           @if (signedOut()) {
-            <button type="button" class="button" (click)="auth.login()">Sign in</button>
+            <button type="button" class="button is-primary" (click)="auth.login()">Log in</button>
           } @else if (canRetry()) {
             <button type="button" class="button" (click)="start(from())">Try again</button>
           }
@@ -58,13 +66,11 @@ const MAX_NAME_LENGTH = 100;
           aria-label="Opening the recording"
         ></progress>
       } @else {
-        <p class="block">
-          Choose one or more of your recordings to cut, slow down, mirror or caption. The originals
-          never change.
-        </p>
         <div class="buttons">
-          <button type="button" class="button" (click)="choosing.set(true)">Add recording</button>
-          <a class="button" routerLink="/editor">Go to edits</a>
+          <button type="button" class="button is-primary" (click)="choosing.set(true)">
+            Add recording
+          </button>
+          <a class="button is-light" routerLink="/editor">Go to edits</a>
         </div>
       }
     </div>

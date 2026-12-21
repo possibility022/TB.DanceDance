@@ -14,4 +14,13 @@ import { CookieConsent } from './layout/cookie-consent/cookie-consent';
 export class App {
   /** For routes that want the whole window, through `data: { fullWidth: true }`. */
   readonly fullWidth = signal(false);
+
+  /**
+   * Moves focus to the page content. A plain `#main-content` link would resolve against
+   * `<base href="/">` and navigate to the home page instead.
+   */
+  skipToMain(event: Event, main: HTMLElement): void {
+    event.preventDefault();
+    main.focus();
+  }
 }

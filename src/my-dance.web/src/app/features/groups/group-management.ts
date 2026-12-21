@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +27,7 @@ import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
 import { AccessRequests } from '../access/access-requests';
 import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manager';
+import { Icon } from '../../shared/ui/icon/icon';
 
 /** Per-group admin screen: pending requests, members, admins, and invite links. Admin-only (server-enforced). */
 @Component({
@@ -37,6 +39,8 @@ import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manage
     LongDatePipe,
     CopyLink,
     AnonymousLinksManager,
+    RouterLink,
+    Icon,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './group-management.html',

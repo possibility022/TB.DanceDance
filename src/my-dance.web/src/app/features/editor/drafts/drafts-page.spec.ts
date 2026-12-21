@@ -63,7 +63,7 @@ describe('DraftsPage', () => {
     expect(el.querySelector('[aria-label="Open Waltz"]')?.getAttribute('href')).toBe('/editor/d1');
     expect(el.querySelector('a[href="/editor/new"]')?.textContent).toContain('New edit');
     expect(el.textContent).toContain('Edits are stored in this browser only.');
-    expect(el.textContent).toContain('also after you sign out, until you delete them');
+    expect(el.textContent).toContain('after you log out, until you delete them');
   });
 
   it('lists an edit that cannot be opened, so that it can be deleted', async () => {

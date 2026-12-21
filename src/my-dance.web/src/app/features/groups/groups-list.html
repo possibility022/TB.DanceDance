@@ -1,6 +1,14 @@
-<header class="block">
-  <h1 class="title">Manage groups</h1>
-  <p class="subtitle">Select a group to manage its members and admins.</p>
+<header class="page-header">
+  <div>
+    <h1 class="title">Manage groups</h1>
+    <p class="subtitle">Select a group to manage its members and admins.</p>
+  </div>
+  <!-- With no groups yet, the empty state offers this instead. -->
+  @if (loading() || failed() || items().length > 0) {
+    <div class="buttons">
+      <a class="button is-primary" routerLink="/groups/create">Create group</a>
+    </div>
+  }
 </header>
 
 @if (loading()) {
@@ -11,17 +19,25 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (items().length === 0) {
-  <p class="has-text-grey">You don't administer any groups yet.</p>
+  <app-empty-state
+    heading="You don’t run any groups yet"
+    message="Create a group to invite dancers and share lesson recordings with them."
+  >
+    <a class="button is-primary" routerLink="/groups/create">Create a group</a>
+  </app-empty-state>
 } @else {
-  <div class="box">
+  <nav class="panel" aria-label="Your groups">
     @for (group of items(); track group.id) {
       <a
-        class="button is-fullwidth is-justify-content-space-between mb-2"
+        class="panel-block is-justify-content-space-between is-gap-2 py-3"
         [routerLink]="['/groups', group.id, 'manage']"
       >
-        <span>{{ group.name }}</span>
-        <span class="is-size-7 has-text-grey">{{ group.seasonStart | seasonRange: group.seasonEnd }}</span>
+        <span class="has-text-weight-semibold">{{ group.name }}</span>
+        <span class="is-flex is-align-items-center is-gap-1">
+          <span class="tag is-light">{{ group.seasonStart | seasonRange: group.seasonEnd }}</span>
+          <app-icon name="chevronRight" />
+        </span>
       </a>
     }
-  </div>
+  </nav>
 }

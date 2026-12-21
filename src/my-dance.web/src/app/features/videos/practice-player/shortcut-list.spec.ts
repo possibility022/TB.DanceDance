@@ -37,14 +37,14 @@ describe('ShortcutList', () => {
 
   it('marks only the speed shortcuts as working with the options open', () => {
     const marked = rows()
-      .filter((row) => row.querySelector('dt span')?.textContent === '(Options)')
-      .map((row) => row.querySelector('dt')!.textContent!.replace('(Options)', '').trim());
+      .filter((row) => row.querySelector('dt span')?.textContent === '(Select part)')
+      .map((row) => row.querySelector('dt')!.textContent!.replace('(Select part)', '').trim());
     expect(marked).toEqual(['Slower or faster', 'Normal speed']);
   });
 
   it('says which keys need the options', () => {
     expect(el.querySelector('details p')?.textContent).toBe(
-      'Speed keys work only while Options is open.',
+      'Speed keys work only while Select part is open.',
     );
   });
 
@@ -72,8 +72,9 @@ describe('ShortcutList', () => {
       expect(flat.querySelector('details')).toBeNull();
       expect(flat.querySelector('summary')).toBeNull();
       expect(flat.querySelector('div.shortcuts')).not.toBeNull();
-      expect(flat.querySelector('p')?.textContent).toBe(
-        'Speed keys work only while Options is open.',
+      expect(flat.querySelector('p.title')?.textContent).toBe('Keyboard shortcuts');
+      expect(flat.querySelector('p:not(.title)')?.textContent).toBe(
+        'Speed keys work only while Select part is open.',
       );
       expect(flat.querySelectorAll('dl > div')).toHaveLength(SHORTCUT_LIST.length);
       expect(flat.querySelectorAll('dt span')).toHaveLength(2);

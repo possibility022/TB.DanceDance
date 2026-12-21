@@ -1,9 +1,15 @@
-<div class="modal" [class.is-active]="open()">
+<div
+  class="modal"
+  [class.is-active]="open()"
+  [appModal]="open()"
+  (dismiss)="close()"
+  aria-labelledby="share-dialog-title"
+>
   <div class="modal-background" (click)="close()"></div>
   <div class="modal-card">
     <header class="modal-card-head">
-      <p class="modal-card-title">Share “{{ videoName() }}”</p>
-      <button type="button" class="delete" aria-label="close" (click)="close()"></button>
+      <h2 class="modal-card-title" id="share-dialog-title" tabindex="-1">Share “{{ videoName() }}”</h2>
+      <button type="button" class="delete" aria-label="Close dialog" (click)="close()"></button>
     </header>
 
     <section class="modal-card-body">
@@ -28,11 +34,14 @@
             Allow comments
           </label>
         </div>
-        <div class="field">
+        <div class="field ml-5" [class.has-text-text-weak]="!form.value.allowComments">
           <label class="checkbox">
             <input type="checkbox" formControlName="allowAnonymousComments" />
             Allow comments from people who aren’t logged in
           </label>
+          @if (!form.value.allowComments) {
+            <p class="help">Needs “Allow comments”.</p>
+          }
         </div>
 
         <div class="field">
@@ -64,7 +73,7 @@
             <div class="control">
               <button
                 type="button"
-                class="button is-warning"
+                class="button is-primary is-light"
                 [disabled]="updatingVisibility() || selectedVisibility() === savedVisibility()"
                 (click)="applyVisibility()"
               >
@@ -79,13 +88,13 @@
 
       <h3 class="title is-6">Existing links</h3>
       @if (links().length === 0) {
-        <p class="has-text-grey">No links for this recording yet.</p>
+        <p class="has-text-text-weak">No links for this recording yet.</p>
       } @else {
         @for (link of links(); track link.linkId) {
-          <div class="box">
+          <div class="box p-4">
             <app-copy-link [url]="shareUrl(link)" [message]="messageFor(link)" />
-            <div class="is-flex is-align-items-center is-justify-content-space-between">
-              <span class="is-size-7 has-text-grey">
+            <div class="is-flex is-align-items-center is-justify-content-space-between mt-3">
+              <span class="is-size-7 has-text-text-weak">
                 @if (link.isRevoked) {
                   <span class="tag is-danger is-light">Revoked</span>
                 } @else {
@@ -95,7 +104,7 @@
               @if (!link.isRevoked) {
                 <button
                   type="button"
-                  class="button is-small is-text has-text-danger"
+                  class="button is-small is-danger is-light"
                   (click)="revoke(link)"
                 >
                   Revoke
@@ -106,5 +115,9 @@
         }
       }
     </section>
+
+    <footer class="modal-card-foot">
+      <button type="button" class="button" (click)="close()">Done</button>
+    </footer>
   </div>
 </div>

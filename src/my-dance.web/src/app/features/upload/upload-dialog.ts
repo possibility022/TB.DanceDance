@@ -17,6 +17,8 @@ import { BlobUploadService } from '../../core/api/blob-upload.service';
 import { UploadService } from '../../core/api/upload.service';
 import { ProduceUploadUrlRequest, SharingWithType } from '../../core/api/api-models';
 import { PRIVATE_TARGET, UploadTarget, loadUploadTargets } from './upload-targets';
+import { Modal } from '../../shared/ui/modal/modal';
+import { Icon } from '../../shared/ui/icon/icon';
 
 interface FileRow {
   readonly id: string;
@@ -36,15 +38,9 @@ interface UploadItem {
 
 @Component({
   selector: 'app-upload-dialog',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Modal, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './upload-dialog.html',
-  styles: `
-    .upload-dialog__footer {
-      justify-content: flex-end;
-      gap: 0.5rem;
-    }
-  `,
 })
 export class UploadDialog {
   private readonly uploads = inject(UploadService);

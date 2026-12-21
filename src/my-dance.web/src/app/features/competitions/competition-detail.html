@@ -6,23 +6,34 @@
     <a class="button" routerLink="/competitions">Back to competitions</a>
   </div>
 } @else {
-  <header class="block is-flex is-justify-content-space-between is-align-items-flex-start">
+  <a class="button is-ghost back-link" routerLink="/competitions">
+    <app-icon name="back" />
+    <span>All competitions</span>
+  </a>
+  <header class="page-header">
     <div>
-      <h1 class="title mb-1">{{ competition()!.name }}</h1>
-      <p class="subtitle is-6 has-text-grey">
-        @if (competition()!.location) { {{ competition()!.location }} }
-        @if (competition()!.date) { · {{ competition()!.date | longDate }} }
-      </p>
+      <h1 class="title">{{ competition()!.name }}</h1>
+      @if (competition()!.location || competition()!.date) {
+        <p class="subtitle is-6">
+          {{ competition()!.location }}
+          @if (competition()!.location && competition()!.date) {
+            ·
+          }
+          @if (competition()!.date) {
+            {{ competition()!.date | longDate }}
+          }
+        </p>
+      }
     </div>
     <div class="buttons">
       <button type="button" class="button is-primary" (click)="openShare()">Share</button>
-      <button type="button" class="button" (click)="rename()">Rename</button>
+      <button type="button" class="button is-light" (click)="rename()">Rename</button>
       <button type="button" class="button is-danger is-light" (click)="deleteCompetition()">Delete</button>
     </div>
   </header>
 
   <section class="block">
-    <div class="is-flex is-justify-content-space-between is-align-items-center mb-2">
+    <div class="level is-mobile mb-4">
       <h2 class="title is-5 mb-0">Recordings in this competition</h2>
       <button type="button" class="button is-primary is-light" (click)="openAddDialog()">Add recordings</button>
     </div>
@@ -31,8 +42,13 @@
       [scopeCompetitionId]="competitionId()"
       [removable]="true"
       (remove)="remove($event)"
-      emptyMessage="No recordings grouped yet. Use “Add recordings” to get started."
-    />
+      emptyMessage="No recordings yet"
+      emptyHint="Add your recordings from this competition to share them as one feedback thread."
+    >
+      <button empty-action type="button" class="button is-primary" (click)="openAddDialog()">
+        Add recordings
+      </button>
+    </app-video-list>
   </section>
 
   <app-add-videos-dialog
@@ -47,6 +63,7 @@
   <section class="block">
     <h2 class="title is-5">Feedback</h2>
     <app-comments-section
+      [heading]="null"
       [comments]="commentList()"
       [canCompose]="false"
       [canLoadMore]="canLoadMoreComments()"

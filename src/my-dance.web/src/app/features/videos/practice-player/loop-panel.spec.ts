@@ -128,19 +128,19 @@ describe('LoopPanel', () => {
 
     it('asks for a second more or less', () => {
       set('pauseSeconds', 4);
-      button('Longer pause').click();
+      button('+1 s pause').click();
       expect(changed).toHaveBeenLastCalledWith(5);
-      button('Shorter pause').click();
+      button('−1 s pause').click();
       expect(changed).toHaveBeenLastCalledWith(3);
     });
 
     it('stops at 0 and at 10, and says so', () => {
-      expect(button('Shorter pause').getAttribute('aria-disabled')).toBe('true');
-      button('Shorter pause').click();
+      expect(button('−1 s pause').getAttribute('aria-disabled')).toBe('true');
+      button('−1 s pause').click();
       set('pauseSeconds', 10);
-      expect(button('Longer pause').getAttribute('aria-disabled')).toBe('true');
-      expect(button('Shorter pause').hasAttribute('aria-disabled')).toBe(false);
-      button('Longer pause').click();
+      expect(button('+1 s pause').getAttribute('aria-disabled')).toBe('true');
+      expect(button('−1 s pause').hasAttribute('aria-disabled')).toBe(false);
+      button('+1 s pause').click();
       expect(changed).not.toHaveBeenCalled();
     });
 

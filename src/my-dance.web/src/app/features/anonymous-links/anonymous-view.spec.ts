@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Meta } from '@angular/platform-browser';
@@ -28,7 +29,7 @@ function createFixture(
 
   TestBed.configureTestingModule({
     imports: [AnonymousView],
-    providers: [{ provide: AnonymousLinksService, useValue: service }],
+    providers: [provideRouter([]), { provide: AnonymousLinksService, useValue: service }],
   });
 
   const fixture: ComponentFixture<AnonymousView> = TestBed.createComponent(AnonymousView);

@@ -5,11 +5,13 @@ import { RouterLink } from '@angular/router';
 import { GroupsService } from '../../core/api/groups.service';
 import { GroupModel } from '../../core/api/api-models';
 import { SeasonRangePipe } from '../../shared/format/season-range.pipe';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
+import { Icon } from '../../shared/ui/icon/icon';
 
 /** Lists the groups the current user administers; selecting one opens its management screen. */
 @Component({
   selector: 'app-groups-list',
-  imports: [RouterLink, SeasonRangePipe],
+  imports: [RouterLink, SeasonRangePipe, EmptyState, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './groups-list.html',
 })

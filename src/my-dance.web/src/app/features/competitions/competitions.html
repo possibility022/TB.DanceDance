@@ -1,11 +1,9 @@
-<header class="block level">
-  <div class="level-left">
-    <div>
-      <h1 class="title">Competitions</h1>
-      <p class="subtitle">Group your private recordings and share them as one feedback thread.</p>
-    </div>
+<header class="page-header">
+  <div>
+    <h1 class="title">Competitions</h1>
+    <p class="subtitle">Group your private recordings and share them as one feedback thread.</p>
   </div>
-  <div class="level-right">
+  <div class="buttons">
     <button type="button" class="button is-primary" (click)="openCreateModal()">Add competition</button>
   </div>
 </header>
@@ -24,14 +22,19 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (items().length === 0) {
-  <p class="has-text-grey">You haven’t created any competitions yet.</p>
+  <app-empty-state
+    heading="No competitions yet"
+    message="Group recordings from one competition and share them as a single feedback thread."
+  >
+    <button type="button" class="button is-primary" (click)="openCreateModal()">Add competition</button>
+  </app-empty-state>
 } @else {
   <div class="columns is-multiline">
     @for (competition of items(); track competition.id) {
       <div class="column is-one-third-desktop is-half-tablet">
         <a class="box is-block" [routerLink]="['/competitions', competition.id]">
-          <h3 class="title is-6 mb-2">{{ competition.name }}</h3>
-          <p class="is-size-7 has-text-grey">
+          <h2 class="title is-6 mb-2">{{ competition.name }}</h2>
+          <p class="is-size-7 has-text-text-weak">
             {{ competition.videoCount }} recording{{ competition.videoCount === 1 ? '' : 's' }}
             @if (competition.location) { · {{ competition.location }} }
             @if (competition.date) { · {{ competition.date | longDate }} }

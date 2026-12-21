@@ -1,9 +1,8 @@
-<header class="block">
-  <h1 class="title">My transfers</h1>
-  <p class="subtitle">
-    Recordings you've offered to give away. Once the recipient accepts, ownership moves to them
-    right away — but you can roll it back for 30 days if it was a mistake.
-  </p>
+<header class="page-header">
+  <div>
+    <h1 class="title">My transfers</h1>
+    <p class="subtitle">Recordings you’ve offered to someone else.</p>
+  </div>
 </header>
 
 @if (loading()) {
@@ -14,32 +13,50 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (items().length === 0) {
-  <p class="has-text-grey">You haven't created any transfers yet.</p>
+  <app-empty-state
+    heading="No transfers"
+    message="Transfer a recording from My recordings to give it to someone else."
+  >
+    <a class="button is-primary" routerLink="/videos/my">Go to My recordings</a>
+  </app-empty-state>
 } @else {
+  <p class="notification is-info is-light">
+    Once the recipient accepts, ownership moves to them right away. If it was a mistake, you can
+    roll it back for 30 days.
+  </p>
   @for (transfer of items(); track transfer.linkId) {
     <div class="box">
-      <div class="is-flex is-justify-content-space-between is-align-items-center">
-        <div>
-          <span
-            class="tag"
-            [class.is-warning]="isPending(transfer)"
-            [class.is-info]="isAccepted(transfer)"
-            [class.is-light]="!isPending(transfer) && !isAccepted(transfer)"
-          >
-            {{ transfer.status }}
-          </span>
-          <span class="ml-2">
+      <div class="is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center is-gap-1">
+        <div class="my-transfers__info">
+          <h2 class="title is-6 mb-1">
+            @for (item of transfer.items ?? []; track item.videoId ?? $index) {
+              {{ item.name || 'Untitled recording' }}{{ $last ? '' : ', ' }}
+            } @empty {
+              No recordings
+            }
+          </h2>
+          <p class="is-size-7 has-text-text-weak">
             {{ transfer.items?.length ?? 0 }} recording{{
               (transfer.items?.length ?? 0) === 1 ? '' : 's'
             }}
-            · {{ transfer.totalSizeBytes | fileSize }}
-          </span>
+            · {{ transfer.totalSizeBytes | fileSize }} · Created {{ transfer.createdAt | longDate }}
+            @if (isPending(transfer) && transfer.expireAt) {
+              · Expires {{ transfer.expireAt | longDate }}
+            }
+          </p>
         </div>
-        <span class="is-size-7 has-text-grey">Created {{ transfer.createdAt | longDate }}</span>
+        <span
+          class="tag"
+          [class.is-warning]="isPending(transfer)"
+          [class.is-info]="isAccepted(transfer)"
+          [class.is-light]="!isPending(transfer) && !isAccepted(transfer)"
+        >
+          {{ statusLabel(transfer) }}
+        </span>
       </div>
 
       @if (isPending(transfer)) {
-        <div class="is-flex is-align-items-flex-start mt-3" style="gap: 0.5rem">
+        <div class="is-flex is-flex-wrap-wrap is-align-items-flex-start is-gap-1 mt-3">
           <app-copy-link
             class="is-flex-grow-1"
             [url]="shareUrl(transfer)"
@@ -56,7 +73,7 @@
       }
 
       @if (canRollback(transfer)) {
-        <div class="notification is-info is-light mt-3" role="alert">
+        <div class="notification is-info is-light mt-3">
           <p class="block">
             <strong>Ownership has moved to the recipient.</strong>
             You can roll this back until {{ transfer.rollbackDeadline | longDate }} — rolling back

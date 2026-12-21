@@ -221,6 +221,26 @@ describe('Events', () => {
     expect(component.videosLoadingMore()).toBe(false);
   });
 
+  it('moves focus to the event heading on select, and back to that event on the list', async () => {
+    const { fixture, component } = createEventsFixture({
+      getEventVideos: vi.fn(() => of({ items: [], totalCount: 0 })),
+    });
+    document.body.appendChild(fixture.nativeElement);
+    const el: HTMLElement = fixture.nativeElement;
+
+    component.select(GALA);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(document.activeElement?.textContent).toContain('Gala');
+
+    component.clearSelection();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('[data-event-id="e1"]'));
+    fixture.nativeElement.remove();
+  });
+
   it('createEvent() does nothing while the form is invalid', () => {
     const { component, events } = createEventsFixture({});
     component.createEvent();

@@ -21,6 +21,7 @@ import { CommentVisibility, COMMENT_VISIBILITY_LABELS } from '../../shared/forma
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
+import { Modal } from '../../shared/ui/modal/modal';
 
 const DEFAULT_EXPIRATION_DAYS = 7;
 
@@ -33,7 +34,7 @@ const VISIBILITY_OPTIONS = [
 /** Modal: create and manage shared links for a single recording. */
 @Component({
   selector: 'app-share-dialog',
-  imports: [ReactiveFormsModule, LongDatePipe, CopyLink],
+  imports: [ReactiveFormsModule, LongDatePipe, CopyLink, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './share-dialog.html',
 })
@@ -83,7 +84,9 @@ export class ShareDialog {
   }
 
   shareUrl(link: SharedLinkResponse): string {
-    return link.shareUrl || `${window.location.origin}/shared/${link.linkId}`;
+    const url = link.shareUrl || `/shared/${link.linkId}`;
+    // A path from the API is made absolute: people paste it into another app.
+    return url.startsWith('/') ? `${window.location.origin}${url}` : url;
   }
 
   /** A warm, ready-to-send message for this link, naming the recording or competition. */
