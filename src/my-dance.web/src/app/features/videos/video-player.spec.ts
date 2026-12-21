@@ -325,6 +325,35 @@ describe('VideoPlayer', () => {
       expect(navigate).not.toHaveBeenCalled();
       expect(component.deleting()).toBe(false);
     });
+
+    it('asks once and deletes once when Delete is pressed twice, with the real dialog', async () => {
+      const deleteVideo = vi.fn(() => of(void 0));
+      const { fixture, component } = createFixture({
+        deleteVideo,
+        video: { ...CONVERTED, isOwner: true },
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const confirm = TestBed.inject(ConfirmService);
+      deleteButton(fixture)!.click();
+      deleteButton(fixture)!.click();
+      const request = confirm.request();
+      expect(request?.kind === 'confirm' && request.options.confirmLabel).toBe('Delete recording');
+      confirm.answer(true);
+      await fixture.whenStable();
+      expect(deleteVideo).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays on the page and deletes nothing when the dialog is cancelled', async () => {
+      const deleteVideo = vi.fn(() => of(void 0));
+      const { fixture } = createFixture({ deleteVideo, video: { ...CONVERTED, isOwner: true } });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      deleteButton(fixture)!.click();
+      TestBed.inject(ConfirmService).answer(null);
+      await fixture.whenStable();
+      expect(deleteVideo).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('focus mode with the practice options open', () => {
