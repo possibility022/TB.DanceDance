@@ -24,6 +24,7 @@ import {
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 /**
  * 30 days covers the usual "share last month's classes / this event with family" case while
@@ -61,6 +62,7 @@ export class AnonymousLinksManager implements OnInit {
   readonly targetName = input<string | undefined>(undefined);
 
   private readonly anonymousLinks = inject(AnonymousLinksService);
+  private readonly confirmService = inject(ConfirmService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -161,11 +163,17 @@ export class AnonymousLinksManager implements OnInit {
       });
   }
 
-  revoke(link: AnonymousShareLinkResponse): void {
+  async revoke(link: AnonymousShareLinkResponse): Promise<void> {
     if (!link.id || this.processingLinkId()) {
       return;
     }
-    if (!window.confirm('Revoke this link? Nobody will be able to watch through it any more.')) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Revoke link?',
+      message: 'Nobody will be able to watch through it any more.',
+      confirmLabel: 'Revoke link',
+      danger: true,
+    });
+    if (!confirmed || this.processingLinkId()) {
       return;
     }
     this.processingLinkId.set(link.id);

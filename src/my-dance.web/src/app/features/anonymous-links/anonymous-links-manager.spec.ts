@@ -10,6 +10,7 @@ import {
 } from './anonymous-links-manager';
 import { AnonymousLinksService } from '../../core/api/anonymous-links.service';
 import { AnonymousShareLinkResponse } from '../../core/api/api-models';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 function createFixture(
   overrides: {
@@ -144,32 +145,32 @@ describe('AnonymousLinksManager', () => {
     expect(buttons[0].getAttribute('aria-label')).toBe('Revoke link “Parents”');
   });
 
-  it('revokes a link after confirmation and refreshes the list', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('revokes a link after confirmation and refreshes the list', async () => {
     const { component, service } = createFixture();
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-    component.revoke({ id: 'l1', status: 'Active' });
+    await component.revoke({ id: 'l1', status: 'Active' });
 
     expect(service.revoke).toHaveBeenCalledWith('l1');
     expect(service.list).toHaveBeenCalledTimes(2);
   });
 
-  it('does not revoke when the confirmation is cancelled', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('does not revoke when the confirmation is cancelled', async () => {
     const { component, service } = createFixture();
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
 
-    component.revoke({ id: 'l1', status: 'Active' });
+    await component.revoke({ id: 'l1', status: 'Active' });
 
     expect(service.revoke).not.toHaveBeenCalled();
   });
 
-  it('hides the just-created url once that link is revoked', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('hides the just-created url once that link is revoked', async () => {
     const { component } = createFixture();
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
     component.create();
     expect(component.newLink()).not.toBeNull();
 
-    component.revoke({ id: 'new', status: 'Active' });
+    await component.revoke({ id: 'new', status: 'Active' });
 
     expect(component.newLink()).toBeNull();
   });
