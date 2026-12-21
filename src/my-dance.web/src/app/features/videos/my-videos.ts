@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -25,6 +34,8 @@ export class MyVideos {
   private readonly competitions = inject(CompetitionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmService = inject(ConfirmService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -153,10 +164,34 @@ export class MyVideos {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          const next = this.focusAfterDelete(videoId);
           this.items.update((items) => items.filter((v) => v.videoId !== videoId));
           this.deletingId.set(null);
+          // The card, and the More button that had the focus, are gone.
+          afterNextRender(() => (next?.isConnected ? next : this.heading())?.focus(), {
+            injector: this.injector,
+          });
         },
         error: () => this.deletingId.set(null),
       });
+  }
+
+  /** The card after the deleted one, else the one before: its Watch link, or its first control. */
+  private focusAfterDelete(videoId: string): HTMLElement | null {
+    const cards = [...this.host.nativeElement.querySelectorAll<HTMLElement>('app-video-card')];
+    const index = cards.findIndex((card) => card.querySelector(`[id="video-card-${videoId}"]`));
+    if (index === -1) {
+      return null;
+    }
+    const card = cards[index + 1] ?? cards[index - 1];
+    return (
+      card?.querySelector<HTMLElement>('.video-card__watch') ??
+      card?.querySelector<HTMLElement>('a[href], button') ??
+      null
+    );
+  }
+
+  private heading(): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>('h1');
   }
 }

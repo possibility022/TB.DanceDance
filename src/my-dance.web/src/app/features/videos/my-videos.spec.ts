@@ -185,7 +185,11 @@ describe('MyVideos', () => {
   describe('delete', () => {
     async function setupForDelete(
       deleteVideo: (videoId: string) => Observable<void>,
-    ): Promise<{ component: MyVideos }> {
+      items: VideoInformation[] = [
+        { videoId: 'v1', name: 'A' },
+        { videoId: 'v2', name: 'B' },
+      ],
+    ): Promise<{ component: MyVideos; fixture: ComponentFixture<MyVideos> }> {
       await TestBed.configureTestingModule({
         imports: [MyVideos],
         providers: [
@@ -195,11 +199,8 @@ describe('MyVideos', () => {
             useValue: {
               getMyVideos: () =>
                 of({
-                  items: [
-                    { videoId: 'v1', name: 'A' },
-                    { videoId: 'v2', name: 'B' },
-                  ],
-                  totalCount: 2,
+                  items,
+                  totalCount: items.length,
                 }),
               deleteVideo,
             },
@@ -221,11 +222,47 @@ describe('MyVideos', () => {
       }).compileComponents();
 
       const fixture = TestBed.createComponent(MyVideos);
+      document.body.appendChild(fixture.nativeElement);
       fixture.detectChanges();
-      return { component: fixture.componentInstance };
+      return { component: fixture.componentInstance, fixture };
     }
 
     afterEach(() => vi.restoreAllMocks());
+
+    describe('the focus after a delete', () => {
+      const owned = (id: string): VideoInformation => ({
+        videoId: id,
+        blobId: `blob-${id}`,
+        name: id,
+        converted: true,
+        isOwner: true,
+      });
+      const deleteOf = async (ids: string[], target: string) => {
+        const { component, fixture } = await setupForDelete(() => of(void 0), ids.map(owned));
+        vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+        await component.onDelete(owned(target));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return fixture.nativeElement as HTMLElement;
+      };
+      const watchOf = (el: HTMLElement, id: string) =>
+        el.querySelector(`[id="video-card-${id}"]`)!.closest('app-video-card')!.querySelector('.video-card__watch');
+
+      it('goes to the Watch link of the next card', async () => {
+        const el = await deleteOf(['v1', 'v2', 'v3'], 'v2');
+        expect(document.activeElement).toBe(watchOf(el, 'v3'));
+      });
+
+      it('goes to the card before when the last one is deleted', async () => {
+        const el = await deleteOf(['v1', 'v2'], 'v2');
+        expect(document.activeElement).toBe(watchOf(el, 'v1'));
+      });
+
+      it('goes to the page heading when no card is left', async () => {
+        const el = await deleteOf(['v1'], 'v1');
+        expect(document.activeElement).toBe(el.querySelector('h1'));
+      });
+    });
 
     it('confirms, deletes, and drops the item from the list', async () => {
       const deleteVideo = vi.fn(() => of(void 0));
