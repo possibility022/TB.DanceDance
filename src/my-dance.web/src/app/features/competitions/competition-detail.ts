@@ -8,7 +8,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, forkJoin, switchMap } from 'rxjs';
@@ -20,6 +19,7 @@ import { CommentResponse, CompetitionResponse, VideoInformation } from '../../co
 import { ShareDialog } from '../sharing/share-dialog';
 import { CommentEdit, CommentReport, CommentsSection } from '../comments/comments-section';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 import { VideoList } from '../../shared/ui/video-list/video-list';
 import { AddVideosDialog } from './add-videos-dialog';
 import { Icon } from '../../shared/ui/icon/icon';
@@ -43,7 +43,7 @@ export class CompetitionDetail {
   private readonly comments = inject(CommentsService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly doc = inject(DOCUMENT);
+  private readonly confirmService = inject(ConfirmService);
 
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -244,12 +244,19 @@ export class CompetitionDetail {
     this.afterCommentMutation(this.comments.reportComment(commentId, { reason }));
   }
 
-  rename(): void {
+  async rename(): Promise<void> {
     const current = this.competition();
     if (!current?.id) {
       return;
     }
-    const newName = this.doc.defaultView?.prompt('Rename competition', current.name ?? '')?.trim();
+    const newName = await this.confirmService.prompt({
+      title: 'Rename competition',
+      label: 'Competition name',
+      value: current.name ?? '',
+      confirmLabel: 'Rename',
+      required: true,
+      maxLength: 200,
+    });
     if (!newName || newName === current.name) {
       return;
     }
@@ -277,7 +284,7 @@ export class CompetitionDetail {
       });
   }
 
-  add(video: VideoInformation): void {
+  async add(video: VideoInformation): Promise<void> {
     const competitionId = this.competition()?.id;
     if (!competitionId || !video.videoId) {
       return;
@@ -285,9 +292,11 @@ export class CompetitionDetail {
     const videoId = video.videoId;
     const otherCompetition = this.otherCompetitionMemberships().get(videoId);
     if (otherCompetition) {
-      const confirmed = this.doc.defaultView?.confirm(
-        `“${video.name}” is already in “${otherCompetition.name}”. Move it here too? It will be removed from “${otherCompetition.name}”.`,
-      );
+      const confirmed = await this.confirmService.confirm({
+        title: 'Move recording?',
+        message: `“${video.name}” is already in “${otherCompetition.name}”. Move it here? It will be removed from “${otherCompetition.name}”.`,
+        confirmLabel: 'Move recording',
+      });
       if (!confirmed) {
         return;
       }
@@ -316,14 +325,17 @@ export class CompetitionDetail {
     });
   }
 
-  deleteCompetition(): void {
+  async deleteCompetition(): Promise<void> {
     const current = this.competition();
     if (!current?.id) {
       return;
     }
-    const confirmed = this.doc.defaultView?.confirm(
-      `Delete “${current.name}”? Its recordings stay in your library but are no longer grouped, and its shared links stop working.`,
-    );
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete competition?',
+      message: `Delete “${current.name}”? Its recordings stay in your library but are no longer grouped, and its shared links stop working.`,
+      confirmLabel: 'Delete competition',
+      danger: true,
+    });
     if (!confirmed) {
       return;
     }

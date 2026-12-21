@@ -3,7 +3,8 @@ import { DestroyRef, Directive, ElementRef, effect, inject, input, output } from
 
 /**
  * Dialog behaviour for a Bulma `.modal`: dialog semantics, Escape to close, focus moved into
- * the dialog when it opens (to its `.modal-card-title`, else the first control), kept inside it
+ * the dialog when it opens (to `appModalFocus` when given, else its `.modal-card-title`, else the
+ * first control), kept inside it
  * while it is open (Tab wraps round) and given back to where it was when it closes.
  */
 @Directive({
@@ -11,7 +12,7 @@ import { DestroyRef, Directive, ElementRef, effect, inject, input, output } from
   host: {
     role: 'dialog',
     'aria-modal': 'true',
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
     '(keydown.tab)': 'onTab($event)',
     '(keydown.shift.tab)': 'onTab($event)',
   },
@@ -22,6 +23,8 @@ export class Modal {
 
   /** Whether the dialog is showing. */
   readonly open = input.required<boolean>({ alias: 'appModal' });
+  /** A selector for the element to focus when it opens, e.g. the field of a one-field form. */
+  readonly initialFocus = input<string | null>(null, { alias: 'appModalFocus' });
   /** Asked to close (Escape). */
   readonly dismiss = output<void>();
 
@@ -47,17 +50,26 @@ export class Modal {
     });
   }
 
-  private clipped = false;
-
+  /**
+   * Tracks this dialog in the stack of open ones. A dialog opened over another (a confirm over the
+   * Add recordings dialog) takes Escape first, and the page stays clipped until the last one closes.
+   */
   private clip(on: boolean): void {
-    if (on !== this.clipped) {
-      this.clipped = on;
-      this.doc.documentElement.classList.toggle('is-clipped', on);
+    const index = openModals.indexOf(this);
+    if (on && index === -1) {
+      openModals.push(this);
+    } else if (!on && index !== -1) {
+      openModals.splice(index, 1);
+    } else {
+      return;
     }
+    this.doc.documentElement.classList.toggle('is-clipped', openModals.length > 0);
   }
 
-  onEscape(): void {
-    if (this.open()) {
+  onEscape(event?: Event): void {
+    if (this.open() && openModals[openModals.length - 1] === this) {
+      // Used: nothing behind the dialog (the options of the player) acts on the same key.
+      event?.preventDefault();
       this.dismiss.emit();
     }
   }
@@ -98,9 +110,19 @@ export class Modal {
     if (!this.open() || root.contains(this.doc.activeElement)) {
       return;
     }
+    const preferred = this.initialFocus();
     const target =
+      (preferred ? root.querySelector<HTMLElement>(preferred) : null) ??
       root.querySelector<HTMLElement>('.modal-card-title') ??
       root.querySelector<HTMLElement>('input, select, textarea, button');
     target?.focus();
   }
+}
+
+/** Open dialogs, the topmost last. */
+const openModals: Modal[] = [];
+
+/** Whether a dialog is open: the shortcuts of the page behind it must keep still. */
+export function anyModalOpen(): boolean {
+  return openModals.length > 0;
 }

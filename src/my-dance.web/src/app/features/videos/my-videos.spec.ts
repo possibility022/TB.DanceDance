@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { MyVideos } from './my-videos';
 import { VideosService } from '../../core/api/videos.service';
@@ -8,6 +8,7 @@ import { CompetitionsService } from '../../core/api/competitions.service';
 import { SharingService } from '../../core/api/sharing.service';
 import { TransfersService } from '../../core/api/transfers.service';
 import { PagedResponseOfVideoInformation, VideoInformation } from '../../core/api/api-models';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 async function setup(
   my?: Observable<PagedResponseOfVideoInformation>,
@@ -184,7 +185,11 @@ describe('MyVideos', () => {
   describe('delete', () => {
     async function setupForDelete(
       deleteVideo: (videoId: string) => Observable<void>,
-    ): Promise<{ component: MyVideos }> {
+      items: VideoInformation[] = [
+        { videoId: 'v1', name: 'A' },
+        { videoId: 'v2', name: 'B' },
+      ],
+    ): Promise<{ component: MyVideos; fixture: ComponentFixture<MyVideos> }> {
       await TestBed.configureTestingModule({
         imports: [MyVideos],
         providers: [
@@ -194,11 +199,8 @@ describe('MyVideos', () => {
             useValue: {
               getMyVideos: () =>
                 of({
-                  items: [
-                    { videoId: 'v1', name: 'A' },
-                    { videoId: 'v2', name: 'B' },
-                  ],
-                  totalCount: 2,
+                  items,
+                  totalCount: items.length,
                 }),
               deleteVideo,
             },
@@ -220,43 +222,190 @@ describe('MyVideos', () => {
       }).compileComponents();
 
       const fixture = TestBed.createComponent(MyVideos);
+      document.body.appendChild(fixture.nativeElement);
       fixture.detectChanges();
-      return { component: fixture.componentInstance };
+      return { component: fixture.componentInstance, fixture };
     }
 
     afterEach(() => vi.restoreAllMocks());
 
+    describe('the focus after a delete', () => {
+      const owned = (id: string): VideoInformation => ({
+        videoId: id,
+        blobId: `blob-${id}`,
+        name: id,
+        converted: true,
+        isOwner: true,
+      });
+      const deleteOf = async (ids: string[], target: string) => {
+        const { component, fixture } = await setupForDelete(() => of(void 0), ids.map(owned));
+        vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+        await component.onDelete(owned(target));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return fixture.nativeElement as HTMLElement;
+      };
+      const watchOf = (el: HTMLElement, id: string) =>
+        el.querySelector(`[id="video-card-${id}"]`)!.closest('app-video-card')!.querySelector('.video-card__watch');
+
+      it('goes to the Watch link of the next card', async () => {
+        const el = await deleteOf(['v1', 'v2', 'v3'], 'v2');
+        expect(document.activeElement).toBe(watchOf(el, 'v3'));
+      });
+
+      it('goes to the card before when the last one is deleted', async () => {
+        const el = await deleteOf(['v1', 'v2'], 'v2');
+        expect(document.activeElement).toBe(watchOf(el, 'v1'));
+      });
+
+      it('goes to the page heading when no card is left', async () => {
+        const el = await deleteOf(['v1'], 'v1');
+        expect(document.activeElement).toBe(el.querySelector('h1'));
+      });
+    });
+
     it('confirms, deletes, and drops the item from the list', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       const deleteVideo = vi.fn(() => of(void 0));
       const { component } = await setupForDelete(deleteVideo);
+      const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-      component.onDelete({ videoId: 'v1', name: 'A' });
+      await component.onDelete({ videoId: 'v1', name: 'A' });
 
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmLabel: 'Delete recording', danger: true }),
+      );
       expect(deleteVideo).toHaveBeenCalledWith('v1');
       expect(component.items().map((v) => v.videoId)).toEqual(['v2']);
     });
 
     it('is a no-op when the confirmation is dismissed', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(false);
       const deleteVideo = vi.fn(() => of(void 0));
       const { component } = await setupForDelete(deleteVideo);
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
 
-      component.onDelete({ videoId: 'v1', name: 'A' });
+      await component.onDelete({ videoId: 'v1', name: 'A' });
 
       expect(deleteVideo).not.toHaveBeenCalled();
       expect(component.items().map((v) => v.videoId)).toEqual(['v1', 'v2']);
     });
 
     it('keeps the item when the delete request fails', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       const deleteVideo = vi.fn(() => throwError(() => new Error('boom')));
       const { component } = await setupForDelete(deleteVideo);
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-      component.onDelete({ videoId: 'v1', name: 'A' });
+      await component.onDelete({ videoId: 'v1', name: 'A' });
 
       expect(deleteVideo).toHaveBeenCalledWith('v1');
       expect(component.items().map((v) => v.videoId)).toEqual(['v1', 'v2']);
+    });
+
+    describe('with the real confirm dialog', () => {
+      const owned = (id: string, converted = true): VideoInformation => ({
+        videoId: id,
+        blobId: `blob-${id}`,
+        name: `Recording ${id}`,
+        converted,
+        isOwner: true,
+      });
+
+      it('asks once and deletes once when Delete is pressed twice before answering', async () => {
+        const deleteVideo = vi.fn(() => of(void 0));
+        const { component } = await setupForDelete(deleteVideo, [owned('v1'), owned('v2')]);
+        const confirm = TestBed.inject(ConfirmService);
+        const first = component.onDelete(owned('v1'));
+        const second = component.onDelete(owned('v1'));
+        expect(confirm.request()?.options.title).toBe('Delete recording?');
+        confirm.answer(true);
+        await Promise.all([first, second]);
+        expect(deleteVideo).toHaveBeenCalledTimes(1);
+        expect(component.items().map((v) => v.videoId)).toEqual(['v2']);
+      });
+
+      it('does not ask again while the same recording is being deleted', async () => {
+        const pending = new Subject<void>();
+        const deleteVideo = vi.fn(() => pending.asObservable());
+        const { component } = await setupForDelete(deleteVideo, [owned('v1'), owned('v2')]);
+        const confirm = TestBed.inject(ConfirmService);
+        const first = component.onDelete(owned('v1'));
+        confirm.answer(true);
+        await first;
+        await component.onDelete(owned('v1'));
+        expect(confirm.request()).toBeNull();
+        expect(deleteVideo).toHaveBeenCalledTimes(1);
+        pending.next();
+        pending.complete();
+        expect(component.items().map((v) => v.videoId)).toEqual(['v2']);
+      });
+
+      it('deletes nothing when the user leaves the page while asked', async () => {
+        const deleteVideo = vi.fn(() => of(void 0));
+        const { component } = await setupForDelete(deleteVideo, [owned('v1')]);
+        const answer = component.onDelete(owned('v1'));
+        TestBed.inject(ConfirmService).answer(null);
+        await answer;
+        expect(deleteVideo).not.toHaveBeenCalled();
+        expect(component.items()).toHaveLength(1);
+      });
+
+      it('deletes from the More menu of a card, naming the recording in the question', async () => {
+        const deleteVideo = vi.fn(() => of(void 0));
+        const { fixture } = await setupForDelete(deleteVideo, [owned('v1'), owned('v2')]);
+        const el = fixture.nativeElement as HTMLElement;
+        const card = el.querySelector('[id="video-card-v1"]')!.closest('app-video-card')!;
+        card.querySelector<HTMLButtonElement>('.video-card__more-trigger')!.click();
+        fixture.detectChanges();
+        card.querySelector<HTMLButtonElement>('[role="menuitem"].video-card__delete')!.click();
+        fixture.detectChanges();
+        const confirm = TestBed.inject(ConfirmService);
+        await Promise.resolve();
+        const request = confirm.request();
+        expect(request?.kind).toBe('confirm');
+        expect(request?.kind === 'confirm' && request.options.message).toContain('“Recording v1”');
+        confirm.answer(true);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(deleteVideo).toHaveBeenCalledWith('v1');
+        expect(el.querySelector('[id="video-card-v1"]')).toBeNull();
+      });
+
+      it('puts the focus on the first control of the next card when it has no Watch yet', async () => {
+        const { component, fixture } = await setupForDelete(() => of(void 0), [
+          owned('v1'),
+          owned('v2', false),
+        ]);
+        const confirm = TestBed.inject(ConfirmService);
+        const answer = component.onDelete(owned('v1'));
+        confirm.answer(true);
+        await answer;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const next = (fixture.nativeElement as HTMLElement)
+          .querySelector('[id="video-card-v2"]')!
+          .closest('app-video-card')!;
+        expect(next.querySelector('.video-card__watch')).toBeNull();
+        expect(document.activeElement).toBe(next.querySelector('.video-card__share'));
+      });
+
+      it('leaves the focus alone when the delete fails', async () => {
+        const { component, fixture } = await setupForDelete(
+          () => throwError(() => new Error('boom')),
+          [owned('v1'), owned('v2')],
+        );
+        const outside = document.createElement('button');
+        document.body.appendChild(outside);
+        outside.focus();
+        const answer = component.onDelete(owned('v1'));
+        TestBed.inject(ConfirmService).answer(true);
+        await answer;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(outside);
+        // Free to try again.
+        void component.onDelete(owned('v1'));
+        expect(TestBed.inject(ConfirmService).request()).not.toBeNull();
+        outside.remove();
+      });
     });
   });
 });

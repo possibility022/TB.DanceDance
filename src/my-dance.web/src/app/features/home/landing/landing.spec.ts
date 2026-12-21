@@ -65,4 +65,13 @@ describe('Landing', () => {
     (buttons[buttons.length - 1] as HTMLButtonElement).click();
     expect(login).toHaveBeenCalledTimes(2);
   });
+
+  it('opens with the teal hero holding the first Log in, and shows each capability as a box', () => {
+    const hero = el.querySelector('.hero')!;
+    expect(hero.classList).toContain('is-primary');
+    expect(hero.querySelector('h1')).not.toBeNull();
+    expect(hero.querySelectorAll('button')).toHaveLength(1);
+    expect(hero.querySelector('button')!.textContent?.trim()).toBe('Log in');
+    expect(el.querySelectorAll('.landing-capability.box')).toHaveLength(3);
+  });
 });

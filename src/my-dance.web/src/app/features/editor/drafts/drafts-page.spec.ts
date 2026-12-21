@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { DraftStore, DraftSummary } from './draft-store';
 import { DraftsPage } from './drafts-page';
+import { ConfirmService } from '../../../shared/ui/confirm/confirm.service';
 
 const DRAFTS: DraftSummary[] = [
   {
@@ -45,6 +46,7 @@ async function setup(store: Partial<DraftStore>): Promise<ComponentFixture<Draft
 }
 
 describe('DraftsPage', () => {
+  afterEach(() => vi.restoreAllMocks());
   const element = (fixture: ComponentFixture<DraftsPage>) => fixture.nativeElement as HTMLElement;
   const clickDelete = async (fixture: ComponentFixture<DraftsPage>) => {
     element(fixture).querySelector<HTMLButtonElement>('[aria-label="Delete Waltz"]')!.click();
@@ -58,7 +60,7 @@ describe('DraftsPage', () => {
     const items = [...el.querySelectorAll('li')].map((li) =>
       li.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(items[0]).toContain('Waltz 1 clip · 1:03.0 · Last changed 04 June 2026');
+    expect(items[0]).toContain('Waltz 1 clip · 1:03.0 · Last changed 4 June 2026');
     expect(items[1]).toContain('Untitled edit 3 clips · 0:05.0');
     expect(el.querySelector('[aria-label="Open Waltz"]')?.getAttribute('href')).toBe('/editor/d1');
     expect(el.querySelector('a[href="/editor/new"]')?.textContent).toContain('New edit');
@@ -67,7 +69,7 @@ describe('DraftsPage', () => {
   });
 
   it('lists an edit that cannot be opened, so that it can be deleted', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(ConfirmService.prototype, 'confirm').mockResolvedValue(true);
     const broken = { ...DRAFTS[0], id: 'x', name: '', readable: false };
     const remove = vi.fn(async () => undefined);
     const fixture = await setup({ list: async () => [broken, DRAFTS[1]], delete: remove });
@@ -81,7 +83,7 @@ describe('DraftsPage', () => {
   });
 
   it('deletes all edits after confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(ConfirmService.prototype, 'confirm').mockResolvedValue(true);
     const deleteAll = vi.fn(async () => 2);
     const fixture = await setup({ deleteAll });
     const button = () =>
@@ -90,7 +92,7 @@ describe('DraftsPage', () => {
       );
     button()!.click();
     await settle(fixture);
-    expect(confirm.mock.calls[0][0]).toContain('This can’t be undone');
+    expect(confirm.mock.calls[0][0].message).toContain('This can’t be undone');
     expect(deleteAll).toHaveBeenCalled();
     expect(element(fixture).querySelector('li')).toBeNull();
     expect(button()).toBeUndefined();
@@ -101,7 +103,7 @@ describe('DraftsPage', () => {
   });
 
   it('keeps all edits when deleting all is not confirmed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.spyOn(ConfirmService.prototype, 'confirm').mockResolvedValue(false);
     const deleteAll = vi.fn(async () => 2);
     const fixture = await setup({ deleteAll });
     [...element(fixture).querySelectorAll('button')].at(-1)!.click();
@@ -132,18 +134,18 @@ describe('DraftsPage', () => {
   });
 
   it('deletes after confirmation and moves the focus to the heading', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(ConfirmService.prototype, 'confirm').mockResolvedValue(true);
     const remove = vi.fn(async () => undefined);
     const fixture = await setup({ delete: remove });
     await clickDelete(fixture);
-    expect(confirm.mock.calls[0][0]).toContain('“Waltz”');
+    expect(confirm.mock.calls[0][0].message).toContain('“Waltz”');
     expect(remove).toHaveBeenCalledWith('d1');
     expect(element(fixture).querySelectorAll('li')).toHaveLength(1);
     expect(document.activeElement?.tagName).toBe('H1');
   });
 
   it('keeps the draft when the confirmation is dismissed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.spyOn(ConfirmService.prototype, 'confirm').mockResolvedValue(false);
     const remove = vi.fn(async () => undefined);
     const fixture = await setup({ delete: remove });
     await clickDelete(fixture);
@@ -152,7 +154,7 @@ describe('DraftsPage', () => {
   });
 
   it('keeps the draft and says so when deleting fails', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(ConfirmService.prototype, 'confirm').mockResolvedValue(true);
     const fixture = await setup({ delete: () => Promise.reject(new Error('boom')) });
     await clickDelete(fixture);
     expect(element(fixture).querySelectorAll('li')).toHaveLength(2);

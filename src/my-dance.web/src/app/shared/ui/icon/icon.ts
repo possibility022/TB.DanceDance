@@ -35,6 +35,7 @@ const ICONS = {
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
   chevronRight: 'M9 6l6 6-6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   exitFullscreen: 'M8 3v4H4M16 3v4h4M4 17h4v4M20 17h-4v4',
 } as const;
 

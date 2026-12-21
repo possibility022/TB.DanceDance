@@ -46,7 +46,7 @@
             <p class="is-size-7 has-text-text-weak">
               {{ draft.clipCount }} clip{{ draft.clipCount === 1 ? '' : 's' }} ·
               {{ formatTime(draft.duration) }} · Last changed
-              {{ draft.updatedAt | date: 'dd MMMM yyyy, HH:mm' }}
+              {{ draft.updatedAt | longDate }}, {{ draft.updatedAt | date: 'HH:mm' }}
             </p>
           } @else {
             <p class="is-size-7">

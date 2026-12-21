@@ -7,13 +7,13 @@ describe('LongDatePipe', () => {
     pipe = new LongDatePipe();
   });
 
-  it('formats a Date as "dd MMMM yyyy"', () => {
+  it('formats a Date as "d MMMM yyyy"', () => {
     // Local-time constructor avoids timezone day-shift in the assertion.
-    expect(pipe.transform(new Date(2026, 5, 4))).toBe('04 June 2026');
+    expect(pipe.transform(new Date(2026, 5, 4))).toBe('4 June 2026');
   });
 
-  it('zero-pads the day', () => {
-    expect(pipe.transform(new Date(2024, 0, 9))).toBe('09 January 2024');
+  it('does not zero-pad the day', () => {
+    expect(pipe.transform(new Date(2024, 0, 9))).toBe('9 January 2024');
   });
 
   it('formats a numeric timestamp', () => {

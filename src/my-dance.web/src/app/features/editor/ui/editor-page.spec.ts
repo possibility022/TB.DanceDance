@@ -13,6 +13,8 @@ import { EditorSession } from './editor-session';
 import { PREVIEW_FACTORY } from './preview-factory';
 import { click, fakeAccess, projectWith, settle, stubBrowser } from './testing/editor-fixture';
 import { FakePlayer, FakeThumbnails } from './testing/fake-preview';
+import { ConfirmHost } from '../../../shared/ui/confirm/confirm-host';
+import { ConfirmService } from '../../../shared/ui/confirm/confirm.service';
 
 describe('EditorPage', () => {
   const get = vi.fn();
@@ -130,6 +132,24 @@ describe('EditorPage', () => {
     await settle(fixture);
     expect(document.activeElement?.textContent?.trim()).toBe('Add recording');
     expect(el.querySelector('.save')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('leaves its keys alone while a dialog of the app is open over it', async () => {
+    await open();
+    const dialog = TestBed.createComponent(ConfirmHost);
+    dialog.detectChanges();
+    void TestBed.inject(ConfirmService).confirm({ title: 'Sure?', message: 'Sure?' });
+    dialog.detectChanges();
+    el.querySelector<HTMLElement>('.clip')!.focus();
+    key('Delete');
+    await settle(fixture);
+    expect(el.querySelectorAll('.clip')).toHaveLength(2);
+    TestBed.inject(ConfirmService).answer(null);
+    dialog.detectChanges();
+    key('Delete');
+    await settle(fixture);
+    expect(el.querySelectorAll('.clip')).toHaveLength(1);
+    dialog.destroy();
   });
 
   it('tells what is wrong with a recording and can remove its clips', async () => {

@@ -31,4 +31,10 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     expect(fixture.componentInstance).toBeTruthy();
   });
+
+  it('renders the shared confirm dialog once', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-confirm-host').length).toBe(1);
+  });
 });
