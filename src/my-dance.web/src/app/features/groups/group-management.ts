@@ -28,6 +28,7 @@ import { buildShareMessage } from '../../shared/share/share-message';
 import { AccessRequests } from '../access/access-requests';
 import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manager';
 import { Icon } from '../../shared/ui/icon/icon';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 /** Per-group admin screen: pending requests, members, admins, and invite links. Admin-only (server-enforced). */
 @Component({
@@ -50,6 +51,7 @@ export class GroupManagement implements OnInit {
   readonly groupId = input.required<string>();
 
   private readonly groups = inject(GroupsService);
+  private readonly confirmService = inject(ConfirmService);
   private readonly inviteLinks = inject(InviteLinksService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -150,11 +152,17 @@ export class GroupManagement implements OnInit {
       });
   }
 
-  revokeInviteLink(link: InviteLinkModel): void {
+  async revokeInviteLink(link: InviteLinkModel): Promise<void> {
     if (!link.id || this.processingInviteLinkId()) {
       return;
     }
-    if (!window.confirm('Revoke this invite link? It can no longer be used to join.')) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Revoke invite link?',
+      message: 'It can no longer be used to join.',
+      confirmLabel: 'Revoke link',
+      danger: true,
+    });
+    if (!confirmed || this.processingInviteLinkId()) {
       return;
     }
     this.processingInviteLinkId.set(link.id);
@@ -255,11 +263,17 @@ export class GroupManagement implements OnInit {
       });
   }
 
-  removeAdmin(admin: GroupAdminModel): void {
+  async removeAdmin(admin: GroupAdminModel): Promise<void> {
     if (!admin.userId || !this.canRemoveAdmin() || this.processingAdminId()) {
       return;
     }
-    if (!window.confirm(`Remove ${this.memberName(admin)} as an admin?`)) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Remove admin?',
+      message: `Remove ${this.memberName(admin)} as an admin of this group?`,
+      confirmLabel: 'Remove admin',
+      danger: true,
+    });
+    if (!confirmed || this.processingAdminId()) {
       return;
     }
     this.processingAdminId.set(admin.userId);
@@ -303,11 +317,17 @@ export class GroupManagement implements OnInit {
       });
   }
 
-  removeMember(member: GroupMemberModel): void {
+  async removeMember(member: GroupMemberModel): Promise<void> {
     if (!member.userId || this.processingMemberId()) {
       return;
     }
-    if (!window.confirm(`Revoke access for ${this.memberName(member)}?`)) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Revoke access?',
+      message: `Revoke access to this group for ${this.memberName(member)}?`,
+      confirmLabel: 'Revoke access',
+      danger: true,
+    });
+    if (!confirmed || this.processingMemberId()) {
       return;
     }
     this.processingMemberId.set(member.userId);

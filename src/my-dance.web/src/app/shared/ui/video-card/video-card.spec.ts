@@ -48,7 +48,7 @@ describe('VideoCard', () => {
     const el = (await setup(CONVERTED)).nativeElement as HTMLElement;
     expect(el.querySelector('h3')?.textContent).toContain('Waltz basics');
     const meta = el.querySelector('p')?.textContent ?? '';
-    expect(meta).toContain('04 June 2026');
+    expect(meta).toContain('4 June 2026');
     expect(meta).not.toContain('3:21');
     expect(el.querySelector('.video-card__duration')?.textContent?.trim()).toBe('3:21');
   });
@@ -267,5 +267,287 @@ describe('VideoCard', () => {
 
     expect(preview.classList).not.toContain('has-thumbnail');
     expect(preview.style.getPropertyValue('--thumb')).toBe('');
+  });
+
+  describe('More menu', () => {
+    const OWNED: VideoInformation = { ...CONVERTED, isOwner: true };
+    const ALL = { editable: true, shareable: true, transferable: true, deletable: true };
+
+    async function setupMenu(inputs: Parameters<typeof setup>[1] = ALL) {
+      const fixture = await setup(OWNED, inputs);
+      document.body.appendChild(fixture.nativeElement);
+      const el = fixture.nativeElement as HTMLElement;
+      const trigger = () => el.querySelector<HTMLButtonElement>('.video-card__more-trigger')!;
+      const menu = () => el.querySelector<HTMLElement>('[role="menu"]')!;
+      const items = () => [...menu().querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const open = async () => {
+        trigger().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      const key = (target: Element, name: string) => {
+        const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+      };
+      return { fixture, el, trigger, menu, items, open, key };
+    }
+
+    afterEach(() => document.body.querySelectorAll('app-video-card, div[id^="root"]').forEach((n) => n.remove()));
+
+    it('keeps Watch and Share as buttons and puts Edit, Transfer and Delete in the menu', async () => {
+      const { el, trigger, menu, items } = await setupMenu();
+      const buttons = [...el.querySelectorAll('.video-card__actions > .button')].map((b) => b.textContent?.trim());
+      expect(buttons).toEqual(['Watch', 'Share']);
+      expect(trigger().textContent?.trim()).toBe('More');
+      expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(trigger().getAttribute('aria-controls')).toBe(menu().id);
+      expect(items().map((i) => i.textContent?.trim())).toEqual(['Edit', 'Transfer', 'Delete']);
+      expect(menu().querySelector('a.video-card__edit')?.getAttribute('href')).toBe('/editor/new?from=blob1');
+      expect(items().every((i) => i.getAttribute('tabindex') === '-1')).toBe(true);
+    });
+
+    it('opens on click and focuses the first item', async () => {
+      const { el, trigger, items, open } = await setupMenu();
+      await open();
+      expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      expect(el.querySelector('.video-card__more')!.classList).toContain('is-active');
+      expect(document.activeElement).toBe(items()[0]);
+    });
+
+    it('moves with Arrow Up and Down, round the ends, and Home and End', async () => {
+      const { items, open, key } = await setupMenu();
+      await open();
+      key(items()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[1]);
+      key(items()[1], 'ArrowDown');
+      key(items()[2], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[0]);
+      key(items()[0], 'ArrowUp');
+      expect(document.activeElement).toBe(items()[2]);
+      key(items()[2], 'Home');
+      expect(document.activeElement).toBe(items()[0]);
+      key(items()[0], 'End');
+      expect(document.activeElement).toBe(items()[2]);
+    });
+
+    it('opens with Arrow Down or Up on the button, at the first or last item', async () => {
+      const { fixture, trigger, items, key } = await setupMenu();
+      key(trigger(), 'ArrowUp');
+      await fixture.whenStable();
+      expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(items()[2]);
+    });
+
+    it('closes on Escape and gives the focus back to the button', async () => {
+      const { trigger, items, open, key } = await setupMenu();
+      await open();
+      const event = key(items()[1], 'Escape');
+      expect(event.defaultPrevented).toBe(true);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('closes on Tab without holding the focus back', async () => {
+      const { trigger, items, open, key } = await setupMenu();
+      await open();
+      const event = key(items()[0], 'Tab');
+      expect(event.defaultPrevented).toBe(false);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closes on a press outside, but not on one inside', async () => {
+      const { fixture, trigger, items, open } = await setupMenu();
+      await open();
+      items()[1].dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closes when the button is clicked again', async () => {
+      const { fixture, trigger, open } = await setupMenu();
+      await open();
+      trigger().click();
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('closes, focuses the button and emits when an item is chosen', async () => {
+      const { fixture, trigger, menu, open } = await setupMenu();
+      const deleted: VideoInformation[] = [];
+      fixture.componentInstance.deleteVideo.subscribe((v) => deleted.push(v));
+      await open();
+      menu().querySelector<HTMLButtonElement>('.video-card__delete')!.click();
+      fixture.detectChanges();
+      expect(deleted).toEqual([OWNED]);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('lifts the card above its neighbours while open', async () => {
+      const { fixture, open } = await setupMenu();
+      await open();
+      expect((fixture.nativeElement as HTMLElement).classList).toContain('is-menu-open');
+    });
+
+    it('shows a single extra action as a button, without a menu', async () => {
+      const { el } = await setupMenu({ shareable: true, deletable: true });
+      expect(el.querySelector('.video-card__more')).toBeNull();
+      const del = el.querySelector('.video-card__delete')!;
+      expect(del.classList).toContain('button');
+      expect(del.getAttribute('role')).toBeNull();
+    });
+  
+    describe('which actions go in the menu', () => {
+      const directButtons = (el: HTMLElement) =>
+        [...el.querySelectorAll('.video-card__actions > .button')].map((b) => b.textContent?.trim());
+      const menuItems = (el: HTMLElement) =>
+        [...el.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent?.trim());
+
+      it.each<[string, VideoInformation, Parameters<typeof setup>[1], string[], string[] | null]>([
+        ['the library, processed', OWNED, ALL, ['Watch', 'Share'], ['Edit', 'Transfer', 'Delete']],
+        [
+          'the library, still processing (no Watch, no Edit)',
+          { ...OWNED, converted: false },
+          ALL,
+          ['Share'],
+          ['Transfer', 'Delete'],
+        ],
+        ['the library, not the owner', { ...CONVERTED, isOwner: false }, ALL, ['Watch', 'Share'], null],
+        ['a competition: only Remove', OWNED, { removable: true }, ['Watch', 'Remove'], null],
+        ['Edit and Remove', OWNED, { editable: true, removable: true }, ['Watch'], ['Edit', 'Remove']],
+        ['Add and Remove', OWNED, { addable: true, removable: true }, ['Watch'], ['Add', 'Remove']],
+        [
+          'every action',
+          OWNED,
+          { ...ALL, addable: true, removable: true },
+          ['Watch', 'Share'],
+          ['Edit', 'Transfer', 'Delete', 'Add', 'Remove'],
+        ],
+        ['nothing but Watch', OWNED, {}, ['Watch'], null],
+      ])('%s', async (_name, video, inputs, buttons, items) => {
+        const fixture = await setup(video, inputs);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(directButtons(el)).toEqual(buttons);
+        if (items === null) {
+          expect(el.querySelector('.video-card__more')).toBeNull();
+          expect(el.querySelector('[role="menuitem"]')).toBeNull();
+        } else {
+          expect(menuItems(el)).toEqual(items);
+        }
+      });
+    });
+
+    it('ties the menu to its button and every action to the recording', async () => {
+      const { el, trigger, menu, items } = await setupMenu();
+      expect(trigger().id).toBe('video-card-v1-more-trigger');
+      expect(menu().id).toBe('video-card-v1-more');
+      expect(menu().getAttribute('aria-labelledby')).toBe(trigger().id);
+      expect(el.querySelector('.dropdown-menu')!.getAttribute('role')).toBe('presentation');
+      for (const control of [trigger(), ...items()]) {
+        expect(control.getAttribute('aria-describedby')).toBe('video-card-v1');
+      }
+      expect(el.querySelector('#video-card-v1')!.textContent).toContain('Waltz basics');
+    });
+
+    it('gives two cards different menu ids', async () => {
+      const first = await setupMenu();
+      const second = await setup({ ...OWNED, videoId: 'v2', blobId: 'blob2' }, ALL);
+      const secondMenu = (second.nativeElement as HTMLElement).querySelector('[role="menu"]')!;
+      expect(secondMenu.id).not.toBe(first.menu().id);
+    });
+
+    it('closes when Edit is picked, without pulling the focus back to the button', async () => {
+      const { fixture, trigger, menu, open } = await setupMenu();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await open();
+      const edit = menu().querySelector<HTMLElement>('.video-card__edit')!;
+      edit.click();
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(edit);
+    });
+
+    it('emits Transfer once when picked from the menu', async () => {
+      const { fixture, menu, open } = await setupMenu();
+      const transferred: VideoInformation[] = [];
+      const deleted: VideoInformation[] = [];
+      fixture.componentInstance.transfer.subscribe((v) => transferred.push(v));
+      fixture.componentInstance.deleteVideo.subscribe((v) => deleted.push(v));
+      await open();
+      menu().querySelector<HTMLButtonElement>('.video-card__transfer')!.click();
+      fixture.detectChanges();
+      expect(transferred).toEqual([OWNED]);
+      expect(deleted).toEqual([]);
+    });
+
+    it('keeps its Escape to itself, so a dialog the card sits in stays open', async () => {
+      const { items, open, key } = await setupMenu();
+      const onDocument = vi.fn();
+      document.addEventListener('keydown', onDocument);
+      try {
+        await open();
+        key(items()[0], 'Escape');
+        expect(onDocument).not.toHaveBeenCalled();
+        // Once closed, Escape is left alone.
+        key(items()[0], 'Escape');
+        expect(onDocument).toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener('keydown', onDocument);
+      }
+    });
+
+    it('ignores the menu keys while closed', async () => {
+      const { trigger, items, key } = await setupMenu();
+      for (const name of ['Home', 'End', 'Escape', 'Tab']) {
+        const event = key(items()[0], name);
+        expect(event.defaultPrevented).toBe(false);
+      }
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens upwards when there is no room below the button, and downwards otherwise', async () => {
+      const { fixture, el, trigger, open } = await setupMenu();
+      const more = el.querySelector('.video-card__more')!;
+      const rect = (top: number) =>
+        vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue({ top, bottom: top + 30 } as DOMRect);
+      const height = window.innerHeight;
+      rect(height - 40);
+      await open();
+      expect(more.classList).toContain('is-up');
+      trigger().click();
+      fixture.detectChanges();
+      rect(100);
+      await open();
+      expect(more.classList).not.toContain('is-up');
+    });
+
+    it('listens for presses outside only while open, and stops when the card goes', async () => {
+      const add = vi.spyOn(document, 'addEventListener');
+      const remove = vi.spyOn(document, 'removeEventListener');
+      const { fixture, trigger, open } = await setupMenu();
+      const pointer = (calls: unknown[][]) => calls.filter(([type]) => type === 'pointerdown');
+      expect(pointer(add.mock.calls)).toHaveLength(0);
+
+      await open();
+      expect(pointer(add.mock.calls)).toHaveLength(1);
+      trigger().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(pointer(remove.mock.calls)).toHaveLength(1);
+      expect(pointer(remove.mock.calls)[0][1]).toBe(pointer(add.mock.calls)[0][1]);
+
+      await open();
+      expect(pointer(add.mock.calls)).toHaveLength(2);
+      fixture.destroy();
+      expect(pointer(remove.mock.calls)).toHaveLength(2);
+      expect(pointer(remove.mock.calls)[1][1]).toBe(pointer(add.mock.calls)[1][1]);
+    });
   });
 });

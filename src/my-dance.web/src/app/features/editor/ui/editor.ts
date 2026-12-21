@@ -22,6 +22,7 @@ import { handleShortcut } from './shortcuts';
 import { PreviewStage } from './stage/preview-stage';
 import { Transport } from './stage/transport';
 import { Timeline } from './timeline/timeline';
+import { anyModalOpen } from '../../../shared/ui/modal/modal';
 
 /** The whole editor for the draft in its EditorSession. */
 @Component({
@@ -107,6 +108,8 @@ export class Editor {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    // A Bulma dialog of the app shell over the editor has the keyboard.
+    if (anyModalOpen()) return;
     if (handleShortcut(event, this.session)) event.preventDefault();
   }
 

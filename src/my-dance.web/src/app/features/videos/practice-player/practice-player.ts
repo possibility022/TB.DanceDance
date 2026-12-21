@@ -52,6 +52,7 @@ import { LoopPanel } from './loop-panel';
 import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
 import { RangeChange, Timeline } from './timeline';
+import { anyModalOpen } from '../../../shared/ui/modal/modal';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
 const BUFFERING_DELAY_MS = 300;
@@ -62,7 +63,10 @@ const LONG_STEP_SECONDS = 10;
 const IDLE_CONTROLS_MS = 3000;
 
 let nextId = 0;
-/** The screens that have the button for the list of keys; the style sheet says the same. */
+/**
+ * A desktop with a mouse: the screens that have the button for the list of keys and the one-row
+ * bar; the style sheet says the same.
+ */
 const SHORTCUTS_QUERY = '(hover: hover) and (pointer: fine) and (min-width: 1024px)';
 
 /** iOS Safari can only show the <video> itself in full screen. */
@@ -78,7 +82,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
   imports: [Icon, LoopPanel, ShortcutList, SpeedControl, Timeline, ToolButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
-  styleUrl: './practice-player.scss',
+  styleUrls: ['./practice-player.scss', './practice-player.desktop.scss'],
   host: {
     '[class.has-options]': 'optionsOpen()',
     '[class.is-idle]': 'controlsHidden()',
@@ -223,7 +227,14 @@ export class PracticePlayer implements PlayerCommands {
       this.loadSaved();
       this.ensurePart();
       // The panel is shown after this render: the focus moves into it, so the keyboard follows.
-      afterNextRender(() => panel?.focus(), { injector: this.injector });
+      afterNextRender(
+        () => {
+          panel?.focus();
+          // On a desktop the card sits under the picture: bring it into view above the sticky bar.
+          if (this.isDesktop()) panel?.scrollIntoView?.({ block: 'nearest' });
+        },
+        { injector: this.injector },
+      );
     } else if (hadFocus) {
       this.host.nativeElement
         .querySelector<HTMLElement>(`button[aria-controls="${this.optionsId}"]`)
@@ -281,6 +292,10 @@ export class PracticePlayer implements PlayerCommands {
       stops.push(() => query.removeEventListener('change', changed));
     }
     this.stopWatchingShortcuts = () => stops.forEach((stop) => stop());
+  }
+
+  private isDesktop(): boolean {
+    return this.doc.defaultView?.matchMedia?.(SHORTCUTS_QUERY).matches === true;
   }
 
   private unwatchShortcuts(): void {
@@ -527,6 +542,8 @@ export class PracticePlayer implements PlayerCommands {
   // --- Keys ---
 
   onKeydown(event: KeyboardEvent): void {
+    // A dialog over the page (Delete recording?) has the keyboard: no play, seek or Escape here.
+    if (anyModalOpen()) return;
     this.wake();
     if (event.key === 'Escape' && this.onEscape(event)) {
       event.preventDefault();

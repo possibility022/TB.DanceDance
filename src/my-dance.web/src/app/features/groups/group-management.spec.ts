@@ -7,6 +7,7 @@ import { GroupsService } from '../../core/api/groups.service';
 import { AccessService } from '../../core/api/access.service';
 import { InviteLinksService } from '../../core/api/invite-links.service';
 import { AnonymousLinksService } from '../../core/api/anonymous-links.service';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 interface Overrides {
   admins?: { userId?: string; firstName?: string; lastName?: string; email?: string }[];
@@ -67,7 +68,7 @@ function createFixture(overrides: Overrides = {}) {
   const fixture = TestBed.createComponent(GroupManagement);
   fixture.componentRef.setInput('groupId', 'g1');
   fixture.detectChanges();
-  return { fixture, groups, component: fixture.componentInstance };
+  return { fixture, groups, inviteLinks, component: fixture.componentInstance };
 }
 
 describe('GroupManagement', () => {
@@ -182,17 +183,47 @@ describe('GroupManagement', () => {
     expect(groups.updateGroup).not.toHaveBeenCalled();
   });
 
-  it('removes a member only after confirmation', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('removes a member only after confirmation', async () => {
     const { component, groups } = createFixture({ members: [{ userId: 'm1', email: 'm1@x' }] });
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
 
-    component.removeMember({ userId: 'm1' });
+    await component.removeMember({ userId: 'm1', email: 'm1@x' });
     expect(groups.removeMember).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ confirmLabel: 'Revoke access', danger: true }),
+    );
 
-    confirm.mockReturnValue(true);
-    component.removeMember({ userId: 'm1' });
+    confirm.mockResolvedValue(true);
+    await component.removeMember({ userId: 'm1', email: 'm1@x' });
     expect(groups.removeMember).toHaveBeenCalledWith('g1', 'm1');
+  });
 
-    confirm.mockRestore();
+  it('removes an admin only after confirmation', async () => {
+    const { component, groups } = createFixture({
+      admins: [
+        { userId: 'a1', email: 'a1@x' },
+        { userId: 'a2', email: 'a2@x' },
+      ],
+    });
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+
+    await component.removeAdmin({ userId: 'a2', email: 'a2@x' });
+    expect(groups.removeAdmin).not.toHaveBeenCalled();
+
+    confirm.mockResolvedValue(true);
+    await component.removeAdmin({ userId: 'a2', email: 'a2@x' });
+    expect(groups.removeAdmin).toHaveBeenCalledWith('g1', 'a2');
+  });
+
+  it('revokes an invite link only after confirmation', async () => {
+    const { component, inviteLinks } = createFixture();
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+
+    await component.revokeInviteLink({ id: 'l1' });
+    expect(inviteLinks.revoke).not.toHaveBeenCalled();
+
+    confirm.mockResolvedValue(true);
+    await component.revokeInviteLink({ id: 'l1' });
+    expect(inviteLinks.revoke).toHaveBeenCalledWith('l1');
   });
 });

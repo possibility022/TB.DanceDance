@@ -19,6 +19,7 @@ import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
 import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manager';
 import { Icon } from '../../shared/ui/icon/icon';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 /**
  * Minimal, invite-link-only admin screen for a single event (route: `events/:eventId/manage`).
@@ -36,6 +37,7 @@ export class EventManagement implements OnInit {
   readonly eventId = input.required<string>();
 
   private readonly inviteLinks = inject(InviteLinksService);
+  private readonly confirmService = inject(ConfirmService);
   private readonly access = inject(AccessService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -105,11 +107,17 @@ export class EventManagement implements OnInit {
       });
   }
 
-  revoke(link: InviteLinkModel): void {
+  async revoke(link: InviteLinkModel): Promise<void> {
     if (!link.id || this.processingLinkId()) {
       return;
     }
-    if (!window.confirm('Revoke this invite link? It can no longer be used to join.')) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Revoke invite link?',
+      message: 'It can no longer be used to join.',
+      confirmLabel: 'Revoke link',
+      danger: true,
+    });
+    if (!confirmed || this.processingLinkId()) {
       return;
     }
     this.processingLinkId.set(link.id);

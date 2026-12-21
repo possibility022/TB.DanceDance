@@ -1,27 +1,32 @@
-<section class="hero is-medium landing-hero">
+<section class="hero is-primary is-medium landing-hero">
   <div class="hero-body">
     <div class="container has-text-centered">
-      <h1 class="title is-1 landing-hero__title">Dance Dance</h1>
-      <hr class="landing-hero__rule" aria-hidden="true" />
+      <h1 class="title is-1 is-spaced landing-hero__title">Dance Dance</h1>
       <p class="subtitle is-4 landing-hero__lead">
         All your dance recordings in one place — organised by class, event, and competition. Share
         with your coach or peers for feedback with a single link.
       </p>
-      <button type="button" class="button is-primary is-medium" (click)="login()">Log in</button>
+      <button
+        type="button"
+        class="button is-primary is-inverted is-medium landing-hero__cta"
+        (click)="login()"
+      >
+        Log in
+      </button>
     </div>
   </div>
 </section>
 
-<section class="section">
+<section class="section landing-capabilities">
   <div class="container">
     <p class="landing-intro has-text-centered is-size-5 has-text-text-weak">
       Here is what you can do once you log in.
     </p>
 
-    <div class="columns is-variable is-6 mt-5">
+    <div class="columns is-variable is-4 mt-4">
       @for (capability of capabilities; track capability.title) {
         <div class="column">
-          <article class="landing-capability has-text-centered">
+          <article class="box landing-capability has-text-centered">
             <span class="landing-capability__icon" aria-hidden="true">
               @switch (capability.icon) {
                 @case ('trophy') {
@@ -50,8 +55,8 @@
                 }
               }
             </span>
-            <h2 class="title is-5">{{ capability.title }}</h2>
-            <p class="content">{{ capability.description }}</p>
+            <h2 class="title is-5 mb-3">{{ capability.title }}</h2>
+            <p class="has-text-text-weak">{{ capability.description }}</p>
           </article>
         </div>
       }

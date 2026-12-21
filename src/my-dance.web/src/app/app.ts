@@ -3,10 +3,11 @@ import { RouterOutlet } from '@angular/router';
 
 import { Navbar } from './layout/navbar/navbar';
 import { CookieConsent } from './layout/cookie-consent/cookie-consent';
+import { ConfirmHost } from './shared/ui/confirm/confirm-host';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Navbar, CookieConsent],
+  imports: [RouterOutlet, Navbar, CookieConsent, ConfirmHost],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
