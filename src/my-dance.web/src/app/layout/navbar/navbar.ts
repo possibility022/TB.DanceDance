@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -9,6 +17,7 @@ import { ConfigService } from '../../core/config/config.service';
   imports: [RouterLink, RouterLinkActive],
   templateUrl: './navbar.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'onEscape()' },
 })
 export class Navbar {
   private readonly auth = inject(AuthService);
@@ -16,6 +25,7 @@ export class Navbar {
 
   readonly isAuthenticated = this.auth.isAuthenticated;
   readonly menuOpen = signal(false);
+  private readonly burger = viewChild<ElementRef<HTMLButtonElement>>('burger');
 
   readonly privacyUrl = computed(() => `${this.config.config().authUrl}/policy/dancedanceapp`);
 
@@ -25,6 +35,14 @@ export class Navbar {
 
   closeMenu(): void {
     this.menuOpen.set(false);
+  }
+
+  /** Escape closes the open mobile menu and returns to its button. */
+  onEscape(): void {
+    if (this.menuOpen()) {
+      this.closeMenu();
+      this.burger()?.nativeElement.focus();
+    }
   }
 
   login(): void {

@@ -1,18 +1,22 @@
-<header class="block">
-  <h1 class="title">
-    {{ group()?.name ?? 'Group management' }}
-    @if (group()) {
-      <span class="is-size-6 has-text-grey has-text-weight-normal">
-        ({{ group()!.seasonStart | seasonRange: group()!.seasonEnd }})
-      </span>
-    }
-  </h1>
-  <p class="subtitle">Manage pending requests, members, and admins for this group.</p>
+<a class="button is-ghost back-link" routerLink="/groups/manage">
+  <app-icon name="back" />
+  <span>All groups</span>
+</a>
+<header class="page-header">
+  <div>
+    <h1 class="title">{{ group()?.name ?? 'Group management' }}</h1>
+    <p class="subtitle">
+      @if (group()) {
+        Season {{ group()!.seasonStart | seasonRange: group()!.seasonEnd }} ·
+      }
+      Manage requests, members, admins and links.
+    </p>
+  </div>
 </header>
 
 <section class="box">
   <h2 class="title is-5">Pending requests</h2>
-  <app-access-requests />
+  <app-access-requests [embedded]="true" />
 </section>
 
 @if (loading()) {
@@ -25,7 +29,7 @@
 } @else {
   <section class="box">
     <h2 class="title is-5">Group details</h2>
-    <form [formGroup]="groupForm" (ngSubmit)="saveGroup()">
+    <form class="form-narrow" [formGroup]="groupForm" (ngSubmit)="saveGroup()">
       <div class="field">
         <label class="label" for="group-name">Name</label>
         <div class="control">
@@ -35,27 +39,32 @@
             type="text"
             formControlName="name"
             autocomplete="off"
+            [class.is-danger]="groupForm.controls.name.dirty && groupForm.controls.name.invalid"
+            [attr.aria-invalid]="groupForm.controls.name.dirty && groupForm.controls.name.invalid ? true : null"
+            [attr.aria-describedby]="groupForm.controls.name.dirty && groupForm.controls.name.invalid ? 'group-name-error' : null"
           />
         </div>
         @if (groupForm.controls.name.dirty && groupForm.controls.name.invalid) {
-          <p class="help is-danger">Group name must be at least 3 characters long.</p>
+          <p id="group-name-error" class="help is-danger">Group name must be at least 3 characters long.</p>
         }
       </div>
-      <div class="field">
-        <label class="label" for="season-start">Season start</label>
-        <div class="control">
-          <input id="season-start" class="input" type="date" formControlName="seasonStart" />
+      <div class="columns is-mobile is-multiline mb-0">
+        <div class="column is-half-tablet is-full-mobile field mb-0">
+          <label class="label" for="season-start">Season start</label>
+          <div class="control">
+            <input id="season-start" class="input" type="date" formControlName="seasonStart" />
+          </div>
+        </div>
+        <div class="column is-half-tablet is-full-mobile field mb-0">
+          <label class="label" for="season-end">Season end</label>
+          <div class="control">
+            <input id="season-end" class="input" type="date" formControlName="seasonEnd" />
+          </div>
         </div>
       </div>
-      <div class="field">
-        <label class="label" for="season-end">Season end</label>
-        <div class="control">
-          <input id="season-end" class="input" type="date" formControlName="seasonEnd" />
-        </div>
-        @if (groupForm.value.seasonStart! > groupForm.value.seasonEnd!) {
-          <p class="help is-danger">Season start must be on or before season end.</p>
-        }
-      </div>
+      @if (groupForm.value.seasonStart! > groupForm.value.seasonEnd!) {
+        <p class="help is-danger mt-0 mb-3">Season start must be on or before season end.</p>
+      }
       <button
         type="submit"
         class="button is-primary"
@@ -80,10 +89,10 @@
   <section class="box">
     <h2 class="title is-5">Members</h2>
     @if (members().length === 0) {
-      <p class="has-text-grey">This group has no members yet.</p>
+      <p class="has-text-text-weak">This group has no members yet.</p>
     } @else {
-      <div class="table-container">
-        <table class="table is-fullwidth is-striped">
+      <div class="table-container" tabindex="0" role="region" aria-label="Members">
+        <table class="table is-fullwidth is-striped is-hoverable stack-table">
           <thead>
             <tr>
               <th>Member</th>
@@ -95,13 +104,13 @@
           <tbody>
             @for (member of members(); track member.userId ?? $index) {
               <tr>
-                <td>{{ memberName(member) }}</td>
-                <td>{{ member.email }}</td>
+                <td data-label="Member">{{ memberName(member) }}</td>
+                <td data-label="Email">{{ member.email }}</td>
                 <td>
                   <input
                     class="input is-small"
                     type="date"
-                    aria-label="Join date"
+                    [attr.aria-label]="'Join date for ' + memberName(member)"
                     [value]="joinDateValue(member)"
                     (change)="setJoinDate(member.userId ?? '', $any($event.target).value)"
                   />
@@ -119,7 +128,8 @@
                   <div class="buttons are-small is-justify-content-flex-end">
                     <button
                       type="button"
-                      class="button is-link is-light"
+                      class="button is-primary is-light"
+                      [attr.aria-label]="'Save date for ' + memberName(member)"
                       [disabled]="processingMemberId() !== null"
                       (click)="saveJoinDate(member)"
                     >
@@ -128,6 +138,7 @@
                     <button
                       type="button"
                       class="button is-danger is-light"
+                      [attr.aria-label]="'Remove ' + memberName(member)"
                       [disabled]="processingMemberId() !== null"
                       (click)="removeMember(member)"
                     >
@@ -145,11 +156,8 @@
 
   <section class="box">
     <h2 class="title is-5">Admins</h2>
-    @if (!canRemoveAdmin()) {
-      <p class="help">A group must always have at least one admin.</p>
-    }
-    <div class="table-container">
-      <table class="table is-fullwidth is-striped">
+    <div class="table-container" tabindex="0" role="region" aria-label="Admins">
+      <table class="table is-fullwidth is-striped is-hoverable stack-table">
         <thead>
           <tr>
             <th>Admin</th>
@@ -160,12 +168,14 @@
         <tbody>
           @for (admin of admins(); track admin.userId ?? $index) {
             <tr>
-              <td>{{ memberName(admin) }}</td>
-              <td>{{ admin.email }}</td>
+              <td data-label="Admin">{{ memberName(admin) }}</td>
+              <td data-label="Email">{{ admin.email }}</td>
               <td class="has-text-right">
                 <button
                   type="button"
                   class="button is-small is-danger is-light"
+                  [attr.aria-label]="'Remove admin ' + memberName(admin)"
+                  [attr.aria-describedby]="canRemoveAdmin() ? null : 'last-admin-note'"
                   [disabled]="!canRemoveAdmin() || processingAdminId() !== null"
                   (click)="removeAdmin(admin)"
                 >
@@ -177,10 +187,16 @@
         </tbody>
       </table>
     </div>
+    @if (!canRemoveAdmin()) {
+      <p id="last-admin-note" class="help mb-4">A group must always have at least one admin.</p>
+    }
 
-    <form class="field has-addons" (submit)="addAdmin($event)">
+    <form class="form-narrow mt-4" (submit)="addAdmin($event)">
+      <label class="label" for="new-admin-id">User id to add as admin</label>
+      <div class="field has-addons">
       <div class="control is-expanded">
         <input
+          id="new-admin-id"
           class="input"
           type="text"
           aria-label="User id to add as admin"
@@ -198,12 +214,14 @@
           Add admin
         </button>
       </div>
+      </div>
+      <p class="help">Ask the person for their user id.</p>
     </form>
   </section>
 
   <section class="box">
     <h2 class="title is-5">Invite links</h2>
-    <p class="help">
+    <p class="block has-text-text-weak">
       Generate a single-use link to invite someone into this group, or revoke one you no longer
       need.
     </p>
@@ -226,10 +244,10 @@
     }
 
     @if (inviteLinksList().length === 0) {
-      <p class="has-text-grey mt-3">No invite links yet.</p>
+      <p class="has-text-text-weak mt-3">No invite links yet.</p>
     } @else {
-      <div class="table-container mt-3">
-        <table class="table is-fullwidth is-striped">
+      <div class="table-container mt-3" tabindex="0" role="region" aria-label="Invite links">
+        <table class="table is-fullwidth is-striped stack-table">
           <thead>
             <tr>
               <th>Status</th>
@@ -243,10 +261,10 @@
           <tbody>
             @for (link of inviteLinksList(); track link.id) {
               <tr>
-                <td>{{ link.status }}</td>
-                <td>{{ link.createdAt | longDate }}</td>
-                <td>{{ link.expireAt | longDate }}</td>
-                <td>{{ link.redeemedAt ? (link.redeemedAt | longDate) : '—' }}</td>
+                <td data-label="Status">{{ link.status }}</td>
+                <td data-label="Created">{{ link.createdAt | longDate }}</td>
+                <td data-label="Expires">{{ link.expireAt | longDate }}</td>
+                <td data-label="Redeemed">{{ link.redeemedAt ? (link.redeemedAt | longDate) : '—' }}</td>
                 <td>
                   @if (link.status === 'Active' && link.url) {
                     <app-copy-link [url]="link.url" [message]="inviteMessage(link.url)" />

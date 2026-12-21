@@ -1,29 +1,40 @@
-<header class="block">
-  <h1 class="title">My recordings</h1>
-  <p class="subtitle">Your private library and shareable links.</p>
+<header class="page-header">
+  <div>
+    <h1 class="title">My recordings</h1>
+    <p class="subtitle">Your private library and shareable links.</p>
+  </div>
+  <!-- With no recordings yet, the empty state offers this instead. -->
+  @if (loading() || failed() || items().length > 0) {
+    <div class="buttons">
+      <a class="button is-primary" routerLink="/videos/upload">Upload</a>
+    </div>
+  }
 </header>
 
 <section class="block">
-  <div class="level mb-3">
+  <div class="level is-mobile mb-3">
     <div class="level-left">
-      <h2 class="title is-5">Competitions</h2>
+      <h2 class="title is-5 mb-0">Competitions</h2>
     </div>
     <div class="level-right">
-      <a class="button is-small" routerLink="/competitions">View all</a>
+      <a class="button is-small is-light" routerLink="/competitions">View all</a>
     </div>
   </div>
 
   @if (competitionsLoading()) {
     <progress class="progress is-small is-primary" max="100" aria-label="Loading competitions">Loading…</progress>
   } @else if (latestCompetitions().length === 0) {
-    <p class="has-text-grey is-size-7">You haven’t created any competitions yet.</p>
+    <p class="has-text-text-weak">
+      No competitions yet. <a routerLink="/competitions">Create one</a> to group recordings for
+      feedback.
+    </p>
   } @else {
     <div class="columns is-multiline">
       @for (competition of latestCompetitions(); track competition.id) {
         <div class="column is-one-third-desktop is-half-tablet">
           <a class="box is-block" [routerLink]="['/competitions', competition.id]">
             <h3 class="title is-6 mb-2">{{ competition.name }}</h3>
-            <p class="is-size-7 has-text-grey">
+            <p class="is-size-7 has-text-text-weak">
               {{ competition.videoCount }} recording{{ competition.videoCount === 1 ? '' : 's' }}
               @if (competition.location) { · {{ competition.location }} }
               @if (competition.date) { · {{ competition.date | longDate }} }
@@ -35,6 +46,8 @@
   }
 </section>
 
+<h2 class="title is-5">Recordings</h2>
+
 @if (loading()) {
   <progress class="progress is-primary" max="100" aria-label="Loading recordings">Loading…</progress>
 } @else if (failed()) {
@@ -45,7 +58,8 @@
 } @else {
   <app-video-list
     [videos]="items()"
-    emptyMessage="You haven’t uploaded any recordings yet."
+    emptyMessage="No recordings yet"
+    emptyHint="Upload a recording to keep it in your private library."
     [editable]="true"
     [shareable]="true"
     [transferable]="true"
@@ -53,7 +67,9 @@
     (share)="openShare($event)"
     (transfer)="openTransfer($event)"
     (deleteVideo)="onDelete($event)"
-  />
+  >
+    <a empty-action class="button is-primary" routerLink="/videos/upload">Upload a recording</a>
+  </app-video-list>
 
   @if (canLoadMore()) {
     <div class="block has-text-centered">

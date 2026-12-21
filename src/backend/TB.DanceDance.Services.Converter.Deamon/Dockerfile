@@ -2,7 +2,10 @@
 
 FROM mcr.microsoft.com/dotnet/runtime:11.0 AS base
 
-RUN apt-get update -qq && apt-get install ffmpeg libgdiplus -y
+# Retries: the Ubuntu archive is sometimes briefly unreachable from CI runners (DNS), which
+# failed the gated build even for changes that never touched the converter.
+RUN apt-get -o Acquire::Retries=5 update -qq \
+ && apt-get -o Acquire::Retries=5 install ffmpeg libgdiplus -y
 
 USER app
 WORKDIR /app

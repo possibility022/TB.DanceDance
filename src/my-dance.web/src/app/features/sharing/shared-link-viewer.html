@@ -1,33 +1,37 @@
 @if (loading()) {
   <progress class="progress is-primary" max="100" aria-label="Loading recording">Loading…</progress>
 } @else if (failed()) {
+  <h1 class="title">Link not available</h1>
   <div class="notification is-danger is-light" role="alert">
     <p class="block">This shared link isn’t available. It may have expired or been revoked.</p>
   </div>
+  <a class="button is-primary is-light" routerLink="/">Go to Dance Dance</a>
 } @else if (info(); as video) {
-  <header class="block">
-    <h1 class="title">{{ video.name }}</h1>
-    <p class="subtitle is-6 has-text-grey">
-      {{ video.recordedDateTime | longDate }}
-      @if (video.duration) {
-        · {{ video.duration }}
-      }
-    </p>
+  <header class="page-header">
+    <div>
+      <h1 class="title">{{ video.name }}</h1>
+      <p class="subtitle is-6">
+        {{ video.recordedDateTime | longDate }}
+        @if (video.duration | duration; as length) {
+          · {{ length }}
+        }
+      </p>
+    </div>
   </header>
 
+  <div class="shared-page">
   @if (isCompetition()) {
     @for (item of competitionVideos(); track item.videoId) {
-      <div class="block">
+      <div class="box">
         <h2 class="title is-5 mb-2">{{ item.name }}</h2>
-        <p class="is-size-7 has-text-grey mb-2">
+        <p class="is-size-7 has-text-text-weak mb-2">
           {{ item.recordedDateTime | longDate }}
-          @if (item.duration) {
-            · {{ item.duration }}
+          @if (item.duration | duration; as length) {
+            · {{ length }}
           }
         </p>
         <video
-          class="is-block"
-          style="width: 100%; max-height: 70vh; background: #000;"
+          class="is-block shared-video"
           controls
           preload="metadata"
           [src]="item.url"
@@ -37,12 +41,11 @@
         </video>
       </div>
     } @empty {
-      <p class="has-text-grey">This competition has no recordings yet.</p>
+      <p class="has-text-text-weak">This competition has no recordings yet.</p>
     }
   } @else if (streamUrl(); as src) {
     <video
-      class="is-block"
-      style="width: 100%; max-height: 70vh; background: #000;"
+      class="is-block shared-video"
       controls
       preload="metadata"
       [src]="src"
@@ -70,6 +73,7 @@
       (report)="onReport($event)"
     />
   }
+  </div>
 } @else {
-  <p class="has-text-grey">Recording not found.</p>
+  <p class="has-text-text-weak">Recording not found.</p>
 }

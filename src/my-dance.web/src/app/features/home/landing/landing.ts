@@ -30,7 +30,7 @@ interface CapabilityDescriptor {
     }
 
     .landing-hero__title {
-      color: var(--bulma-primary);
+      color: var(--bulma-primary-on-scheme);
     }
 
     .landing-hero__rule {

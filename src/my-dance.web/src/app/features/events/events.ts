@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -18,6 +22,9 @@ import { EventModel, VideoInformation } from '../../core/api/api-models';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { VideoList } from '../../shared/ui/video-list/video-list';
 import { UploadDialog } from '../upload/upload-dialog';
+import { Modal } from '../../shared/ui/modal/modal';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
+import { Icon } from '../../shared/ui/icon/icon';
 
 interface EventSeasonGroup {
   readonly key: string;
@@ -31,129 +38,34 @@ const VIDEOS_PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-events',
-  imports: [ReactiveFormsModule, RouterLink, LongDatePipe, VideoList, UploadDialog],
+  imports: [ReactiveFormsModule, RouterLink, LongDatePipe, VideoList, UploadDialog, Modal, EmptyState, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './events.html',
   styles: `
-    .events-page__header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .events-page__header .subtitle {
-      margin-bottom: 0;
-    }
-
-    .events-page__panel {
-      border: 1px solid color-mix(in srgb, var(--bulma-border) 82%, transparent);
-      border-radius: 8px;
-      box-shadow: 0 0.35rem 1rem rgba(20, 26, 44, 0.06);
-    }
-
-    .events-page__event-list-panel {
-      max-width: 54rem;
-    }
-
-    .events-page__panel-header,
-    .events-page__detail-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-
     .events-page__section-label {
-      margin: 1rem 0 0.5rem;
+      margin: 0 0 0.5rem;
       color: var(--bulma-text-weak);
-      font-size: 0.72rem;
-      font-weight: 800;
+      font-size: 0.75rem;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
-    .events-page__list {
-      display: grid;
-      gap: 0.5rem;
-    }
-
-    .events-page__recordings-panel {
-      width: 100%;
-    }
-
     .events-page__event-button {
-      display: flex;
       width: 100%;
-      min-height: 4.25rem;
-      align-items: center;
-      justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.75rem;
-      border: 1px solid var(--bulma-border);
-      border-radius: 8px;
-      background: var(--bulma-scheme-main);
+      padding-block: 0.75rem;
+      border-inline: 0;
+      border-top: 0;
+      background: none;
       color: inherit;
+      font: inherit;
       text-align: left;
       cursor: pointer;
     }
 
-    .events-page__event-button:hover,
-    .events-page__event-button:focus-visible {
-      border-color: color-mix(in srgb, var(--bulma-primary) 42%, var(--bulma-border));
-      box-shadow: 0 0.45rem 1rem rgba(20, 26, 44, 0.08);
-      outline: none;
-    }
-
-    .events-page__event-name {
-      display: block;
-      font-weight: 800;
-      line-height: 1.25;
-    }
-
-    .events-page__event-date {
-      display: block;
-      margin-top: 0.2rem;
-    }
-
-    .events-page__event-arrow {
-      flex: 0 0 auto;
-      color: var(--bulma-text-weak);
-      font-weight: 800;
-    }
-
-    .events-page__modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.5rem;
-    }
-
-    .events-page__detail-meta {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 0.5rem;
-    }
-
-    @media (max-width: 768px) {
-      .events-page__header,
-      .events-page__panel-header,
-      .events-page__detail-header {
-        display: block;
-      }
-
-      .events-page__header .button,
-      .events-page__detail-header .button,
-      .events-page__detail-header .tag {
-        margin-top: 0.75rem;
-      }
-
-      .events-page__detail-meta {
-        flex-direction: row;
-        align-items: center;
-        flex-wrap: wrap;
-      }
+    .events-page__event-button:hover {
+      background-color: var(--bulma-scheme-main-bis);
     }
   `,
 })
@@ -163,6 +75,10 @@ export class Events {
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly eventHeading = viewChild<ElementRef<HTMLElement>>('eventHeading');
+  private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * The selected event, carried in the URL (`/events?eventId=…`) so that the
@@ -250,6 +166,8 @@ export class Events {
   /** User picked an event from the list: render it and push a history entry. */
   select(event: EventModel): void {
     this.loadDetail(event);
+    // The event's name becomes the page heading; take keyboard and screen reader users there.
+    afterNextRender(() => this.eventHeading()?.nativeElement.focus(), { injector: this.injector });
     if (event.id) {
       this.router.navigate(['/events'], { queryParams: { eventId: event.id } });
     }
@@ -312,10 +230,21 @@ export class Events {
       });
   }
 
-  /** "Back to events" button: clear the URL so it lands on the list. */
+  /** "All events" button: clear the URL so it lands on the list. */
   clearSelection(): void {
+    const leftId = this.selected()?.id ?? null;
     this.resetDetail();
     this.router.navigate(['/events'], { queryParams: {} });
+    // Back on the list: put focus on the event just left, so keyboard users keep their place.
+    afterNextRender(
+      () => {
+        const button = leftId
+          ? this.host.nativeElement.querySelector<HTMLElement>(`[data-event-id="${leftId.replace(/"/g, '')}"]`)
+          : null;
+        (button ?? this.listHeading()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private resetDetail(): void {

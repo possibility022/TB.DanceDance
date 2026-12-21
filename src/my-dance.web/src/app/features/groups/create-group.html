@@ -1,6 +1,8 @@
-<header class="block">
-  <h1 class="title">Create a group</h1>
-  <p class="subtitle">You'll become the first admin and can manage members and admins.</p>
+<header class="page-header">
+  <div>
+    <h1 class="title">Create a group</h1>
+    <p class="subtitle">You'll become the first admin and can manage members and admins.</p>
+  </div>
 </header>
 
 @if (failed()) {
@@ -9,43 +11,69 @@
   </div>
 }
 
-<form [formGroup]="form" (ngSubmit)="submit()" class="box">
+<form [formGroup]="form" (ngSubmit)="submit()" class="box form-narrow">
   <div class="field">
     <label class="label" for="group-name">Name</label>
     <div class="control">
-      <input id="group-name" class="input" type="text" formControlName="name" autocomplete="off" />
+      <input
+        id="group-name"
+        class="input"
+        type="text"
+        formControlName="name"
+        autocomplete="off"
+        aria-describedby="group-name-help"
+        [class.is-danger]="form.controls.name.touched && form.controls.name.invalid"
+        [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? true : null"
+      />
     </div>
     @if (form.controls.name.touched && form.controls.name.invalid) {
-      <p class="help is-danger">Group name must be at least 3 characters long.</p>
+      <p id="group-name-help" class="help is-danger">Group name must be at least 3 characters long.</p>
+    } @else {
+      <p id="group-name-help" class="help">At least 3 characters.</p>
     }
   </div>
 
-  <div class="field">
-    <label class="label" for="season-start">Season start</label>
-    <div class="control">
-      <input id="season-start" class="input" type="date" formControlName="seasonStart" />
+  <div class="columns is-mobile is-multiline mb-0">
+    <div class="column is-half-tablet is-full-mobile field mb-0">
+      <label class="label" for="season-start">Season start</label>
+      <div class="control">
+        <input id="season-start" class="input" type="date" formControlName="seasonStart" />
+      </div>
+    </div>
+    <div class="column is-half-tablet is-full-mobile field mb-0">
+      <label class="label" for="season-end">Season end</label>
+      <div class="control">
+        <input
+          id="season-end"
+          class="input"
+          type="date"
+          formControlName="seasonEnd"
+          [class.is-danger]="seasonOrderInvalid()"
+          [attr.aria-invalid]="seasonOrderInvalid() ? true : null"
+          [attr.aria-describedby]="seasonOrderInvalid() ? 'season-order-error' : null"
+        />
+      </div>
     </div>
   </div>
+  @if (seasonOrderInvalid()) {
+    <p id="season-order-error" class="help is-danger mt-0 mb-3">
+      Season start must be on or before season end.
+    </p>
+  }
 
-  <div class="field">
-    <label class="label" for="season-end">Season end</label>
-    <div class="control">
-      <input id="season-end" class="input" type="date" formControlName="seasonEnd" />
-    </div>
-    @if (seasonOrderInvalid()) {
-      <p class="help is-danger">Season start must be on or before season end.</p>
-    }
-  </div>
-
-  <div class="field">
+  <div class="field is-grouped mt-5">
     <div class="control">
       <button
         type="submit"
         class="button is-primary"
+        [class.is-loading]="submitting()"
         [disabled]="form.invalid || seasonOrderInvalid() || submitting()"
       >
         Create group
       </button>
+    </div>
+    <div class="control">
+      <a class="button is-light" routerLink="/groups/manage">Cancel</a>
     </div>
   </div>
 </form>

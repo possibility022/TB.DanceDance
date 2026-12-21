@@ -3,6 +3,7 @@
     Loading…
   </progress>
 } @else if (failure(); as kind) {
+  <h1 class="title">{{ kind === 'unavailable' ? 'Link not available' : 'Something went wrong' }}</h1>
   <div class="notification is-danger is-light" role="alert">
     @switch (kind) {
       @case ('unavailable') {
@@ -18,13 +19,16 @@
       }
     }
   </div>
+  <a class="button is-primary is-light" routerLink="/">Go to Dance Dance</a>
 } @else if (info(); as info) {
-  <header class="block">
-    <h1 class="title">{{ info.name }}</h1>
-    <p class="subtitle is-6">
-      Recordings shared with you{{ info.targetType === 'Event' ? ' from this event' : '' }}. This
-      link works until {{ info.expireAt | longDate }}.
-    </p>
+  <header class="page-header">
+    <div>
+      <h1 class="title">{{ info.name }}</h1>
+      <p class="subtitle is-6">
+        Recordings shared with you{{ info.targetType === 'Event' ? ' from this event' : '' }}. This
+        link works until {{ info.expireAt | longDate }}.
+      </p>
+    </div>
   </header>
 
   @if (selected(); as video) {

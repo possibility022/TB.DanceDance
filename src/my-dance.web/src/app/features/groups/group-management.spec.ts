@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, of } from 'rxjs';
 
@@ -55,6 +56,7 @@ function createFixture(overrides: Overrides = {}) {
   TestBed.configureTestingModule({
     imports: [GroupManagement],
     providers: [
+      provideRouter([]),
       { provide: GroupsService, useValue: groups },
       { provide: AccessService, useValue: access },
       { provide: InviteLinksService, useValue: inviteLinks },
@@ -82,7 +84,7 @@ describe('GroupManagement', () => {
     const { fixture } = createFixture();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Beginners');
-    expect(el.querySelector('h1')?.textContent).toContain('Sep 2024 – Aug 2025');
+    expect(el.querySelector('header')?.textContent).toContain('Sep 2024 – Aug 2025');
   });
 
   it('disallows removing the only admin (last-admin guard)', () => {

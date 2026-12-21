@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { CommentResponse } from '../../core/api/api-models';
+import { LongDatePipe } from '../../shared/format/long-date.pipe';
 
 export interface CommentDraft {
   readonly content: string;
@@ -31,15 +32,29 @@ const SIGNATURE_MAX = 20;
  */
 @Component({
   selector: 'app-comments-section',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './comments-section.html',
+  styles: `
+    :host {
+      display: block;
+    }
+    .comments-section__composer {
+      max-width: 48rem;
+    }
+    .comments-section__content {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class CommentsSection {
   private readonly fb = inject(FormBuilder);
 
   readonly comments = input.required<readonly CommentResponse[]>();
   /** Show the composer (e.g. on a shared link that allows comments). */
+  /** The section's heading; `null` when the page already names it (a tab, a "Feedback" heading). */
+  readonly heading = input<string | null>('Comments');
   readonly canCompose = input(false);
   /** Require a signature name (anonymous, not-logged-in commenter). */
   readonly requireSignature = input(false);

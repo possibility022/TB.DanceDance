@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,15 +20,27 @@ import { SharingService } from '../../core/api/sharing.service';
 import { CommentResponse, SharedVideoInfoResponse, SharedVideoItem } from '../../core/api/api-models';
 import { CommentDraft, CommentEdit, CommentReport, CommentsSection } from '../comments/comments-section';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
+import { DurationPipe } from '../../shared/format/duration.pipe';
 
 const COMMENTS_PAGE_SIZE = 20;
 
 /** Public viewer for one shared recording, reachable at a stable URL. */
 @Component({
   selector: 'app-shared-link-viewer',
-  imports: [LongDatePipe, CommentsSection],
+  imports: [LongDatePipe, CommentsSection, DurationPipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shared-link-viewer.html',
+  styles: `
+    .shared-page {
+      max-width: 60rem;
+    }
+    .shared-video {
+      width: 100%;
+      max-height: 70vh;
+      background: #000;
+      border-radius: var(--bulma-radius);
+    }
+  `,
 })
 export class SharedLinkViewer implements OnInit {
   /** Bound from the route `:linkId` param via withComponentInputBinding(). */

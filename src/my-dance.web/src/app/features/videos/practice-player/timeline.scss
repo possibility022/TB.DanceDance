@@ -54,8 +54,8 @@
   height: 1rem;
   min-width: 2px;
   border-radius: 0.25rem;
-  background: color-mix(in srgb, var(--bulma-link) 35%, transparent);
-  box-shadow: inset 0 0 0 2px var(--bulma-link);
+  background: color-mix(in srgb, var(--app-accent) 35%, transparent);
+  box-shadow: inset 0 0 0 2px var(--app-accent);
 }
 
 .thumb,
@@ -103,7 +103,7 @@
   right: -0.15rem;
   width: 0.3rem;
   border-radius: 999px;
-  background: var(--bulma-link-dark);
+  background: var(--app-accent);
 }
 
 .loop-handle.is-end::after {

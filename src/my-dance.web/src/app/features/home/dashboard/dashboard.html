@@ -6,64 +6,81 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else {
-  <header class="block">
-    <h1 class="title">Your dashboard</h1>
+  <header class="page-header">
+    <div>
+      <h1 class="title">Your dashboard</h1>
+      <p class="subtitle">Pick up where you left off.</p>
+    </div>
+    <div class="buttons">
+      <a class="button is-primary" routerLink="/videos/upload">Upload a recording</a>
+      <a class="button is-light" routerLink="/videos/requestassignment">Request access</a>
+    </div>
   </header>
 
-  <div class="columns">
-    <div class="column">
-      <a class="box" routerLink="/videos">
-        <h2 class="title is-5">Lesson recordings</h2>
-        <p class="title is-2">{{ groupCount() }}</p>
-        @if (groupLatest(); as latest) {
-          <p class="is-size-7 has-text-grey">Latest {{ latest | longDate }}</p>
-        }
+  <div class="columns is-multiline is-variable is-3 block">
+    <div class="column is-4-tablet is-12-mobile">
+      <a class="box dashboard__stat" routerLink="/videos">
+        <div>
+          <h2 class="dashboard__stat-label">Lesson recordings</h2>
+          <span class="title is-3 mb-0 is-block">{{ groupCount() }}</span>
+          @if (groupLatest(); as latest) {
+            <span class="is-size-7 has-text-text-weak">Latest {{ latest | longDate }}</span>
+          }
+        </div>
+        <app-icon name="chevronRight" />
       </a>
     </div>
-    <div class="column">
-      <a class="box" routerLink="/events">
-        <h2 class="title is-5">Events</h2>
-        <p class="title is-2">{{ eventCount() }}</p>
+    <div class="column is-4-tablet is-12-mobile">
+      <a class="box dashboard__stat" routerLink="/events">
+        <div>
+          <h2 class="dashboard__stat-label">Events</h2>
+          <span class="title is-3 mb-0 is-block">{{ eventCount() }}</span>
+          @if (eventLatest(); as latest) {
+            <span class="is-size-7 has-text-text-weak">Latest {{ latest | longDate }}</span>
+          }
+        </div>
+        <app-icon name="chevronRight" />
       </a>
     </div>
-    <div class="column">
-      <a class="box" routerLink="/videos/my">
-        <h2 class="title is-5">My recordings</h2>
-        <p class="title is-2">{{ myCount() }}</p>
-        @if (myLatest(); as latest) {
-          <p class="is-size-7 has-text-grey">Latest {{ latest | longDate }}</p>
-        }
+    <div class="column is-4-tablet is-12-mobile">
+      <a class="box dashboard__stat" routerLink="/videos/my">
+        <div>
+          <h2 class="dashboard__stat-label">My recordings</h2>
+          <span class="title is-3 mb-0 is-block">{{ myCount() }}</span>
+          @if (myLatest(); as latest) {
+            <span class="is-size-7 has-text-text-weak">Latest {{ latest | longDate }}</span>
+          }
+        </div>
+        <app-icon name="chevronRight" />
       </a>
     </div>
-  </div>
-
-  <div class="buttons block">
-    <a class="button is-primary" routerLink="/videos/upload">Upload a recording</a>
-    <a class="button is-light" routerLink="/videos/requestassignment">Request access</a>
   </div>
 
   <section class="block">
     <h2 class="title is-5">Recent activity</h2>
     @if (recent().length === 0) {
-      <div class="notification is-light">
-        <p>No recordings yet. <a routerLink="/videos/upload">Upload your first one</a> to get started.</p>
-      </div>
+      <app-empty-state
+        heading="No recordings yet"
+        message="Upload your first recording, or ask to join a group to see its lessons."
+      >
+        <a class="button is-primary" routerLink="/videos/upload">Upload a recording</a>
+      </app-empty-state>
     } @else {
       <nav class="panel" aria-label="Recent recordings">
         @for (video of recent(); track video.videoId ?? video.blobId ?? $index) {
           @if (video.converted && video.blobId) {
-            <a class="panel-block" [routerLink]="['/videos', video.blobId]">
+            <a class="panel-block py-3" [routerLink]="['/videos', video.blobId]">
               <span class="is-flex is-flex-direction-column is-flex-grow-1 mr-3">
                 <span class="has-text-weight-medium">{{ video.name }}</span>
-                <span class="is-size-7 has-text-grey">{{ video.recordedDateTime | longDate }}</span>
+                <span class="is-size-7 has-text-text-weak">{{ video.recordedDateTime | longDate }}</span>
               </span>
-              <span class="tag is-link is-light">Watch</span>
+              <app-icon name="chevronRight" />
             </a>
           } @else {
-            <div class="panel-block">
+            <div class="panel-block py-3">
               <span class="is-flex is-flex-direction-column is-flex-grow-1 mr-3">
                 <span class="has-text-weight-medium has-text-grey-dark">{{ video.name }}</span>
-                <span class="is-size-7 has-text-grey">{{ video.recordedDateTime | longDate }}</span>
+                <span class="is-size-7 has-text-text-weak">{{ video.recordedDateTime | longDate }}</span>
               </span>
               <span class="tag is-warning is-light">Processing</span>
             </div>

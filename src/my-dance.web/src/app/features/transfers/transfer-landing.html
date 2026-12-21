@@ -1,6 +1,10 @@
-<header class="block">
-  <h1 class="title">Incoming transfer</h1>
-  <p class="subtitle">Someone wants to give you these recordings. Accepting moves them into your library right away.</p>
+<header class="page-header">
+  <div>
+    <h1 class="title">Incoming transfer</h1>
+    <p class="subtitle">
+      Someone wants to give you these recordings. Accepting moves them into your library right away.
+    </p>
+  </div>
 </header>
 
 @if (loading()) {
@@ -9,11 +13,12 @@
   <div class="notification is-warning is-light" role="alert">
     This transfer link is no longer valid. It may have expired, been revoked, or already been handled.
   </div>
+  <a class="button is-primary is-light" routerLink="/videos/my">Go to my recordings</a>
 } @else if (outcome() === 'accepted' || info()?.status === 'Accepted') {
   <div class="notification is-success is-light" role="status">
     <p class="block">This recording is now yours.</p>
     @if (info()?.rollbackDeadline; as deadline) {
-      <p class="block is-size-7 has-text-grey">
+      <p class="block is-size-7 has-text-text-weak">
         The original owner can reclaim it until {{ deadline | longDate }} if this was a mistake.
       </p>
     }
@@ -44,8 +49,8 @@
     @for (item of transfer.items ?? []; track item.videoId) {
       <div class="column is-half">
         <div class="box">
-          <h3 class="title is-6">{{ item.name || 'Untitled recording' }}</h3>
-          <p class="is-size-7 has-text-grey">
+          <h2 class="title is-6">{{ item.name || 'Untitled recording' }}</h2>
+          <p class="is-size-7 has-text-text-weak">
             {{ item.recordedDateTime | longDate }} · {{ item.sizeBytes | fileSize }}
           </p>
           @if (streamUrl(item.videoId); as url) {

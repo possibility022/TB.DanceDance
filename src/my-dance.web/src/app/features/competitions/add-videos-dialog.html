@@ -1,21 +1,55 @@
-<div class="modal" [class.is-active]="open()" role="dialog" aria-modal="true" aria-labelledby="add-videos-title">
+<div
+  class="modal"
+  [class.is-active]="open()"
+  [appModal]="open()"
+  (dismiss)="close()"
+  aria-labelledby="add-videos-title"
+>
   <div class="modal-background" (click)="close()"></div>
   <div class="modal-card">
     <header class="modal-card-head">
-      <p class="modal-card-title" id="add-videos-title">Add recordings</p>
+      <h2 class="modal-card-title" id="add-videos-title" tabindex="-1">Add recordings</h2>
       <button type="button" class="delete" aria-label="Close dialog" (click)="close()"></button>
     </header>
     <section class="modal-card-body">
       @if (error(); as message) {
         <div class="notification is-warning is-light" role="alert">{{ message }}</div>
       }
-      <app-video-list
-        [videos]="videos()"
-        [addable]="true"
-        [badges]="badges()"
-        (add)="add.emit($event)"
-        emptyMessage="No more of your recordings are available to add."
-      />
+      @if (videos().length === 0) {
+        <app-empty-state
+          heading="Nothing left to add"
+          message="All your recordings are already in this competition."
+        />
+      } @else {
+        <ul class="add-list">
+          @for (video of videos(); track video.videoId ?? video.blobId ?? $index) {
+            <li class="add-list__row">
+              @if (video.thumbnailUrl) {
+                <img class="add-list__thumb" alt="" [src]="video.thumbnailUrl" />
+              } @else {
+                <span class="add-list__thumb" aria-hidden="true"></span>
+              }
+              <span class="add-list__text">
+                <span class="has-text-weight-semibold is-block" [id]="'add-' + video.videoId">
+                  {{ video.name || 'Untitled recording' }}
+                </span>
+                <span class="is-size-7 has-text-text-weak">{{ video.recordedDateTime | longDate }}</span>
+                @if (badges().get(video.videoId ?? ''); as badge) {
+                  <span class="tag is-warning is-light ml-1 video-card__badge">{{ badge }}</span>
+                }
+              </span>
+              <button
+                type="button"
+                class="button is-small is-primary is-light video-card__add"
+                [attr.aria-describedby]="'add-' + video.videoId"
+                (click)="add.emit(video)"
+              >
+                Add
+              </button>
+            </li>
+          }
+        </ul>
+      }
     </section>
     <footer class="modal-card-foot">
       <button type="button" class="button is-primary" (click)="close()">Done</button>

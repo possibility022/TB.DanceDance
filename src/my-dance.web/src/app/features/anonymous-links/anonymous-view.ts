@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +21,9 @@ import { forkJoin } from 'rxjs';
 import { AnonymousLinksService } from '../../core/api/anonymous-links.service';
 import { AnonymousShareInfoResponse, AnonymousSharedVideo } from '../../core/api/api-models';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
+import { formatDuration } from '../../shared/format/duration.pipe';
+
+export { formatDuration };
 
 export const PAGE_SIZE = 24;
 
@@ -32,7 +36,7 @@ type Failure = 'unavailable' | 'throttled' | 'error';
  */
 @Component({
   selector: 'app-anonymous-view',
-  imports: [LongDatePipe],
+  imports: [LongDatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './anonymous-view.html',
   styleUrl: './anonymous-view.scss',
@@ -147,15 +151,4 @@ function toFailure(error: unknown): Failure {
     }
   }
   return 'error';
-}
-
-/** A .NET TimeSpan (`[d.]hh:mm:ss[.fffffff]`) as `m:ss` or `h:mm:ss`; empty when missing. */
-export function formatDuration(duration: string | undefined): string {
-  const match = duration?.trim().match(/^(?:(\d+)\.)?(\d+):(\d{2}):(\d{2})(?:\.\d+)?$/);
-  if (!match) {
-    return duration?.trim() ?? '';
-  }
-  const [, days = '0', hours, minutes, seconds] = match;
-  const totalHours = Number(days) * 24 + Number(hours);
-  return totalHours > 0 ? `${totalHours}:${minutes}:${seconds}` : `${Number(minutes)}:${seconds}`;
 }
