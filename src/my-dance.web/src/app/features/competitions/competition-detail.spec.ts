@@ -6,6 +6,7 @@ import { CompetitionDetail } from './competition-detail';
 import { CompetitionsService } from '../../core/api/competitions.service';
 import { VideosService } from '../../core/api/videos.service';
 import { CommentsService } from '../../core/api/comments.service';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 interface Overrides {
   getCompetition?: ReturnType<typeof vi.fn>;
@@ -97,16 +98,18 @@ describe('CompetitionDetail', () => {
     expect(component.failed()).toBe(true);
   });
 
-  it('add() calls the service and moves the video into the competition', () => {
+  it('add() calls the service and moves the video into the competition', async () => {
     const { component, competitions } = createFixture();
-    component.add({ videoId: 'v2', name: 'Round 2' });
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm');
+    await component.add({ videoId: 'v2', name: 'Round 2' });
+    expect(confirm).not.toHaveBeenCalled();
     expect(competitions.addVideo).toHaveBeenCalledWith('c1', 'v2');
     expect(component.groupedVideos().map((v) => v.videoId)).toContain('v2');
   });
 
-  it('add() surfaces an error when the video is already in another competition', () => {
+  it('add() surfaces an error when the video is already in another competition', async () => {
     const { component } = createFixture({ addVideo: vi.fn(() => throwError(() => new Error('400'))) });
-    component.add({ videoId: 'v2', name: 'Round 2' });
+    await component.add({ videoId: 'v2', name: 'Round 2' });
     expect(component.addError()).toContain('Round 2');
   });
 
@@ -117,33 +120,36 @@ describe('CompetitionDetail', () => {
     expect(component.groupedVideos()).toHaveLength(0);
   });
 
-  it('rename() patches the competition with the prompted name', () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Worlds');
+  it('rename() patches the competition with the prompted name', async () => {
     const { component, competitions } = createFixture();
-    component.rename();
+    const prompt = vi.spyOn(TestBed.inject(ConfirmService), 'prompt').mockResolvedValue('Worlds');
+    await component.rename();
+    expect(prompt).toHaveBeenCalledWith(
+      expect.objectContaining({ value: 'Nationals', required: true, maxLength: 200 }),
+    );
     expect(competitions.renameCompetition).toHaveBeenCalledWith('c1', { newName: 'Worlds' });
     expect(component.competition()?.name).toBe('Worlds');
   });
 
-  it('rename() does nothing when the prompt is cancelled', () => {
-    vi.spyOn(window, 'prompt').mockReturnValue(null);
+  it('rename() does nothing when the prompt is cancelled', async () => {
     const { component, competitions } = createFixture();
-    component.rename();
+    vi.spyOn(TestBed.inject(ConfirmService), 'prompt').mockResolvedValue(null);
+    await component.rename();
     expect(competitions.renameCompetition).not.toHaveBeenCalled();
   });
 
-  it('deleteCompetition() confirms, deletes, and navigates away', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('deleteCompetition() confirms, deletes, and navigates away', async () => {
     const { component, competitions, router } = createFixture();
-    component.deleteCompetition();
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+    await component.deleteCompetition();
     expect(competitions.deleteCompetition).toHaveBeenCalledWith('c1');
     expect(router.navigate).toHaveBeenCalledWith(['/competitions']);
   });
 
-  it('deleteCompetition() does nothing when not confirmed', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('deleteCompetition() does nothing when not confirmed', async () => {
     const { component, competitions } = createFixture();
-    component.deleteCompetition();
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+    await component.deleteCompetition();
     expect(competitions.deleteCompetition).not.toHaveBeenCalled();
   });
 
@@ -181,7 +187,7 @@ describe('CompetitionDetail', () => {
       expect(component.otherCompetitionBadges().get('v2')).toBe('Also in Worlds');
     });
 
-    it('asks for confirmation before adding a video already in another competition', () => {
+    it('asks for confirmation before adding a video already in another competition', async () => {
       const getMyCompetitions = vi.fn(() =>
         of({ competitions: [{ id: 'c2', name: 'Worlds', videoCount: 1 }] }),
       );
@@ -191,16 +197,16 @@ describe('CompetitionDetail', () => {
           of({ id: 'c1', name: 'Nationals', videos: [{ videoId: 'v1', name: 'Round 1' }] }),
         )
         .mockReturnValueOnce(of({ id: 'c2', name: 'Worlds', videos: [{ videoId: 'v2', name: 'Round 2' }] }));
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
       const { component, competitions } = createFixture({ getMyCompetitions, getCompetition });
+      const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
 
-      component.add({ videoId: 'v2', name: 'Round 2' });
+      await component.add({ videoId: 'v2', name: 'Round 2' });
 
       expect(confirm).toHaveBeenCalled();
       expect(competitions.addVideo).not.toHaveBeenCalled();
     });
 
-    it('adds the video when the user confirms', () => {
+    it('adds the video when the user confirms', async () => {
       const getMyCompetitions = vi.fn(() =>
         of({ competitions: [{ id: 'c2', name: 'Worlds', videoCount: 1 }] }),
       );
@@ -210,10 +216,10 @@ describe('CompetitionDetail', () => {
           of({ id: 'c1', name: 'Nationals', videos: [{ videoId: 'v1', name: 'Round 1' }] }),
         )
         .mockReturnValueOnce(of({ id: 'c2', name: 'Worlds', videos: [{ videoId: 'v2', name: 'Round 2' }] }));
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       const { component, competitions } = createFixture({ getMyCompetitions, getCompetition });
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-      component.add({ videoId: 'v2', name: 'Round 2' });
+      await component.add({ videoId: 'v2', name: 'Round 2' });
 
       expect(competitions.removeVideo).toHaveBeenCalledWith('c2', 'v2');
       expect(competitions.addVideo).toHaveBeenCalledWith('c1', 'v2');
