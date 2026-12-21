@@ -62,4 +62,43 @@ describe('ConfirmService', () => {
   it('ignores an answer when nothing is open', () => {
     expect(() => service.answer(true)).not.toThrow();
   });
+
+  it('cancels an open prompt with null when a confirm replaces it, and the other way round', async () => {
+    const prompt = service.prompt({ title: 'Rename', label: 'Name', value: 'Old' });
+    const confirm = service.confirm({ title: 'Delete?', message: 'Sure?' });
+    await expect(prompt).resolves.toBeNull();
+    expect(service.request()?.kind).toBe('confirm');
+    void service.prompt({ title: 'Rename', label: 'Name' });
+    await expect(confirm).resolves.toBe(false);
+    expect(service.request()?.kind).toBe('prompt');
+  });
+
+  it('answers each question once: a late second answer does not reach the next one', async () => {
+    const first = service.confirm({ title: 'One', message: '1' });
+    service.answer(true);
+    service.answer(false);
+    await expect(first).resolves.toBe(true);
+    const second = service.confirm({ title: 'Two', message: '2' });
+    expect(service.request()?.options.title).toBe('Two');
+    service.answer(true);
+    await expect(second).resolves.toBe(true);
+  });
+
+  it('only takes yes for a confirm and text for a prompt', async () => {
+    const confirm = service.confirm({ title: 'Delete?', message: 'Sure?' });
+    service.answer('yes');
+    await expect(confirm).resolves.toBe(false);
+    const prompt = service.prompt({ title: 'Rename', label: 'Name' });
+    service.answer(true);
+    await expect(prompt).resolves.toBeNull();
+  });
+
+  it('keeps a question asked after leaving the page open', async () => {
+    await TestBed.inject(Router).navigateByUrl('/other');
+    const done = vi.fn();
+    void service.confirm({ title: 'Delete?', message: 'Sure?' }).then(done);
+    await Promise.resolve();
+    expect(service.request()?.options.title).toBe('Delete?');
+    expect(done).not.toHaveBeenCalled();
+  });
 });

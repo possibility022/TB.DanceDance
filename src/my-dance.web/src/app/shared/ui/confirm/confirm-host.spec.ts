@@ -181,4 +181,168 @@ describe('ConfirmHost', () => {
     render();
     expect(el.querySelector('#confirm-dialog-error')).toBeNull();
   });
+
+  describe('edge cases', () => {
+    const field = (el: HTMLElement) => el.querySelector<HTMLInputElement>('#confirm-dialog-field')!;
+
+    it('submits a prompt with the OK button, as Enter in the field does, trimmed', async () => {
+      const { el, service, render } = setup();
+      const answer = service.prompt({ title: 'Rename', label: 'Name', value: 'Old' });
+      render();
+      expect(ok(el).getAttribute('type')).toBe('submit');
+      typeInto(field(el), '\tWorlds 2026 ');
+      ok(el).click();
+      render();
+      await expect(answer).resolves.toBe('Worlds 2026');
+      expect(el.querySelector('.modal')!.classList).not.toContain('is-active');
+    });
+
+    it('accepts a prompt of exactly the longest length, and takes it once shortened', async () => {
+      const { el, service, render } = setup();
+      const answer = service.prompt({ title: 'Rename', label: 'Name', value: 'abcd', maxLength: 3 });
+      render();
+      ok(el).click();
+      render();
+      expect(service.request()).not.toBeNull();
+      typeInto(field(el), 'abc');
+      render();
+      expect(el.querySelector('#confirm-dialog-error')).toBeNull();
+      ok(el).click();
+      render();
+      await expect(answer).resolves.toBe('abc');
+    });
+
+    it('asks for text before the length when a required prompt is empty', () => {
+      const { el, service, render } = setup();
+      void service.prompt({ title: 'Rename', label: 'Competition name', required: true, maxLength: 5 });
+      render();
+      ok(el).click();
+      render();
+      expect(el.querySelector('#confirm-dialog-error')!.textContent).toBe('Enter a competition name.');
+      expect(field(el).getAttribute('aria-required')).toBe('true');
+    });
+
+    it('lets an optional prompt be answered with nothing, as an empty text and not a cancel', async () => {
+      const { el, service, render } = setup();
+      const answer = service.prompt({ title: 'Note', label: 'Note' });
+      render();
+      expect(field(el).value).toBe('');
+      expect(field(el).hasAttribute('aria-required')).toBe(false);
+      expect(field(el).hasAttribute('maxlength')).toBe(false);
+      typeInto(field(el), '   ');
+      ok(el).click();
+      render();
+      await expect(answer).resolves.toBe('');
+    });
+
+    it.each([
+      ['Escape', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+      ['the background', (el: HTMLElement) => el.querySelector<HTMLElement>('.modal-background')!.click()],
+      ['the close button', (el: HTMLElement) => el.querySelector<HTMLElement>('.delete')!.click()],
+    ])('resolves a prompt to null on %s, even with text typed in', async (_name, dismiss) => {
+      const { el, service, render } = setup();
+      const answer = service.prompt({ title: 'Rename', label: 'Name', value: 'Old' });
+      render();
+      typeInto(field(el), 'Typed');
+      dismiss(el);
+      render();
+      await expect(answer).resolves.toBeNull();
+      expect(el.querySelector('.modal-card')).toBeNull();
+    });
+
+    it('starts the next prompt with its own text, not what was typed in the last one', async () => {
+      const { el, service, render } = setup();
+      const first = service.prompt({ title: 'Rename', label: 'Name', value: 'One' });
+      render();
+      typeInto(field(el), 'Typed but cancelled');
+      el.querySelector<HTMLElement>('.confirm-dialog__cancel')!.click();
+      render();
+      await expect(first).resolves.toBeNull();
+
+      const second = service.prompt({ title: 'Rename', label: 'Name', value: 'Two' });
+      render();
+      expect(field(el).value).toBe('Two');
+      ok(el).click();
+      await expect(second).resolves.toBe('Two');
+
+      void service.prompt({ title: 'Name it', label: 'Name' });
+      render();
+      expect(field(el).value).toBe('');
+    });
+
+    it('drops the limits of the last prompt for the next one', async () => {
+      const { el, service, render } = setup();
+      void service.prompt({ title: 'Rename', label: 'Name', value: '', required: true, maxLength: 3 });
+      render();
+      el.querySelector<HTMLElement>('.confirm-dialog__cancel')!.click();
+      render();
+      const answer = service.prompt({ title: 'Note', label: 'Note', value: 'longer than three' });
+      render();
+      expect(field(el).hasAttribute('maxlength')).toBe(false);
+      ok(el).click();
+      render();
+      await expect(answer).resolves.toBe('longer than three');
+    });
+
+    it('swaps a confirm for a prompt in place: the message and its description go, the field comes', async () => {
+      const { el, service, render } = setup();
+      const first = service.confirm({ title: 'Delete?', message: 'Sure?', danger: true });
+      render();
+      const second = service.prompt({ title: 'Rename', label: 'Name', value: 'Old' });
+      render();
+      await expect(first).resolves.toBe(false);
+      const modal = el.querySelector('.modal')!;
+      expect(modal.classList).toContain('is-active');
+      expect(modal.hasAttribute('aria-describedby')).toBe(false);
+      expect(el.querySelector('#confirm-dialog-message')).toBeNull();
+      expect(el.querySelector('#confirm-dialog-title')!.textContent!.trim()).toBe('Rename');
+      expect(ok(el).classList).toContain('is-primary');
+      expect(ok(el).classList).not.toContain('is-danger');
+      ok(el).click();
+      await expect(second).resolves.toBe('Old');
+    });
+
+    it('answers only the question on screen when OK is pressed twice', async () => {
+      const { el, service, render } = setup();
+      const answer = service.confirm({ title: 'Delete?', message: 'Sure?' });
+      render();
+      const button = ok(el);
+      button.click();
+      button.click();
+      render();
+      await expect(answer).resolves.toBe(true);
+      expect(service.request()).toBeNull();
+    });
+
+    it('gives the focus back to the button that asked once the question is answered', () => {
+      vi.useFakeTimers();
+      try {
+        const { el, service, render } = setup();
+        const opener = document.createElement('button');
+        document.body.appendChild(opener);
+        opener.focus();
+        void service.confirm({ title: 'Delete?', message: 'Sure?' });
+        render();
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(el.querySelector('.modal-card-title'));
+        el.querySelector<HTMLElement>('.confirm-dialog__cancel')!.click();
+        render();
+        expect(document.activeElement).toBe(opener);
+        opener.remove();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('closes when the service cancels the question (leaving the page)', async () => {
+      const { el, service, render } = setup();
+      const answer = service.confirm({ title: 'Delete?', message: 'Sure?' });
+      render();
+      service.answer(null);
+      render();
+      await expect(answer).resolves.toBe(false);
+      expect(el.querySelector('.modal')!.classList).not.toContain('is-active');
+      expect(document.documentElement.classList).not.toContain('is-clipped');
+    });
+  });
 });
