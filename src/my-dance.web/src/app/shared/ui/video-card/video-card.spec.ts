@@ -268,4 +268,140 @@ describe('VideoCard', () => {
     expect(preview.classList).not.toContain('has-thumbnail');
     expect(preview.style.getPropertyValue('--thumb')).toBe('');
   });
+
+  describe('More menu', () => {
+    const OWNED: VideoInformation = { ...CONVERTED, isOwner: true };
+    const ALL = { editable: true, shareable: true, transferable: true, deletable: true };
+
+    async function setupMenu(inputs: Parameters<typeof setup>[1] = ALL) {
+      const fixture = await setup(OWNED, inputs);
+      document.body.appendChild(fixture.nativeElement);
+      const el = fixture.nativeElement as HTMLElement;
+      const trigger = () => el.querySelector<HTMLButtonElement>('.video-card__more-trigger')!;
+      const menu = () => el.querySelector<HTMLElement>('[role="menu"]')!;
+      const items = () => [...menu().querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const open = async () => {
+        trigger().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      const key = (target: Element, name: string) => {
+        const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+      };
+      return { fixture, el, trigger, menu, items, open, key };
+    }
+
+    afterEach(() => document.body.querySelectorAll('app-video-card, div[id^="root"]').forEach((n) => n.remove()));
+
+    it('keeps Watch and Share as buttons and puts Edit, Transfer and Delete in the menu', async () => {
+      const { el, trigger, menu, items } = await setupMenu();
+      const buttons = [...el.querySelectorAll('.video-card__actions > .button')].map((b) => b.textContent?.trim());
+      expect(buttons).toEqual(['Watch', 'Share']);
+      expect(trigger().textContent?.trim()).toBe('More');
+      expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(trigger().getAttribute('aria-controls')).toBe(menu().id);
+      expect(items().map((i) => i.textContent?.trim())).toEqual(['Edit', 'Transfer', 'Delete']);
+      expect(menu().querySelector('a.video-card__edit')?.getAttribute('href')).toBe('/editor/new?from=blob1');
+      expect(items().every((i) => i.getAttribute('tabindex') === '-1')).toBe(true);
+    });
+
+    it('opens on click and focuses the first item', async () => {
+      const { el, trigger, items, open } = await setupMenu();
+      await open();
+      expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      expect(el.querySelector('.video-card__more')!.classList).toContain('is-active');
+      expect(document.activeElement).toBe(items()[0]);
+    });
+
+    it('moves with Arrow Up and Down, round the ends, and Home and End', async () => {
+      const { items, open, key } = await setupMenu();
+      await open();
+      key(items()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[1]);
+      key(items()[1], 'ArrowDown');
+      key(items()[2], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[0]);
+      key(items()[0], 'ArrowUp');
+      expect(document.activeElement).toBe(items()[2]);
+      key(items()[2], 'Home');
+      expect(document.activeElement).toBe(items()[0]);
+      key(items()[0], 'End');
+      expect(document.activeElement).toBe(items()[2]);
+    });
+
+    it('opens with Arrow Down or Up on the button, at the first or last item', async () => {
+      const { fixture, trigger, items, key } = await setupMenu();
+      key(trigger(), 'ArrowUp');
+      await fixture.whenStable();
+      expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(items()[2]);
+    });
+
+    it('closes on Escape and gives the focus back to the button', async () => {
+      const { trigger, items, open, key } = await setupMenu();
+      await open();
+      const event = key(items()[1], 'Escape');
+      expect(event.defaultPrevented).toBe(true);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('closes on Tab without holding the focus back', async () => {
+      const { trigger, items, open, key } = await setupMenu();
+      await open();
+      const event = key(items()[0], 'Tab');
+      expect(event.defaultPrevented).toBe(false);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closes on a press outside, but not on one inside', async () => {
+      const { fixture, trigger, items, open } = await setupMenu();
+      await open();
+      items()[1].dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('true');
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closes when the button is clicked again', async () => {
+      const { fixture, trigger, open } = await setupMenu();
+      await open();
+      trigger().click();
+      fixture.detectChanges();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('closes, focuses the button and emits when an item is chosen', async () => {
+      const { fixture, trigger, menu, open } = await setupMenu();
+      const deleted: VideoInformation[] = [];
+      fixture.componentInstance.deleteVideo.subscribe((v) => deleted.push(v));
+      await open();
+      menu().querySelector<HTMLButtonElement>('.video-card__delete')!.click();
+      fixture.detectChanges();
+      expect(deleted).toEqual([OWNED]);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('lifts the card above its neighbours while open', async () => {
+      const { fixture, open } = await setupMenu();
+      await open();
+      expect((fixture.nativeElement as HTMLElement).classList).toContain('is-menu-open');
+    });
+
+    it('shows a single extra action as a button, without a menu', async () => {
+      const { el } = await setupMenu({ shareable: true, deletable: true });
+      expect(el.querySelector('.video-card__more')).toBeNull();
+      const del = el.querySelector('.video-card__delete')!;
+      expect(del.classList).toContain('button');
+      expect(del.getAttribute('role')).toBeNull();
+    });
+  });
 });

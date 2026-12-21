@@ -1,4 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  ElementRef,
+  Injector,
+  OutputEmitterRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 
 import { VideoInformation } from '../../../core/api/api-models';
@@ -9,8 +25,9 @@ import { Icon } from '../icon/icon';
 /** A single recording: name, recorded date, duration, and actions. */
 @Component({
   selector: 'app-video-card',
-  imports: [RouterLink, LongDatePipe, Icon],
+  imports: [RouterLink, NgTemplateOutlet, LongDatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-menu-open]': 'menuOpen()' },
   template: `
     <article
       class="card video-card"
@@ -75,16 +92,6 @@ import { Icon } from '../icon/icon';
               <span>Watch</span>
             </a>
           }
-          @if (editable() && watchable() && video().isOwner) {
-            <a
-              class="button is-light video-card__edit"
-              [attr.aria-describedby]="titleId()"
-              routerLink="/editor/new"
-              [queryParams]="{ from: video().blobId }"
-            >
-              Edit
-            </a>
-          }
           @if (shareable()) {
             <button
               type="button"
@@ -95,46 +102,127 @@ import { Icon } from '../icon/icon';
               Share
             </button>
           }
-          @if (transferable() && video().isOwner) {
-            <button
-              type="button"
-              class="button is-warning is-light video-card__transfer"
-              [attr.aria-describedby]="titleId()"
-              (click)="transfer.emit(video())"
+          @if (inMenu()) {
+            <div
+              class="dropdown is-right video-card__more"
+              [class.is-active]="menuOpen()"
+              [class.is-up]="menuUp()"
+              (keydown)="onMenuKeydown($event)"
             >
-              Transfer
-            </button>
+              <div class="dropdown-trigger">
+                <button
+                  #trigger
+                  type="button"
+                  class="button is-light video-card__more-trigger"
+                  aria-haspopup="menu"
+                  [id]="menuId() + '-trigger'"
+                  [attr.aria-expanded]="menuOpen()"
+                  [attr.aria-controls]="menuId()"
+                  [attr.aria-describedby]="titleId()"
+                  (click)="toggleMenu()"
+                  (keydown)="onTriggerKeydown($event)"
+                >
+                  <span>More</span>
+                  <app-icon class="video-card__button-icon video-card__more-icon" name="chevronDown" />
+                </button>
+              </div>
+              <div class="dropdown-menu" role="presentation">
+                <div
+                  #menu
+                  class="dropdown-content"
+                  role="menu"
+                  [id]="menuId()"
+                  [attr.aria-labelledby]="menuId() + '-trigger'"
+                >
+                  <ng-container [ngTemplateOutlet]="secondaryActions" />
+                </div>
+              </div>
+            </div>
+          } @else {
+            <ng-container [ngTemplateOutlet]="secondaryActions" />
           }
-          @if (deletable() && video().isOwner) {
-            <button
-              type="button"
-              class="button is-danger is-light video-card__delete"
-              [attr.aria-describedby]="titleId()"
-              (click)="deleteVideo.emit(video())"
-            >
-              Delete
-            </button>
-          }
-          @if (addable() && video().isOwner) {
-            <button
-              type="button"
-              class="button is-primary is-light video-card__add"
-              [attr.aria-describedby]="titleId()"
-              (click)="add.emit(video())"
-            >
-              Add
-            </button>
-          }
-          @if (removable() && video().isOwner) {
-            <button
-              type="button"
-              class="button is-light video-card__remove"
-              [attr.aria-describedby]="titleId()"
-              (click)="remove.emit(video())"
-            >
-              Remove
-            </button>
-          }
+
+          <ng-template #secondaryActions>
+            @if (canEdit()) {
+              <a
+                class="video-card__edit"
+                [class.button]="!inMenu()"
+                [class.is-light]="!inMenu()"
+                [class.dropdown-item]="inMenu()"
+                [attr.role]="inMenu() ? 'menuitem' : null"
+                [attr.tabindex]="inMenu() ? -1 : null"
+                [attr.aria-describedby]="titleId()"
+                routerLink="/editor/new"
+                [queryParams]="{ from: video().blobId }"
+                (click)="closeMenu(false)"
+              >
+                Edit
+              </a>
+            }
+            @if (canTransfer()) {
+              <button
+                type="button"
+                class="video-card__transfer"
+                [class.button]="!inMenu()"
+                [class.is-warning]="!inMenu()"
+                [class.is-light]="!inMenu()"
+                [class.dropdown-item]="inMenu()"
+                [attr.role]="inMenu() ? 'menuitem' : null"
+                [attr.tabindex]="inMenu() ? -1 : null"
+                [attr.aria-describedby]="titleId()"
+                (click)="pick(transfer)"
+              >
+                Transfer
+              </button>
+            }
+            @if (canDelete()) {
+              <button
+                type="button"
+                class="video-card__delete"
+                [class.button]="!inMenu()"
+                [class.is-danger]="!inMenu()"
+                [class.is-light]="!inMenu()"
+                [class.dropdown-item]="inMenu()"
+                [attr.role]="inMenu() ? 'menuitem' : null"
+                [attr.tabindex]="inMenu() ? -1 : null"
+                [attr.aria-describedby]="titleId()"
+                (click)="pick(deleteVideo)"
+              >
+                Delete
+              </button>
+            }
+            @if (canAdd()) {
+              <button
+                type="button"
+                class="video-card__add"
+                [class.button]="!inMenu()"
+                [class.is-primary]="!inMenu()"
+                [class.is-light]="!inMenu()"
+                [class.dropdown-item]="inMenu()"
+                [attr.role]="inMenu() ? 'menuitem' : null"
+                [attr.tabindex]="inMenu() ? -1 : null"
+                [attr.aria-describedby]="titleId()"
+                (click)="pick(add)"
+              >
+                Add
+              </button>
+            }
+            @if (canRemove()) {
+              <button
+                type="button"
+                class="video-card__remove"
+                [class.button]="!inMenu()"
+                [class.is-light]="!inMenu()"
+                [class.dropdown-item]="inMenu()"
+                [attr.role]="inMenu() ? 'menuitem' : null"
+                [attr.tabindex]="inMenu() ? -1 : null"
+                [attr.aria-describedby]="titleId()"
+                (click)="pick(remove)"
+              >
+                Remove
+              </button>
+            }
+          </ng-template>
         </div>
       </div>
     </article>
@@ -145,9 +233,15 @@ import { Icon } from '../icon/icon';
       height: 100%;
     }
 
+    /* The open menu reaches over the cards around it (a lifted card is a layer of its own). */
+    :host(.is-menu-open) {
+      position: relative;
+      z-index: 5;
+    }
+
+    /* No overflow clip on the card, or it would cut off the More menu: the preview rounds itself. */
     .video-card {
       height: 100%;
-      overflow: hidden;
       border: 1px solid color-mix(in srgb, var(--bulma-border) 80%, transparent);
       border-radius: var(--app-card-radius);
       box-shadow: var(--app-card-shadow);
@@ -187,6 +281,9 @@ import { Icon } from '../icon/icon';
     .video-card__preview {
       position: relative;
       display: grid;
+      overflow: hidden;
+      border-start-start-radius: calc(var(--app-card-radius) - 1px);
+      border-start-end-radius: calc(var(--app-card-radius) - 1px);
       aspect-ratio: 16 / 9;
       place-items: center;
       background:
@@ -311,6 +408,24 @@ import { Icon } from '../icon/icon';
       margin-right: 0.25rem;
     }
 
+    .video-card__more-icon {
+      margin-right: 0;
+      margin-left: 0.25rem;
+    }
+
+    .video-card__more .dropdown-menu {
+      min-width: 10rem;
+    }
+
+    .video-card__more .dropdown-item {
+      font-size: 0.875rem;
+    }
+
+    .video-card__more .dropdown-item.video-card__delete {
+      color: var(--bulma-danger-on-scheme);
+    }
+
+    .video-card__more-trigger,
     .video-card__edit,
     .video-card__share,
     .video-card__transfer,
@@ -347,8 +462,31 @@ export class VideoCard {
   readonly add = output<VideoInformation>();
   readonly remove = output<VideoInformation>();
 
+  private readonly doc = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
+
   /** A recording is watchable once conversion has produced a playable blob. */
   readonly watchable = computed(() => this.video().converted && !!this.video().blobId);
+  readonly canEdit = computed(() => this.editable() && this.watchable() && !!this.video().isOwner);
+  readonly canTransfer = computed(() => this.transferable() && !!this.video().isOwner);
+  readonly canDelete = computed(() => this.deletable() && !!this.video().isOwner);
+  readonly canAdd = computed(() => this.addable() && !!this.video().isOwner);
+  readonly canRemove = computed(() => this.removable() && !!this.video().isOwner);
+  /** Two or more actions besides Watch and Share go into the More menu; a single one shows as a button. */
+  readonly inMenu = computed(
+    () =>
+      [this.canEdit(), this.canTransfer(), this.canDelete(), this.canAdd(), this.canRemove()].filter(
+        Boolean,
+      ).length > 1,
+  );
+  readonly menuOpen = signal(false);
+  /** The menu opens upwards when there is no room for it below the button. */
+  readonly menuUp = signal(false);
+  readonly menuId = computed(() => `${this.titleId()}-more`);
+
   readonly formattedDuration = computed(() => formatDuration(this.video().duration));
   readonly badgeTone = computed(() => getBadgeTone(this.badge()));
   readonly thumbnailUrl = computed(() => this.video().thumbnailUrl ?? null);
@@ -356,6 +494,119 @@ export class VideoCard {
   readonly titleId = computed(
     () => `video-card-${this.video().videoId ?? this.video().blobId ?? nextCardId++}`,
   );
+
+  constructor() {
+    // A click or tap anywhere outside closes the menu; listens only while it is open.
+    effect((onCleanup) => {
+      if (!this.menuOpen()) {
+        return;
+      }
+      const onPointer = (event: Event) => {
+        if (!this.host.nativeElement.contains(event.target as Node)) {
+          this.menuOpen.set(false);
+        }
+      };
+      this.doc.addEventListener('pointerdown', onPointer, true);
+      onCleanup(() => this.doc.removeEventListener('pointerdown', onPointer, true));
+    });
+  }
+
+  toggleMenu(): void {
+    if (this.menuOpen()) {
+      this.closeMenu(true);
+    } else {
+      this.openMenu('first');
+    }
+  }
+
+  /** Closes the menu, and gives the focus back to its button when asked. */
+  closeMenu(refocus: boolean): void {
+    if (!this.menuOpen()) {
+      return;
+    }
+    this.menuOpen.set(false);
+    if (refocus) {
+      this.trigger()?.nativeElement.focus();
+    }
+  }
+
+  /** A menu item: close the menu, focus its button (dialogs give the focus back there), then act. */
+  pick(action: OutputEmitterRef<VideoInformation>): void {
+    this.closeMenu(true);
+    action.emit(this.video());
+  }
+
+  onTriggerKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
+    }
+  }
+
+  onMenuKeydown(event: KeyboardEvent): void {
+    if (!this.menuOpen()) {
+      return;
+    }
+    const items = this.items();
+    const index = items.indexOf(this.doc.activeElement as HTMLElement);
+    switch (event.key) {
+      case 'Escape':
+        event.preventDefault();
+        event.stopPropagation();
+        this.closeMenu(true);
+        return;
+      case 'Tab':
+        // The focus moves on as usual; the menu just closes behind it.
+        this.menuOpen.set(false);
+        return;
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        if (index === -1) {
+          // From the button: Arrow keys are handled by onTriggerKeydown.
+          return;
+        }
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        items[(index + step + items.length) % items.length]?.focus();
+        return;
+      }
+      case 'Home':
+      case 'End':
+        if (index !== -1) {
+          event.preventDefault();
+          (event.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
+        }
+        return;
+    }
+  }
+
+  private openMenu(focus: 'first' | 'last'): void {
+    this.menuUp.set(this.lacksRoomBelow());
+    this.menuOpen.set(true);
+    afterNextRender(
+      () => {
+        const items = this.items();
+        (focus === 'first' ? items[0] : items[items.length - 1])?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private items(): HTMLElement[] {
+    return [...(this.menu()?.nativeElement.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  }
+
+  private lacksRoomBelow(): boolean {
+    const button = this.trigger()?.nativeElement;
+    const view = this.doc.defaultView;
+    if (!button || !view) {
+      return false;
+    }
+    const rect = button.getBoundingClientRect();
+    // Each item is about 2.25rem high, plus the padding of the menu.
+    const needed = this.items().length * 36 + 24;
+    return view.innerHeight - rect.bottom < needed && rect.top > needed;
+  }
 }
 
 let nextCardId = 0;
