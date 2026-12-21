@@ -1,45 +1,58 @@
 @if (loading()) {
-  <div class="gutter">
+  <div class="gutter container">
     <progress class="progress is-primary" max="100" aria-label="Loading recording">Loading…</progress>
   </div>
 } @else if (failed()) {
-  <div class="notification is-danger is-light gutter" role="alert">
+  <div class="notification is-danger is-light gutter container" role="alert">
     <p class="block">We couldn’t load this recording.</p>
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (info(); as video) {
-  <header class="block gutter">
-    @if (editingName()) {
-      <div class="field has-addons">
-        <div class="control is-expanded">
-          <input
-            class="input"
-            type="text"
-            aria-label="Recording name"
-            [value]="nameDraft()"
-            (input)="nameDraft.set($any($event.target).value)"
-          />
+  <header class="page-header gutter container">
+    <div class="video-player__heading">
+      @if (editingName()) {
+        <h1 class="is-sr-only">{{ video.name }}</h1>
+        <div class="field has-addons">
+          <div class="control is-expanded">
+            <input
+              class="input"
+              type="text"
+              aria-label="Recording name"
+              [value]="nameDraft()"
+              (input)="nameDraft.set($any($event.target).value)"
+              (keydown.enter)="saveRename()"
+              (keydown.escape)="cancelRename()"
+            />
+          </div>
+          <div class="control">
+            <button
+              type="button"
+              class="button is-primary"
+              [disabled]="renaming()"
+              (click)="saveRename()"
+            >
+              Save
+            </button>
+          </div>
+          <div class="control">
+            <button type="button" class="button" (click)="cancelRename()">Cancel</button>
+          </div>
         </div>
-        <div class="control">
-          <button
-            type="button"
-            class="button is-primary"
-            [disabled]="renaming()"
-            (click)="saveRename()"
-          >
-            Save
-          </button>
-        </div>
-        <div class="control">
-          <button type="button" class="button" (click)="cancelRename()">Cancel</button>
-        </div>
-      </div>
-    } @else {
-      <h1 class="title">
-        {{ video.name }}
+      } @else {
+        <h1 class="title">{{ video.name }}</h1>
+      }
+      <p class="subtitle is-6">
+        {{ video.recordedDateTime | longDate }}
+        @if (video.duration | duration; as length) {
+          · {{ length }}
+        }
+      </p>
+    </div>
+    @if (!editingName()) {
+      <div class="buttons">
         <button
           type="button"
-          class="button is-small is-text ml-2"
+          class="button is-light"
           aria-label="Rename recording"
           (click)="startRename()"
         >
@@ -47,7 +60,7 @@
         </button>
         @if (video.isOwner && video.converted && video.blobId) {
           <a
-            class="button is-small is-text ml-1"
+            class="button is-light"
             aria-label="Edit recording"
             routerLink="/editor/new"
             [queryParams]="{ from: video.blobId }"
@@ -58,7 +71,7 @@
         @if (video.isOwner) {
           <button
             type="button"
-            class="button is-small is-text has-text-danger ml-1"
+            class="button is-danger is-light"
             aria-label="Delete recording"
             [disabled]="deleting()"
             (click)="deleteVideo()"
@@ -66,14 +79,8 @@
             Delete
           </button>
         }
-      </h1>
+      </div>
     }
-    <p class="subtitle is-6 has-text-grey">
-      {{ video.recordedDateTime | longDate }}
-      @if (video.duration) {
-        · {{ video.duration }}
-      }
-    </p>
   </header>
 
   @if (streamUrl(); as src) {
@@ -85,12 +92,12 @@
       (optionsOpenChange)="playerOptionsOpen.set($event)"
     />
   } @else {
-    <div class="notification is-warning is-light gutter">
+    <div class="notification is-warning is-light gutter container">
       This recording is still processing and isn’t playable yet. Check back shortly.
     </div>
   }
 
-  <div class="below gutter" [hidden]="focusMode()">
+  <div class="below gutter container" [hidden]="focusMode()">
     @if (siblings().length > 0) {
       <div class="block mt-5">
         <div class="tabs is-boxed">
@@ -133,6 +140,7 @@
           aria-labelledby="tab-recordings"
           [hidden]="activeTab() !== 'recordings'"
         >
+          <h2 class="is-sr-only">More from this {{ siblingScope() }}</h2>
           <app-video-list
             [videos]="siblings()"
             [scopeGroupId]="groupId()"
@@ -149,6 +157,7 @@
           [hidden]="activeTab() !== 'comments'"
         >
           <app-comments-section
+            [heading]="null"
             [comments]="commentList()"
             [canCompose]="false"
             [canLoadMore]="canLoadMoreComments()"
@@ -179,5 +188,5 @@
     }
   </div>
 } @else {
-  <p class="has-text-grey gutter">Recording not found.</p>
+  <p class="has-text-text-weak gutter container">Recording not found.</p>
 }

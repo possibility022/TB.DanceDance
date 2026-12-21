@@ -37,6 +37,14 @@ describe('VideoList', () => {
     expect(el.textContent).toContain('Nothing here');
   });
 
+  it('shows the hint under the empty message', async () => {
+    const el = (
+      await setup({ videos: [], emptyMessage: 'Nothing here', emptyHint: 'Upload one.' })
+    ).nativeElement as HTMLElement;
+    expect(el.querySelector('app-empty-state .title')?.textContent?.trim()).toBe('Nothing here');
+    expect(el.textContent).toContain('Upload one.');
+  });
+
   it('renders one card per video', async () => {
     const el = (await setup({ videos: VIDEOS })).nativeElement as HTMLElement;
     expect(el.querySelectorAll('app-video-card')).toHaveLength(2);

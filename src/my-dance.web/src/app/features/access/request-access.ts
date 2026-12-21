@@ -5,11 +5,12 @@ import { RouterLink } from '@angular/router';
 import { AccessService } from '../../core/api/access.service';
 import { EventModel, GroupModel } from '../../core/api/api-models';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
-import { SeasonPipe } from '../../shared/format/season.pipe';
+import { SeasonRangePipe } from '../../shared/format/season-range.pipe';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'app-request-access',
-  imports: [LongDatePipe, SeasonPipe, RouterLink],
+  imports: [LongDatePipe, SeasonRangePipe, RouterLink, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './request-access.html',
 })

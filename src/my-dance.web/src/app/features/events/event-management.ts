@@ -7,6 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 
@@ -17,6 +18,7 @@ import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
 import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manager';
+import { Icon } from '../../shared/ui/icon/icon';
 
 /**
  * Minimal, invite-link-only admin screen for a single event (route: `events/:eventId/manage`).
@@ -25,7 +27,7 @@ import { AnonymousLinksManager } from '../anonymous-links/anonymous-links-manage
  */
 @Component({
   selector: 'app-event-management',
-  imports: [LongDatePipe, CopyLink, AnonymousLinksManager],
+  imports: [LongDatePipe, CopyLink, AnonymousLinksManager, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './event-management.html',
 })

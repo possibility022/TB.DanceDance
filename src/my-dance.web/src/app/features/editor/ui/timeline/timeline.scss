@@ -67,7 +67,7 @@ li {
 
 .is-selected .clip {
   border-radius: 0;
-  box-shadow: 0 0 0 3px var(--bulma-link);
+  box-shadow: 0 0 0 3px var(--app-accent);
 }
 
 .drop-marker {
@@ -78,7 +78,7 @@ li {
   width: 4px;
   margin-left: -2px;
   border-radius: 2px;
-  background: var(--bulma-link);
+  background: var(--app-accent);
   pointer-events: none;
 }
 

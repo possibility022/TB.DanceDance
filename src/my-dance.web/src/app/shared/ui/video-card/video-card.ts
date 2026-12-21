@@ -3,21 +3,24 @@ import { Params, RouterLink } from '@angular/router';
 
 import { VideoInformation } from '../../../core/api/api-models';
 import { LongDatePipe } from '../../format/long-date.pipe';
+import { formatDuration } from '../../format/duration.pipe';
+import { Icon } from '../icon/icon';
 
 /** A single recording: name, recorded date, duration, and actions. */
 @Component({
   selector: 'app-video-card',
-  imports: [RouterLink, LongDatePipe],
+  imports: [RouterLink, LongDatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article
       class="card video-card"
-      [class.has-background-link-light]="selected()"
       [class.is-selected]="selected()"
+      [attr.aria-current]="selected() ? 'true' : null"
     >
       <div
         class="video-card__preview"
         aria-hidden="true"
+        tabindex="-1"
         [class.is-clickable]="watchable()"
         [routerLink]="watchable() ? ['/videos', video().blobId] : null"
         [queryParams]="queryParams()"
@@ -33,6 +36,9 @@ import { LongDatePipe } from '../../format/long-date.pipe';
       <div class="card-content">
         <div class="video-card__header">
           <div>
+            @if (selected()) {
+              <span class="tag is-primary is-light video-card__now">Now playing</span>
+            }
             @if (badge()) {
               <span
                 class="tag video-card__badge"
@@ -44,7 +50,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
                 {{ badge() }}
               </span>
             }
-            <h3 class="title is-6 video-card__title">{{ video().name || 'Untitled recording' }}</h3>
+            <h3 class="title is-6 video-card__title" [id]="titleId()">{{ video().name || 'Untitled recording' }}</h3>
           </div>
 
           @if (!video().converted || !video().blobId) {
@@ -52,8 +58,8 @@ import { LongDatePipe } from '../../format/long-date.pipe';
           }
         </div>
 
-        <p class="is-size-7 has-text-grey video-card__meta">
-          <span class="video-card__meta-icon" aria-hidden="true"></span>
+        <p class="is-size-7 has-text-text-weak video-card__meta">
+          <app-icon class="video-card__meta-icon" name="calendar" />
           <span>{{ video().recordedDateTime | longDate }}</span>
         </p>
 
@@ -61,16 +67,18 @@ import { LongDatePipe } from '../../format/long-date.pipe';
           @if (watchable()) {
             <a
               class="button is-primary video-card__watch"
+              [attr.aria-describedby]="titleId()"
               [routerLink]="['/videos', video().blobId]"
               [queryParams]="queryParams()"
             >
-              <span class="video-card__button-icon" aria-hidden="true"></span>
-              Watch
+              <app-icon class="video-card__button-icon" name="play" />
+              <span>Watch</span>
             </a>
           }
           @if (editable() && watchable() && video().isOwner) {
             <a
               class="button is-light video-card__edit"
+              [attr.aria-describedby]="titleId()"
               routerLink="/editor/new"
               [queryParams]="{ from: video().blobId }"
             >
@@ -81,6 +89,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
             <button
               type="button"
               class="button is-light video-card__share"
+              [attr.aria-describedby]="titleId()"
               (click)="share.emit(video())"
             >
               Share
@@ -90,6 +99,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
             <button
               type="button"
               class="button is-warning is-light video-card__transfer"
+              [attr.aria-describedby]="titleId()"
               (click)="transfer.emit(video())"
             >
               Transfer
@@ -99,6 +109,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
             <button
               type="button"
               class="button is-danger is-light video-card__delete"
+              [attr.aria-describedby]="titleId()"
               (click)="deleteVideo.emit(video())"
             >
               Delete
@@ -108,6 +119,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
             <button
               type="button"
               class="button is-primary is-light video-card__add"
+              [attr.aria-describedby]="titleId()"
               (click)="add.emit(video())"
             >
               Add
@@ -117,6 +129,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
             <button
               type="button"
               class="button is-light video-card__remove"
+              [attr.aria-describedby]="titleId()"
               (click)="remove.emit(video())"
             >
               Remove
@@ -136,32 +149,45 @@ import { LongDatePipe } from '../../format/long-date.pipe';
       height: 100%;
       overflow: hidden;
       border: 1px solid color-mix(in srgb, var(--bulma-border) 80%, transparent);
-      border-radius: 8px;
-      box-shadow: 0 0.4rem 1rem rgba(20, 26, 44, 0.08);
+      border-radius: var(--app-card-radius);
+      box-shadow: var(--app-card-shadow);
       transition:
         transform 140ms ease,
         box-shadow 140ms ease,
         border-color 140ms ease;
     }
 
-    .video-card:hover,
     .video-card:focus-within {
-      transform: translateY(-2px);
       border-color: color-mix(in srgb, var(--bulma-primary) 42%, var(--bulma-border));
-      box-shadow: 0 0.8rem 1.6rem rgba(20, 26, 44, 0.13);
+      box-shadow: var(--app-card-shadow-hover);
+    }
+
+    /* Only real pointers lift the card: on touch the hover state would stick after a tap. */
+    @media (hover: hover) {
+      .video-card:hover {
+        transform: translateY(-2px);
+        border-color: color-mix(in srgb, var(--bulma-primary) 42%, var(--bulma-border));
+        box-shadow: var(--app-card-shadow-hover);
+      }
     }
 
     .video-card.is-selected {
-      border-color: var(--bulma-link);
+      border-color: var(--bulma-primary-on-scheme);
       box-shadow:
-        0 0 0 1px var(--bulma-link),
-        0 0.8rem 1.6rem rgba(72, 95, 199, 0.18);
+        0 0 0 1px var(--bulma-primary-on-scheme),
+        var(--app-card-shadow-hover);
+    }
+
+    .video-card__now {
+      margin-bottom: 0.45rem;
+      margin-right: 0.35rem;
+      font-weight: 700;
     }
 
     .video-card__preview {
       position: relative;
       display: grid;
-      min-height: 7rem;
+      aspect-ratio: 16 / 9;
       place-items: center;
       background:
         radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.34), transparent 24%),
@@ -195,8 +221,7 @@ import { LongDatePipe } from '../../format/long-date.pipe';
       box-shadow: 0 0.45rem 1.2rem rgba(0, 0, 0, 0.22);
     }
 
-    .video-card__play::before,
-    .video-card__button-icon::before {
+    .video-card__play::before {
       display: block;
       width: 0;
       height: 0;
@@ -224,9 +249,8 @@ import { LongDatePipe } from '../../format/long-date.pipe';
 
     .card-content {
       display: flex;
-      min-height: 11rem;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 0.5rem;
       padding: 1rem;
     }
 
@@ -268,17 +292,13 @@ import { LongDatePipe } from '../../format/long-date.pipe';
     }
 
     .video-card__meta-icon {
-      width: 0.8rem;
-      height: 0.8rem;
-      border: 2px solid currentColor;
-      border-radius: 999px;
-      opacity: 0.7;
+      --app-icon-size: 0.875rem;
     }
 
     .video-card__actions {
       margin-top: auto;
       margin-bottom: 0;
-      padding-top: 0.25rem;
+      padding-top: 0.5rem;
     }
 
     .video-card__watch {
@@ -287,16 +307,8 @@ import { LongDatePipe } from '../../format/long-date.pipe';
     }
 
     .video-card__button-icon {
-      display: inline-grid;
-      width: 1rem;
-      place-items: center;
-    }
-
-    .video-card__button-icon::before {
-      border-top-width: 0.3rem;
-      border-bottom-width: 0.3rem;
-      border-left-width: 0.48rem;
-      color: currentColor;
+      --app-icon-size: 0.875rem;
+      margin-right: 0.25rem;
     }
 
     .video-card__edit,
@@ -340,7 +352,13 @@ export class VideoCard {
   readonly formattedDuration = computed(() => formatDuration(this.video().duration));
   readonly badgeTone = computed(() => getBadgeTone(this.badge()));
   readonly thumbnailUrl = computed(() => this.video().thumbnailUrl ?? null);
+  /** Links each action ("Watch", "Delete", …) to the recording it acts on. */
+  readonly titleId = computed(
+    () => `video-card-${this.video().videoId ?? this.video().blobId ?? nextCardId++}`,
+  );
 }
+
+let nextCardId = 0;
 
 interface BadgeTone {
   readonly index: number;
@@ -370,63 +388,4 @@ function hashText(text: string): number {
   }
 
   return hash;
-}
-
-function formatDuration(duration: string | undefined): string {
-  const trimmed = duration?.trim();
-  if (!trimmed) {
-    return '';
-  }
-
-  const seconds = parseDurationSeconds(trimmed);
-  if (seconds === null) {
-    return trimmed;
-  }
-
-  return formatSeconds(seconds);
-}
-
-function parseDurationSeconds(duration: string): number | null {
-  const iso = duration.match(
-    /^P(?:\d+D)?T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/i,
-  );
-  if (iso) {
-    const [, hours = '0', minutes = '0', seconds = '0'] = iso;
-    return Math.round(Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds));
-  }
-
-  if (/^\d+(?:\.\d+)?$/.test(duration)) {
-    return Math.round(Number(duration));
-  }
-
-  const timeSpan = duration.match(/^(?:(\d+)\.)?(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);
-  if (timeSpan) {
-    const [, days = '0', first, second, third] = timeSpan;
-    const hours = third === undefined ? '0' : first;
-    const minutes = third === undefined ? first : second;
-    const seconds = third === undefined ? second : third;
-
-    return Math.round(
-      Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds),
-    );
-  }
-
-  return null;
-}
-
-function formatSeconds(totalSeconds: number): string {
-  const clampedSeconds = Math.max(0, totalSeconds);
-  const hours = Math.floor(clampedSeconds / 3600);
-  const minutes = Math.floor((clampedSeconds % 3600) / 60);
-  const seconds = clampedSeconds % 60;
-
-  if (hours > 0) {
-    return `${hours}:${padTimePart(minutes)}:${padTimePart(seconds)}`;
-  }
-
-  return `${minutes}:${padTimePart(seconds)}`;
-}
-
-function padTimePart(value: number): string {
-  return value.toString().padStart(2, '0');
 }

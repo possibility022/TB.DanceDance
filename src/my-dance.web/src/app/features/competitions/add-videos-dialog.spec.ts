@@ -36,7 +36,7 @@ describe('AddVideosDialog', () => {
 
   it('lists the addable videos', async () => {
     const el = (await setup({ open: true, videos: VIDEOS })).nativeElement as HTMLElement;
-    expect(el.querySelectorAll('app-video-card')).toHaveLength(2);
+    expect(el.querySelectorAll('.add-list__row')).toHaveLength(2);
   });
 
   it('shows a per-video badge when one is provided', async () => {
@@ -62,6 +62,11 @@ describe('AddVideosDialog', () => {
     button.click();
 
     expect(emitted).toEqual([VIDEOS[0]]);
+  });
+
+  it('says so when there is nothing left to add', async () => {
+    const el = (await setup({ open: true, videos: [] })).nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Nothing left to add');
   });
 
   it('emits closed without losing the list (stays controlled by the open input)', async () => {

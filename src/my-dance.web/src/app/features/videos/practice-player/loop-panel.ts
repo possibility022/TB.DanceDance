@@ -58,7 +58,7 @@ let nextId = 0;
         <button
           type="button"
           class="button is-small"
-          aria-label="Shorter pause"
+          aria-label="−1 s pause"
           [attr.aria-disabled]="pauseSeconds() <= 0 ? 'true' : null"
           (click)="stepPause(-1)"
         >
@@ -67,7 +67,7 @@ let nextId = 0;
         <button
           type="button"
           class="button is-small"
-          aria-label="Longer pause"
+          aria-label="+1 s pause"
           [attr.aria-disabled]="pauseSeconds() >= maxPause ? 'true' : null"
           (click)="stepPause(1)"
         >

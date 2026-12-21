@@ -7,14 +7,23 @@ import { FileSizePipe } from '../../shared/format/file-size.pipe';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { CopyLink } from '../../shared/ui/copy-link/copy-link';
 import { buildShareMessage } from '../../shared/share/share-message';
+import { RouterLink } from '@angular/router';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 
 /** Sender-facing list of the user's outgoing transfers, with revoke on pending ones and
  * roll-back on accepted ones still inside the rollback window. */
 @Component({
   selector: 'app-my-transfers',
-  imports: [FileSizePipe, LongDatePipe, CopyLink],
+  imports: [FileSizePipe, LongDatePipe, CopyLink, RouterLink, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-transfers.html',
+  styles: `
+    .my-transfers__info {
+      flex: 1 1 16rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class MyTransfers {
   private readonly transfers = inject(TransfersService);
@@ -28,6 +37,13 @@ export class MyTransfers {
 
   constructor() {
     this.load();
+  }
+
+  /** The status as words: `RolledBack` reads "Rolled back". */
+  statusLabel(transfer: TransferSummaryResponse): string {
+    const status = transfer.status ?? '';
+    const words = status.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return words.charAt(0) + words.slice(1).toLowerCase();
   }
 
   isPending(transfer: TransferSummaryResponse): boolean {

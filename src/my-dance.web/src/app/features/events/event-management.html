@@ -1,8 +1,15 @@
-<header class="block">
-  <h1 class="title">Event invite links</h1>
-  <p class="subtitle">
-    Generate a single-use link to invite someone to this event, or revoke one you no longer need.
-  </p>
+<a class="button is-ghost back-link" routerLink="/events" [queryParams]="{ eventId: eventId() }">
+  <app-icon name="back" />
+  <span>{{ eventName() ?? 'Back to the event' }}</span>
+</a>
+<header class="page-header">
+  <div>
+    <h1 class="title">{{ eventName() ?? 'Event' }}</h1>
+    <p class="subtitle">
+      Invite links: generate a single-use link to invite someone to this event, or revoke one you
+      no longer need.
+    </p>
+  </div>
 </header>
 
 <section class="box">
@@ -38,10 +45,10 @@
   <section class="box">
     <h2 class="title is-5">Outstanding links</h2>
     @if (links().length === 0) {
-      <p class="has-text-grey">No invite links yet.</p>
+      <p class="has-text-text-weak">No invite links yet. Generate one above.</p>
     } @else {
-      <div class="table-container">
-        <table class="table is-fullwidth is-striped">
+      <div class="table-container" tabindex="0" role="region" aria-label="Invite links">
+        <table class="table is-fullwidth is-striped stack-table">
           <thead>
             <tr>
               <th>Status</th>
@@ -55,10 +62,10 @@
           <tbody>
             @for (link of links(); track link.id) {
               <tr>
-                <td>{{ link.status }}</td>
-                <td>{{ link.createdAt | longDate }}</td>
-                <td>{{ link.expireAt | longDate }}</td>
-                <td>{{ link.redeemedAt ? (link.redeemedAt | longDate) : '—' }}</td>
+                <td data-label="Status">{{ link.status }}</td>
+                <td data-label="Created">{{ link.createdAt | longDate }}</td>
+                <td data-label="Expires">{{ link.expireAt | longDate }}</td>
+                <td data-label="Redeemed">{{ link.redeemedAt ? (link.redeemedAt | longDate) : '—' }}</td>
                 <td>
                   @if (link.status === 'Active' && link.url) {
                     <app-copy-link [url]="link.url" [message]="inviteMessage(link.url)" />

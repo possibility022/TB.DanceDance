@@ -1,8 +1,333 @@
 /* Global styles. Bulma is the project's fixed styling framework. */
 @use 'bulma/sass';
 
+// --- Theme tokens -----------------------------------------------------------
+:root {
+  --app-card-radius: var(--bulma-radius-large);
+  --app-card-shadow: 0 0.35rem 1rem hsl(221 14% 10% / 0.07);
+  --app-card-shadow-hover: 0 0.8rem 1.6rem hsl(221 14% 10% / 0.12);
+  // Accent for selected/pressed states and ranges (teal, not Bulma's link blue).
+  --app-accent: var(--bulma-primary-on-scheme);
+  --app-accent-soft: var(--bulma-primary-95);
+  // Focus rings: a dark teal that holds 3:1 against white and the light tints.
+  --bulma-focus-h: var(--bulma-primary-h);
+  --bulma-focus-s: var(--bulma-primary-s);
+  --bulma-focus-l: 24%;
+  --app-focus: hsl(var(--bulma-primary-h) var(--bulma-primary-s) 24%);
+  // Text links in the brand colour (about 6:1 on white).
+  --bulma-link-text: var(--bulma-primary-on-scheme);
+  accent-color: var(--bulma-primary-on-scheme);
+}
+
+.select {
+  --bulma-input-arrow: var(--bulma-primary-on-scheme);
+}
+
+// Visible focus for controls (Bulma only adds a faint shadow).
+.button:focus-visible,
+.panel-block:focus-visible,
+a.box:focus-visible,
+.file-input:focus-visible + .file-cta {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+}
+
+// Headings that receive focus from code are not controls: no ring.
+.modal-card-title[tabindex='-1']:focus,
+h1[tabindex='-1']:focus,
+dialog h2[tabindex='-1']:focus {
+  outline: none;
+}
+
+// Bulma sets these on the elements themselves, so :root can't override them.
+.title {
+  --bulma-title-weight: 700;
+}
+
+.subtitle {
+  --bulma-subtitle-color: var(--bulma-text-weak);
+}
+
 html,
 body {
   min-height: 100vh;
 }
 
+.box {
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--bulma-border-weak);
+}
+
+// --- Skip link ---------------------------------------------------------------
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 50;
+
+  &:focus {
+    top: 0.5rem;
+  }
+}
+
+main:focus {
+  outline: none;
+}
+
+@media screen and (max-width: 768px) {
+  main.section {
+    padding-top: 1.5rem;
+  }
+}
+
+// The fixed cookie banner must not cover the end of the page.
+body:has(.cookie-consent) main {
+  padding-bottom: 9rem;
+}
+
+// --- Navbar (primary): readable dropdowns, burger and active item ----------
+.navbar.is-primary {
+  .navbar-burger {
+    color: var(--bulma-primary-invert);
+  }
+
+  .navbar-dropdown a.navbar-item:not(.is-active) {
+    color: var(--bulma-text-strong);
+  }
+
+  .navbar-dropdown a.navbar-item.is-active {
+    background-color: var(--bulma-primary-95);
+    color: var(--bulma-primary-on-scheme);
+    font-weight: 600;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .navbar.is-primary .navbar-start > a.navbar-item.is-active,
+  .navbar.is-primary .navbar-start > .has-dropdown > .navbar-link.is-active {
+    background-color: transparent;
+    box-shadow: inset 0 -3px 0 var(--bulma-primary-invert);
+    font-weight: 600;
+  }
+
+  // A section whose page lives in its dropdown (Edits under My recordings, …).
+  .navbar.is-primary .navbar-start > .has-dropdown.has-active-child > .navbar-link {
+    box-shadow: inset 0 -3px 0 var(--bulma-primary-invert);
+    font-weight: 600;
+  }
+}
+
+.navbar.is-primary :focus-visible {
+  outline-color: var(--bulma-primary-invert) !important;
+}
+
+@media screen and (max-width: 1023px) {
+  .navbar.is-primary .navbar-menu :focus-visible {
+    outline-color: var(--app-focus) !important;
+  }
+
+  // The groups are always open on touch: no arrows that suggest folding.
+  .navbar.is-primary .navbar-menu .navbar-link::after {
+    display: none;
+  }
+
+  .navbar.is-primary .navbar-menu {
+    background-color: var(--bulma-scheme-main);
+    box-shadow: 0 0.5rem 1rem hsl(221 14% 4% / 0.1);
+
+    .navbar-item,
+    .navbar-link {
+      color: var(--bulma-text-strong);
+    }
+
+    .navbar-link::after {
+      border-color: var(--bulma-text-strong);
+    }
+
+    .navbar-dropdown {
+      padding-left: 0.75rem;
+    }
+
+    .navbar-item.is-active,
+    .navbar-link.is-active {
+      background-color: var(--bulma-primary-95);
+      color: var(--bulma-primary-on-scheme);
+    }
+  }
+}
+
+// --- Page header: title, subtitle and the page's main actions ---------------
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--bulma-border-weak);
+
+  .title {
+    margin-bottom: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .title:last-child {
+    margin-bottom: 0;
+  }
+
+  .subtitle {
+    margin: 0 !important;
+    font-size: 1.125rem;
+    color: var(--bulma-text-weak);
+    max-width: 48rem;
+  }
+
+  > .buttons {
+    margin-bottom: 0;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .page-header {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+  }
+}
+
+// "‹ All events" style link back to the parent list.
+.button.back-link {
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  padding-inline: 0;
+  color: var(--bulma-text-weak);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bulma-text-strong);
+  }
+}
+
+// --- Modals: one look for every Bulma modal card ------------------------------
+.modal-card-head {
+  box-shadow: none;
+  border-bottom: 1px solid var(--bulma-border-weak);
+  padding: 1rem 1.25rem;
+}
+
+.modal-card-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-card-body {
+  padding: 1.25rem;
+}
+
+.modal-card-foot {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  border-top: 1px solid var(--bulma-border-weak);
+  padding: 0.875rem 1.25rem;
+}
+
+// A form wrapping body and footer: let the body scroll, not the whole card.
+.modal-card > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+// --- File picker --------------------------------------------------------------
+.file.is-boxed .file-cta {
+  align-items: center;
+  text-align: center;
+}
+
+// --- Forms --------------------------------------------------------------------
+.form-narrow {
+  max-width: 40rem;
+}
+
+// Checkboxes and radios big enough to hit (WCAG 2.5.8 target size).
+.checkbox input[type='checkbox'],
+.radio input[type='radio'] {
+  width: 1.125rem;
+  height: 1.125rem;
+  vertical-align: middle;
+}
+
+// Links inside running text must not rely on colour alone (WCAG 1.4.1).
+p a:not(.button):not(.tag),
+li a:not(.button):not(.tag):not(.navbar-item):not(.panel-block) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.tabs a,
+.pagination a,
+.menu-list a,
+.breadcrumb a,
+a.dropdown-item {
+  text-decoration: none !important;
+}
+
+// Tables that become stacked rows on phones, so no column (actions!) scrolls out of sight.
+// Cells name themselves with data-label.
+@media screen and (max-width: 768px) {
+  .table.stack-table {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.375rem 1rem;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--bulma-border-weak);
+    }
+
+    td {
+      border: 0;
+      padding: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    // Links and actions take the whole row.
+    td:not([data-label]),
+    td.has-text-right {
+      grid-column: 1 / -1;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--bulma-text-weak);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    td.has-text-right {
+      text-align: left !important;
+
+      .buttons {
+        justify-content: flex-start !important;
+      }
+    }
+  }
+}
+
+// A file name and its date: stack on phones, never push the page wider.
+.file-date-row {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

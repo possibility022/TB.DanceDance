@@ -7,6 +7,7 @@ import { GroupsService } from '../../core/api/groups.service';
 import { VideoFromGroupInformation } from '../../core/api/api-models';
 import { VideoCard } from '../../shared/ui/video-card/video-card';
 import { UploadDialog } from '../upload/upload-dialog';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 
 const PAGE_SIZE = 20;
 
@@ -20,27 +21,9 @@ function recordedTime(video: VideoFromGroupInformation): number {
 
 @Component({
   selector: 'app-group-videos',
-  imports: [RouterLink, VideoCard, UploadDialog],
+  imports: [RouterLink, VideoCard, UploadDialog, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './group-videos.html',
-  styles: `
-    .group-videos__header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-
-    @media (max-width: 768px) {
-      .group-videos__header {
-        display: block;
-      }
-      .group-videos__header .button {
-        margin-top: 0.75rem;
-      }
-    }
-  `,
 })
 export class GroupVideos {
   private readonly groups = inject(GroupsService);

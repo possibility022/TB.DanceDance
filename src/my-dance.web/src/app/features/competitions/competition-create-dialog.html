@@ -1,17 +1,31 @@
-<div class="modal" [class.is-active]="open()" role="dialog" aria-modal="true" aria-labelledby="create-competition-title">
+<div
+  class="modal"
+  [class.is-active]="open()"
+  [appModal]="open()"
+  (dismiss)="close()"
+  aria-labelledby="create-competition-title"
+>
   <div class="modal-background" (click)="close()"></div>
   <div class="modal-card">
     <form [formGroup]="form" (ngSubmit)="create()">
       <header class="modal-card-head">
-        <p class="modal-card-title" id="create-competition-title">New competition</p>
+        <h2 class="modal-card-title" id="create-competition-title" tabindex="-1">New competition</h2>
         <button type="button" class="delete" aria-label="Close dialog" (click)="close()"></button>
       </header>
       <section class="modal-card-body">
         <div class="field">
           <label class="label" for="competition-name">Name</label>
           <div class="control">
-            <input id="competition-name" class="input" type="text" formControlName="name" placeholder="e.g. Nationals 2026" />
+            <input
+              id="competition-name"
+              class="input"
+              type="text"
+              formControlName="name"
+              placeholder="e.g. Nationals 2026"
+              aria-describedby="competition-name-help"
+            />
           </div>
+          <p id="competition-name-help" class="help">Required.</p>
         </div>
         <div class="field">
           <label class="label" for="competition-location">Location (optional)</label>
@@ -34,7 +48,7 @@
       </section>
       <footer class="modal-card-foot">
         <button type="button" class="button" (click)="close()">Cancel</button>
-        <button type="submit" class="button is-primary ml-1" [class.is-loading]="creating()" [disabled]="form.invalid || creating()">
+        <button type="submit" class="button is-primary" [class.is-loading]="creating()" [disabled]="form.invalid || creating()">
           Create competition
         </button>
       </footer>

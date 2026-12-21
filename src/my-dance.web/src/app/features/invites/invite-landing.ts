@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -35,6 +35,17 @@ export class InviteLanding implements OnInit {
 
   readonly submitting = signal(false);
   readonly outcome = signal<Outcome>('none');
+  /** The page heading says what state the link is in. */
+  readonly heading = computed(() => {
+    if (this.failed()) {
+      return 'Invite link not recognized';
+    }
+    const info = this.info();
+    if (info && !info.isRedeemable && this.outcome() === 'none') {
+      return 'Invite no longer valid';
+    }
+    return 'You’ve been invited';
+  });
   readonly redeemFailed = signal(false);
 
   readonly isAuthenticated = this.auth.isAuthenticated;

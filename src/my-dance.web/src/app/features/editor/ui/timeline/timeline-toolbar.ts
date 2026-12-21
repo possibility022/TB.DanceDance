@@ -115,7 +115,7 @@ const ZOOM_STEP = 0.15;
     }
     input {
       width: 7rem;
-      accent-color: var(--bulma-link);
+      accent-color: var(--app-accent);
     }
     @media (max-width: 1023px) {
       :host {

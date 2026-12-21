@@ -22,6 +22,7 @@ import { CommentEdit, CommentReport, CommentsSection } from '../comments/comment
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { VideoList } from '../../shared/ui/video-list/video-list';
 import { AddVideosDialog } from './add-videos-dialog';
+import { Icon } from '../../shared/ui/icon/icon';
 
 const PAGE_SIZE = 100;
 const COMMENTS_PAGE_SIZE = 20;
@@ -29,7 +30,7 @@ const COMMENTS_PAGE_SIZE = 20;
 /** A single competition: rename, delete, share, and manage its grouped recordings. */
 @Component({
   selector: 'app-competition-detail',
-  imports: [ShareDialog, CommentsSection, RouterLink, LongDatePipe, VideoList, AddVideosDialog],
+  imports: [ShareDialog, CommentsSection, RouterLink, LongDatePipe, VideoList, AddVideosDialog, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './competition-detail.html',
 })

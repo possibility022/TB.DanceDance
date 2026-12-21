@@ -49,7 +49,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       transition: transform 120ms;
     }
     input:checked {
-      background: var(--bulma-link);
+      background: var(--app-accent);
     }
     input:checked::after {
       transform: translateX(1rem);

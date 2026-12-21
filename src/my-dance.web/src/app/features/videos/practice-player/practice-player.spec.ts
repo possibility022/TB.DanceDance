@@ -97,7 +97,7 @@ describe('PracticePlayer', () => {
   /** The pause is a stepper: press it until it shows the seconds. */
   const setPause = (seconds: number) => {
     for (let i = 0; i < 12 && pauseText() !== `${seconds} s`; i++) {
-      click(parseInt(pauseText(), 10) < seconds ? 'Longer pause' : 'Shorter pause');
+      click(parseInt(pauseText(), 10) < seconds ? '+1 s pause' : '−1 s pause');
     }
   };
   /** The preset that is pressed; empty for a speed between the presets. */
@@ -448,10 +448,10 @@ describe('PracticePlayer', () => {
       it('goes from no pause up to ten seconds', () => {
         setPause(0);
         expect(pauseText()).toBe('0 s');
-        click('Shorter pause');
+        click('−1 s pause');
         expect(pauseText()).toBe('0 s');
         setPause(10);
-        click('Longer pause');
+        click('+1 s pause');
         expect(pauseText()).toBe('10 s');
       });
 
@@ -649,9 +649,9 @@ describe('PracticePlayer', () => {
       press(']');
       nudgeBy('start', 1);
       expect(live()).toBe('Loop on. From 0:05.00 to 0:08.00');
-      click('Longer pause');
+      click('+1 s pause');
       expect(live()).toBe('Pause 1 s between repeats');
-      click('Shorter pause');
+      click('−1 s pause');
       expect(live()).toBe('No pause between repeats');
     });
 
@@ -674,7 +674,7 @@ describe('PracticePlayer', () => {
       render();
       video.dispatchEvent(new Event('loadedmetadata'));
       render();
-      click('Longer pause');
+      click('+1 s pause');
       timeUpdate(4);
       press('[');
       click('Clear loop');
@@ -692,7 +692,7 @@ describe('PracticePlayer', () => {
 
     it('goes back to the Options button when the options close with the focus inside', () => {
       click('Select part');
-      el.querySelector<HTMLButtonElement>('button[aria-label="Longer pause"]')!.focus();
+      el.querySelector<HTMLButtonElement>('button[aria-label="+1 s pause"]')!.focus();
       expect(panel().contains(document.activeElement)).toBe(true);
       click('Select part');
       expect(document.activeElement).toBe(button('Select part'));
@@ -959,7 +959,7 @@ describe('PracticePlayer', () => {
           expect.objectContaining({ range: { start: 0, end: 15 }, enabled: true }),
         );
         press('-');
-        click('Longer pause');
+        click('+1 s pause');
         expect(store().get('plain')?.range).toEqual({ start: 0, end: 15 });
       });
 
@@ -2030,28 +2030,28 @@ describe('PracticePlayer', () => {
 
       it('starts at 0 s, which cannot go lower', () => {
         expect(pauseText()).toBe('0 s');
-        expect(unavailable('Shorter pause')).toBe(true);
-        expect(unavailable('Longer pause')).toBe(false);
-        click('Shorter pause');
+        expect(unavailable('−1 s pause')).toBe(true);
+        expect(unavailable('+1 s pause')).toBe(false);
+        click('−1 s pause');
         expect(pauseText()).toBe('0 s');
         expect(state().loopPause()).toBe(0);
       });
 
       it('goes up and down one second at a time', () => {
-        click('Longer pause');
-        click('Longer pause');
+        click('+1 s pause');
+        click('+1 s pause');
         expect(pauseText()).toBe('2 s');
-        click('Shorter pause');
+        click('−1 s pause');
         expect(pauseText()).toBe('1 s');
-        expect(unavailable('Shorter pause')).toBe(false);
+        expect(unavailable('−1 s pause')).toBe(false);
       });
 
       it('stops at 10 s', () => {
-        for (let i = 0; i < 15; i++) click('Longer pause');
+        for (let i = 0; i < 15; i++) click('+1 s pause');
         expect(pauseText()).toBe('10 s');
         expect(state().loopPause()).toBe(10);
-        expect(unavailable('Longer pause')).toBe(true);
-        expect(unavailable('Shorter pause')).toBe(false);
+        expect(unavailable('+1 s pause')).toBe(true);
+        expect(unavailable('−1 s pause')).toBe(false);
       });
 
       it('is a group with a name, and the readout is an output', () => {
@@ -2064,9 +2064,9 @@ describe('PracticePlayer', () => {
       });
 
       it('is saved, and shown again the next time', () => {
-        click('Longer pause');
-        click('Longer pause');
-        click('Longer pause');
+        click('+1 s pause');
+        click('+1 s pause');
+        click('+1 s pause');
         expect(store().get('v1')?.pauseSeconds).toBe(3);
         openPlayer('v1');
         expect(pauseText()).toBe('3 s');
@@ -2075,7 +2075,7 @@ describe('PracticePlayer', () => {
 
       it('does not save a click that changes nothing', () => {
         const save = vi.spyOn(store(), 'save');
-        click('Shorter pause');
+        click('−1 s pause');
         expect(save).not.toHaveBeenCalled();
       });
 
@@ -2489,9 +2489,9 @@ describe('PracticePlayer', () => {
       expect(help().getAttribute('aria-expanded')).toBe('true');
       expect(document.activeElement).toBe(pop());
       expect(pop().querySelector('details')).toBeNull();
-      expect(pop().textContent).toContain('Speed keys work only while Options is open.');
+      expect(pop().textContent).toContain('Speed keys work only while Select part is open.');
       expect(pop().textContent).toContain('Close the options / this list');
-      expect(pop().textContent).toContain('(Options)');
+      expect(pop().textContent).toContain('(Select part)');
     });
 
     it('closes with Escape and gives the focus back to its button', () => {
@@ -2529,8 +2529,8 @@ describe('PracticePlayer', () => {
 
     it('closes the options with Escape and puts the focus on the Options button', () => {
       click('Select part');
-      button('Longer pause').focus();
-      press('Escape', {}, button('Longer pause'));
+      button('+1 s pause').focus();
+      press('Escape', {}, button('+1 s pause'));
       expect(opened()).toBe(false);
       expect(document.activeElement).toBe(button('Select part'));
     });
@@ -2774,8 +2774,8 @@ describe('PracticePlayer', () => {
       expect(esc.querySelector('kbd')!.textContent).toBe('Esc');
       expect(esc.querySelector('dt span')).toBeNull();
       const tagged = rows
-        .filter((row) => row.querySelector('dt span')?.textContent === '(Options)')
-        .map((row) => row.querySelector('dt')!.textContent!.replace('(Options)', '').trim());
+        .filter((row) => row.querySelector('dt span')?.textContent === '(Select part)')
+        .map((row) => row.querySelector('dt')!.textContent!.replace('(Select part)', '').trim());
       expect(tagged).toEqual(['Slower or faster', 'Normal speed']);
     });
 
@@ -2831,9 +2831,9 @@ describe('PracticePlayer', () => {
     it('closes the list when the focus goes to the options, and Escape then closes those', () => {
       click('Select part');
       click('Keyboard shortcuts');
-      button('Longer pause').focus();
+      button('+1 s pause').focus();
       expect(shortcuts()).toBe(false);
-      escape(button('Longer pause'));
+      escape(button('+1 s pause'));
       expect(options()).toBe(false);
     });
 
@@ -2918,8 +2918,8 @@ describe('PracticePlayer', () => {
 
     it('puts the focus back on the Options button when it was inside the panel', () => {
       click('Select part');
-      button('Longer pause').focus();
-      press('Escape', {}, button('Longer pause'));
+      button('+1 s pause').focus();
+      press('Escape', {}, button('+1 s pause'));
       expect(document.activeElement).toBe(button('Select part'));
       expect(button('Select part').getAttribute('aria-expanded')).toBe('false');
     });
@@ -3373,8 +3373,8 @@ describe('PracticePlayer', () => {
         vi.useFakeTimers();
         const pause = el.querySelector('output.pause-value');
         click('Select part');
-        click('Longer pause');
-        click('Longer pause');
+        click('+1 s pause');
+        click('+1 s pause');
         expect(pause).not.toBeNull();
         void video.play();
         timeUpdate(8);

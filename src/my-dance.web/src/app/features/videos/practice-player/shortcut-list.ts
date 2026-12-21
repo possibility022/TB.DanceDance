@@ -16,18 +16,19 @@ import { SHORTCUT_LIST } from './player-shortcuts';
       </details>
     } @else {
       <div class="shortcuts">
+        <p class="title is-6 mb-2">Keyboard shortcuts</p>
         <ng-container *ngTemplateOutlet="body" />
       </div>
     }
     <ng-template #body>
-      <p class="is-size-7 mt-2">Speed keys work only while Options is open.</p>
+      <p class="is-size-7 mt-2">Speed keys work only while Select part is open.</p>
       <dl>
         @for (item of list; track item.text) {
           <div>
             <dt>
               {{ item.text }}
               @if (item.optionsOnly) {
-                <span class="is-size-7">(Options)</span>
+                <span class="is-size-7">(Select part)</span>
               }
             </dt>
             <dd>
@@ -59,8 +60,17 @@ import { SHORTCUT_LIST } from './player-shortcuts';
     }
     dl > div {
       display: flex;
+      align-items: center;
       justify-content: space-between;
       gap: 1rem;
+    }
+    kbd {
+      padding: 0.1rem 0.4rem;
+      border: 1px solid var(--bulma-border);
+      border-radius: var(--bulma-radius-small);
+      background: var(--bulma-scheme-main-bis);
+      font-size: 0.75rem;
+      white-space: nowrap;
     }
   `,
 })

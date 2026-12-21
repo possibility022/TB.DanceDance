@@ -71,7 +71,7 @@ let nextId = 0;
     }
     input:checked + span {
       background: var(--bulma-scheme-main);
-      box-shadow: 0 0 0 1.5px var(--bulma-link);
+      box-shadow: 0 0 0 1.5px var(--app-accent);
       font-weight: 600;
     }
     input:focus-visible + span {

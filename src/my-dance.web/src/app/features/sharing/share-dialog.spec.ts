@@ -72,6 +72,9 @@ describe('ShareDialog', () => {
     it('falls back to an origin-based url built from the link id', () => {
       const { component } = createFixture({});
       expect(component.shareUrl({ linkId: 'l1' })).toBe(`${window.location.origin}/shared/l1`);
+      expect(component.shareUrl({ linkId: 'l1', shareUrl: '/shared/AB2' })).toBe(
+        `${window.location.origin}/shared/AB2`,
+      );
     });
   });
 

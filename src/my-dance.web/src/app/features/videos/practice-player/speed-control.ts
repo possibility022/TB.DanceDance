@@ -62,9 +62,9 @@ let nextId = 0;
       padding-inline: 0;
     }
     .presets .button[aria-pressed='true'] {
-      background: var(--bulma-link-light);
-      color: var(--bulma-link-dark);
-      border-color: var(--bulma-link);
+      background: var(--app-accent-soft);
+      color: var(--app-accent);
+      border-color: var(--app-accent);
     }
     @media (pointer: coarse) {
       .presets .button {

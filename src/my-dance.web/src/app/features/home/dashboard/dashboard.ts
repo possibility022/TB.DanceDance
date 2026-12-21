@@ -8,6 +8,8 @@ import { GroupsService } from '../../../core/api/groups.service';
 import { VideosService } from '../../../core/api/videos.service';
 import { EventModel, VideoInformation } from '../../../core/api/api-models';
 import { LongDatePipe } from '../../../shared/format/long-date.pipe';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Icon } from '../../../shared/ui/icon/icon';
 
 const RECENT_LIMIT = 5;
 
@@ -29,9 +31,46 @@ function latestDate(videos: readonly VideoInformation[]): Date | null {
 /** Signed-in overview: library summaries, quick actions, and recent activity. */
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, LongDatePipe],
+  imports: [RouterLink, LongDatePipe, EmptyState, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
+  styles: `
+    .dashboard__stat {
+      display: flex;
+      height: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      color: inherit;
+      transition: box-shadow 140ms ease, border-color 140ms ease;
+    }
+    .dashboard__stat:hover {
+      border-color: var(--bulma-primary);
+      box-shadow: var(--app-card-shadow-hover);
+    }
+    .dashboard__stat:focus-visible {
+      border-color: var(--bulma-primary);
+      box-shadow: var(--app-card-shadow-hover);
+      outline: 2px solid var(--bulma-link);
+      outline-offset: 2px;
+    }
+    @media screen and (max-width: 768px) {
+      .dashboard__stat {
+        padding: 0.875rem 1rem;
+      }
+      .dashboard__stat .title {
+        font-size: 1.5rem;
+      }
+    }
+    .dashboard__stat-label {
+      margin-bottom: 0.25rem;
+      color: var(--bulma-text-weak);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+  `,
 })
 export class Dashboard {
   private readonly videos = inject(VideosService);
@@ -52,6 +91,13 @@ export class Dashboard {
 
   readonly groupLatest = computed(() => latestDate(this.groupVideos()));
   readonly myLatest = computed(() => latestDate(this.myVideos()));
+  /** The date of the most recent event, for the Events tile. */
+  readonly eventLatest = computed(() => {
+    const times = this.events()
+      .map((event) => (event.date ? new Date(event.date).getTime() : NaN))
+      .filter((time) => !Number.isNaN(time));
+    return times.length > 0 ? new Date(Math.max(...times)) : null;
+  });
 
   readonly recent = computed(() =>
     [...this.groupVideos(), ...this.myVideos()]

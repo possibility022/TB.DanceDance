@@ -1,7 +1,11 @@
-<header class="block">
-  <h1 class="title">Manage access requests</h1>
-  <p class="subtitle">Approve or reject pending access requests.</p>
-</header>
+@if (!embedded()) {
+  <header class="page-header">
+    <div>
+      <h1 class="title">Manage access requests</h1>
+      <p class="subtitle">Approve or reject pending access requests.</p>
+    </div>
+  </header>
+}
 
 @if (loading()) {
   <progress class="progress is-primary" max="100" aria-label="Loading requests">Loading…</progress>
@@ -11,10 +15,14 @@
     <button type="button" class="button is-danger" (click)="load()">Try again</button>
   </div>
 } @else if (requests().length === 0) {
-  <p class="has-text-grey">No pending requests.</p>
+  @if (embedded()) {
+    <p class="has-text-text-weak">No pending requests. You’re all caught up.</p>
+  } @else {
+    <app-empty-state heading="No pending requests" message="You’re all caught up." />
+  }
 } @else {
-  <div class="table-container">
-    <table class="table is-fullwidth is-striped">
+  <div class="table-container" tabindex="0" role="region" aria-label="Access requests">
+    <table class="table is-fullwidth is-striped stack-table">
       <thead>
         <tr>
           <th>Requestor</th>
@@ -27,14 +35,14 @@
       <tbody>
         @for (request of requests(); track request.requestId ?? $index) {
           <tr>
-            <td>{{ requestorName(request) }}</td>
+            <td data-label="Requestor">{{ requestorName(request) }}</td>
             <td>
               <span class="tag" [class.is-link]="request.isGroup" [class.is-info]="!request.isGroup">
                 {{ request.isGroup ? 'Group' : 'Event' }}
               </span>
             </td>
-            <td>{{ request.name }}</td>
-            <td>{{ request.whenJoined ? (request.whenJoined | longDate) : '—' }}</td>
+            <td data-label="Name">{{ request.name }}</td>
+            <td data-label="Joined">{{ request.whenJoined ? (request.whenJoined | longDate) : '—' }}</td>
             <td class="has-text-right">
               <div class="buttons are-small is-justify-content-flex-end">
                 <button

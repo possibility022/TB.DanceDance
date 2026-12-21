@@ -1,19 +1,23 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AccessService } from '../../core/api/access.service';
 import { RequestedAccessModel } from '../../core/api/api-models';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 
 @Component({
   selector: 'app-access-requests',
-  imports: [LongDatePipe],
+  imports: [LongDatePipe, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './access-requests.html',
 })
 export class AccessRequests {
   private readonly access = inject(AccessService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Shown inside another page (group management), which has its own heading. */
+  readonly embedded = input(false);
 
   readonly loading = signal(true);
   readonly failed = signal(false);

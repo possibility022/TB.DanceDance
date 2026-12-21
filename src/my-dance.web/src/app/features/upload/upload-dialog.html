@@ -1,8 +1,14 @@
-<div class="modal" [class.is-active]="open()" role="dialog" aria-modal="true" aria-labelledby="upload-dialog-title">
+<div
+  class="modal"
+  [class.is-active]="open()"
+  [appModal]="open()"
+  (dismiss)="close()"
+  aria-labelledby="upload-dialog-title"
+>
   <div class="modal-background" (click)="close()"></div>
   <div class="modal-card">
     <header class="modal-card-head">
-      <p class="modal-card-title" id="upload-dialog-title">Upload a recording</p>
+      <h2 class="modal-card-title" id="upload-dialog-title" tabindex="-1">Upload a recording</h2>
       <button
         type="button"
         class="delete"
@@ -23,7 +29,7 @@
                   <p class="level-item has-text-weight-semibold">{{ item.fileName }}</p>
                 </div>
                 <div class="level-right">
-                  <p class="level-item is-size-7 has-text-grey">{{ item.progress }}%</p>
+                  <p class="level-item is-size-7 has-text-text-weak">{{ item.progress }}%</p>
                 </div>
               </div>
               <progress
@@ -33,11 +39,11 @@
                 [class.is-danger]="item.status === 'error'"
                 [value]="item.progress"
                 max="100"
+                [attr.aria-label]="'Upload progress for ' + item.fileName"
               >{{ item.progress }}%</progress>
             </div>
           }
         </section>
-        <footer class="modal-card-foot upload-dialog__footer"></footer>
       }
       @case ('done') {
         <section class="modal-card-body">
@@ -46,9 +52,9 @@
             They'll appear once conversion finishes.
           </div>
         </section>
-        <footer class="modal-card-foot upload-dialog__footer">
+        <footer class="modal-card-foot">
           <button type="button" class="button is-light" (click)="retryUpload()">Upload more</button>
-          <button type="button" class="button is-success" (click)="close()">Close</button>
+          <button type="button" class="button is-primary" (click)="close()">Close</button>
         </footer>
       }
       @case ('error') {
@@ -57,39 +63,43 @@
             The upload failed (file {{ currentIndex() }} of {{ total() }}). Please try again.
           </div>
         </section>
-        <footer class="modal-card-foot upload-dialog__footer">
-          <button type="button" class="button is-light" (click)="retryUpload()">Try again</button>
-          <button type="button" class="button is-danger" (click)="close()">Close</button>
+        <footer class="modal-card-foot">
+          <button type="button" class="button" (click)="close()">Close</button>
+          <button type="button" class="button is-primary" (click)="retryUpload()">Try again</button>
         </footer>
       }
       @default {
         <form [formGroup]="form" (ngSubmit)="submit()">
           <section class="modal-card-body">
             <div class="field">
-              <label class="label" for="upload-dialog-file">Video file(s)</label>
-              <div class="control">
-                <input
-                  id="upload-dialog-file"
-                  class="input"
-                  type="file"
-                  accept="video/*"
-                  multiple
-                  (change)="onFilesSelected($event)"
-                />
-              </div>
-              @if (files().length > 0) {
-                <ul class="help">
-                  @for (file of files(); track file.name) {
-                    <li>{{ file.name }}</li>
+              <p class="label">Video files</p>
+              <div class="file is-boxed is-fullwidth is-primary is-light">
+                <label class="file-label">
+                  <input
+                    id="upload-dialog-file"
+                    class="file-input"
+                    type="file"
+                    accept="video/*"
+                    multiple
+                    (change)="onFilesSelected($event)"
+                  />
+                  <span class="file-cta">
+              <span class="file-icon"><app-icon name="upload" /></span>
+              <span class="file-label">Choose video files…</span>
+            </span>
+                  @if (files().length > 0) {
+                    <span class="file-name">
+                      {{ files().length }} file{{ files().length === 1 ? '' : 's' }} selected
+                    </span>
                   }
-                </ul>
-              }
+                </label>
+              </div>
             </div>
 
             @if (singleFile()) {
               <div class="field">
                 <label class="label" for="upload-dialog-name">
-                  Name <span class="has-text-grey is-size-7">(optional)</span>
+                  Name <span class="has-text-text-weak is-size-7">(optional)</span>
                 </label>
                 <div class="control">
                   <input
@@ -107,10 +117,9 @@
             <div class="field">
               <label class="label" for="upload-dialog-date">
                 Recorded date for all videos
-                <span class="has-text-grey is-size-7">(optional)</span>
+                <span class="has-text-text-weak is-size-7">(optional)</span>
               </label>
-              <div class="field has-addons">
-                <div class="control is-expanded">
+              <div class="control">
                   <input
                     id="upload-dialog-date"
                     class="input"
@@ -119,31 +128,20 @@
                     [max]="today"
                     (change)="applyRecordedDateToAll()"
                   />
-                </div>
-                <div class="control">
-                  <button
-                    type="button"
-                    class="button is-light"
-                    [disabled]="files().length === 0"
-                    (click)="applyRecordedDateToAll()"
-                  >
-                    Apply to all
-                  </button>
-                </div>
-              </div>
-              <p class="help">Use this to set every selected video, or edit individual dates below.</p>
+        </div>
+              <p class="help">Sets every selected video. You can change single dates below.</p>
             </div>
 
             @if (fileRows().length > 0) {
-              <div class="field">
-                <label class="label">Recorded date per video</label>
-                <div class="box">
+              <fieldset class="field">
+                <legend class="label">Recorded date per video</legend>
+                <div class="box is-shadowless p-3">
                   @for (file of fileRows(); track file.id; let index = $index) {
-                    <div class="columns is-vcentered is-mobile">
-                      <div class="column">
+                    <div class="columns is-vcentered is-mobile is-multiline">
+                      <div class="column is-12-mobile file-date-row">
                         <p class="has-text-weight-semibold">{{ file.fileName }}</p>
                       </div>
-                      <div class="column is-narrow">
+                      <div class="column is-narrow is-12-mobile">
                         <input
                           class="input"
                           type="date"
@@ -157,7 +155,7 @@
                   }
                 </div>
                 <p class="help">Blank dates default to each file's last-modified date.</p>
-              </div>
+              </fieldset>
             }
 
             <div class="field">
@@ -178,7 +176,7 @@
             </div>
           </section>
 
-          <footer class="modal-card-foot upload-dialog__footer">
+          <footer class="modal-card-foot">
             <button type="button" class="button" (click)="close()">Cancel</button>
             <button
               type="submit"

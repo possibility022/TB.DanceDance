@@ -1,5 +1,7 @@
-<header class="block">
-  <h1 class="title">You've been invited</h1>
+<header class="page-header">
+  <div>
+    <h1 class="title">{{ heading() }}</h1>
+  </div>
 </header>
 
 @if (loading()) {
@@ -8,6 +10,7 @@
   <div class="notification is-warning is-light" role="alert">
     This invite link isn't recognized. Double-check the link you were given.
   </div>
+  <a class="button is-primary is-light" routerLink="/">Go to Dance Dance</a>
 } @else if (outcome() === 'redeemed' || outcome() === 'alreadyMember') {
   <div class="notification is-success is-light" role="status">
     @if (outcome() === 'alreadyMember') {
@@ -22,12 +25,13 @@
     <div class="notification is-warning is-light" role="alert">
       This invite link has already been used, expired, or been revoked.
     </div>
+    <a class="button is-primary is-light" routerLink="/">Go to Dance Dance</a>
   } @else if (!isAuthenticated()) {
-    <div class="notification is-light" role="alert">
+    <div class="notification is-light">
       <p class="block">
-        You've been invited to join <strong>{{ invite.targetName }}</strong>. Sign in to accept.
+        You've been invited to join <strong>{{ invite.targetName }}</strong>. Log in to accept.
       </p>
-      <button type="button" class="button is-primary" (click)="signIn()">Sign in to accept</button>
+      <button type="button" class="button is-primary" (click)="signIn()">Log in to accept</button>
     </div>
   } @else {
     @if (redeemFailed()) {

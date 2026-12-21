@@ -1,6 +1,8 @@
+<a class="skip-link button is-primary" href="#main-content" (click)="skipToMain($event, main)">Skip to main content</a>
+
 <app-navbar />
 
-<main [class.section]="!fullWidth()">
+<main #main id="main-content" tabindex="-1" [class.section]="!fullWidth()">
   <div [class.container]="!fullWidth()">
     <router-outlet
       #outlet="outlet"

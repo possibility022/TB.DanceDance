@@ -43,7 +43,7 @@ let nextId = 0;
       width: 100%;
       height: 1.75rem;
       margin: 0;
-      accent-color: var(--bulma-link);
+      accent-color: var(--app-accent);
     }
     input:focus-visible {
       border-radius: var(--bulma-radius);

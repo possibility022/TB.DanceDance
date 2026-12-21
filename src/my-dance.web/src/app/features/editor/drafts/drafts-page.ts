@@ -12,13 +12,26 @@ import { RouterLink } from '@angular/router';
 
 import { formatTime } from '../model/timeline';
 import { DraftStore, DraftSummary } from './draft-store';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 /** Edits stored in this browser. */
 @Component({
   selector: 'app-drafts-page',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './drafts-page.html',
+  styles: `
+    .drafts-page__list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .drafts-page__info {
+      flex: 1 1 16rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class DraftsPage {
   private readonly store = inject(DraftStore);

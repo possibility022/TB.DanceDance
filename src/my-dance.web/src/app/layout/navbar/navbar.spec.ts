@@ -42,6 +42,15 @@ describe('Navbar', () => {
     expect(component.isAuthenticated()).toBe(true);
   });
 
+  it('closes the open menu on Escape and returns focus to the burger', () => {
+    component.toggleMenu();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.menuOpen()).toBe(false);
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.navbar-burger'));
+  });
+
   it('toggles and closes the burger menu', () => {
     expect(component.menuOpen()).toBe(false);
     component.toggleMenu();

@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,6 +8,7 @@ import { AccessService } from '../../core/api/access.service';
 import { BlobUploadService } from '../../core/api/blob-upload.service';
 import { UploadService } from '../../core/api/upload.service';
 import { ProduceUploadUrlRequest, SharingWithType } from '../../core/api/api-models';
+import { Icon } from '../../shared/ui/icon/icon';
 
 interface UploadTarget {
   readonly key: string;
@@ -34,7 +36,7 @@ interface UploadItem {
 
 @Component({
   selector: 'app-upload',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './upload.html',
 })

@@ -11,13 +11,13 @@ const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (visible()) {
-      <div class="notification is-info is-light cookie-consent" role="region" aria-label="Cookie consent">
-        <div class="container is-flex is-align-items-center is-justify-content-space-between">
-          <p class="mr-4">
+      <div class="notification is-primary is-light cookie-consent" role="region" aria-label="Cookie consent">
+        <div class="cookie-consent__body">
+          <p>
             We use cookies to keep you signed in and remember your preferences. See our
             <a [href]="privacyUrl()" target="_blank" rel="noopener">privacy policy</a>.
           </p>
-          <button type="button" class="button is-info" (click)="accept()">Accept</button>
+          <button type="button" class="button is-primary" (click)="accept()">Accept</button>
         </div>
       </div>
     }
@@ -25,10 +25,32 @@ const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
   styles: `
     .cookie-consent {
       position: fixed;
-      inset: auto 0 0 0;
-      border-radius: 0;
-      margin: 0;
+      inset: auto 1rem 1rem 1rem;
+      max-width: 44rem;
+      margin: 0 auto;
+      border-radius: var(--bulma-radius-large);
+      box-shadow: var(--bulma-shadow);
       z-index: 30;
+    }
+    .cookie-consent__body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1rem;
+    }
+    .cookie-consent__body p {
+      flex: 1 1 14rem;
+    }
+    /* Short or narrow screens: a slim bar at the bottom that covers as little as possible. */
+    @media (max-height: 600px), (max-width: 768px) {
+      .cookie-consent {
+        inset: auto 0 0 0;
+        max-width: none;
+        border-radius: 0;
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+      }
     }
   `,
 })

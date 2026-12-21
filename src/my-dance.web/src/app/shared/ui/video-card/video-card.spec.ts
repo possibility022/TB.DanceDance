@@ -219,7 +219,8 @@ describe('VideoCard', () => {
 
   it('highlights the card when selected', async () => {
     const el = (await setup(CONVERTED, { selected: true })).nativeElement as HTMLElement;
-    expect(el.querySelector('.card')?.classList).toContain('has-background-link-light');
+    expect(el.querySelector('.card')?.classList).toContain('is-selected');
+    expect(el.querySelector('.card')?.getAttribute('aria-current')).toBe('true');
   });
 
   it('renders the badge when provided and omits it when empty', async () => {
