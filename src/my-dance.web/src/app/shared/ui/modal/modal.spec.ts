@@ -18,6 +18,17 @@ class Host {
   dismissed = 0;
 }
 
+@Component({
+  imports: [Modal],
+  template: `
+    <div class="modal is-active" [appModal]="true" appModalFocus="#field">
+      <h2 class="modal-card-title" tabindex="-1">Title</h2>
+      <input id="field" />
+    </div>
+  `,
+})
+class FocusHost {}
+
 function setup() {
   const fixture = TestBed.createComponent(Host);
   document.body.appendChild(fixture.nativeElement);
@@ -82,6 +93,15 @@ describe('Modal', () => {
     const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
     field.dispatchEvent(back);
     expect(back.defaultPrevented).toBe(true);
+  });
+
+  it('moves focus to the element named by appModalFocus instead of the title', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(FocusHost);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    vi.runAllTimers();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#field'));
   });
 
   it('stops the page behind from scrolling while open', () => {

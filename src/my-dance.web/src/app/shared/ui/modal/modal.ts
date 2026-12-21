@@ -3,7 +3,8 @@ import { DestroyRef, Directive, ElementRef, effect, inject, input, output } from
 
 /**
  * Dialog behaviour for a Bulma `.modal`: dialog semantics, Escape to close, focus moved into
- * the dialog when it opens (to its `.modal-card-title`, else the first control), kept inside it
+ * the dialog when it opens (to `appModalFocus` when given, else its `.modal-card-title`, else the
+ * first control), kept inside it
  * while it is open (Tab wraps round) and given back to where it was when it closes.
  */
 @Directive({
@@ -22,6 +23,8 @@ export class Modal {
 
   /** Whether the dialog is showing. */
   readonly open = input.required<boolean>({ alias: 'appModal' });
+  /** A selector for the element to focus when it opens, e.g. the field of a one-field form. */
+  readonly initialFocus = input<string | null>(null, { alias: 'appModalFocus' });
   /** Asked to close (Escape). */
   readonly dismiss = output<void>();
 
@@ -98,7 +101,9 @@ export class Modal {
     if (!this.open() || root.contains(this.doc.activeElement)) {
       return;
     }
+    const preferred = this.initialFocus();
     const target =
+      (preferred ? root.querySelector<HTMLElement>(preferred) : null) ??
       root.querySelector<HTMLElement>('.modal-card-title') ??
       root.querySelector<HTMLElement>('input, select, textarea, button');
     target?.focus();
