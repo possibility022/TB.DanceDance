@@ -12,6 +12,7 @@ import { CompetitionsService } from '../../core/api/competitions.service';
 import { CommentsService } from '../../core/api/comments.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { VideoInformation } from '../../core/api/api-models';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 const CONVERTED: VideoInformation = {
   videoId: 'vid1',
@@ -287,38 +288,38 @@ describe('VideoPlayer', () => {
       expect(deleteButton(fixture)).toBeNull();
     });
 
-    it('confirms, deletes, and navigates back to the library', () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+    it('confirms, deletes, and navigates back to the library', async () => {
       const deleteVideo = vi.fn(() => of(void 0));
       const { component } = createFixture({ deleteVideo });
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.deleteVideo();
+      await component.deleteVideo();
 
       expect(deleteVideo).toHaveBeenCalledWith('vid1');
       expect(navigate).toHaveBeenCalledWith(['/videos/my']);
       expect(component.deleting()).toBe(false);
     });
 
-    it('is a no-op when the confirmation is dismissed', () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(false);
+    it('is a no-op when the confirmation is dismissed', async () => {
       const deleteVideo = vi.fn(() => of(void 0));
       const { component } = createFixture({ deleteVideo });
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.deleteVideo();
+      await component.deleteVideo();
 
       expect(deleteVideo).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('clears the in-flight flag and stays on the page when the delete fails', () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+    it('clears the in-flight flag and stays on the page when the delete fails', async () => {
       const deleteVideo = vi.fn(() => throwError(() => new Error('boom')));
       const { component } = createFixture({ deleteVideo });
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.deleteVideo();
+      await component.deleteVideo();
 
       expect(deleteVideo).toHaveBeenCalledWith('vid1');
       expect(navigate).not.toHaveBeenCalled();

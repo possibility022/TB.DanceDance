@@ -29,6 +29,7 @@ import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { VideoList } from '../../shared/ui/video-list/video-list';
 import { PracticePlayer } from './practice-player/practice-player';
 import { DurationPipe } from '../../shared/format/duration.pipe';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 export type SidebarTab = 'comments' | 'recordings';
 
@@ -81,6 +82,7 @@ export class VideoPlayer {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
+  private readonly confirmService = inject(ConfirmService);
   private readonly viewport = inject(ViewportScroller);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -243,7 +245,7 @@ export class VideoPlayer {
       });
   }
 
-  deleteVideo(): void {
+  async deleteVideo(): Promise<void> {
     const video = this.info();
     const videoId = video?.videoId;
     if (!videoId || this.deleting()) {
@@ -251,10 +253,13 @@ export class VideoPlayer {
     }
 
     const name = video?.name || 'this recording';
-    const confirmed = this.doc.defaultView?.confirm(
-      `Delete “${name}”? This permanently removes the recording, its comments and any shared links.`,
-    );
-    if (!confirmed) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete recording?',
+      message: `Delete “${name}”? This permanently removes the recording, its comments and any shared links.`,
+      confirmLabel: 'Delete recording',
+      danger: true,
+    });
+    if (!confirmed || this.deleting()) {
       return;
     }
 

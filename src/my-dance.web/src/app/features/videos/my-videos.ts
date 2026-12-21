@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -10,6 +9,7 @@ import { VideoList } from '../../shared/ui/video-list/video-list';
 import { LongDatePipe } from '../../shared/format/long-date.pipe';
 import { ShareDialog } from '../sharing/share-dialog';
 import { TransferDialog } from '../transfers/transfer-dialog';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 const PAGE_SIZE = 20;
 const COMPETITIONS_PREVIEW_COUNT = 5;
@@ -24,7 +24,7 @@ export class MyVideos {
   private readonly videos = inject(VideosService);
   private readonly competitions = inject(CompetitionsService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly doc = inject(DOCUMENT);
+  private readonly confirmService = inject(ConfirmService);
 
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -130,17 +130,20 @@ export class MyVideos {
     this.transferOpen.set(false);
   }
 
-  onDelete(video: VideoInformation): void {
+  async onDelete(video: VideoInformation): Promise<void> {
     const videoId = video.videoId;
     if (!videoId || this.deletingId() === videoId) {
       return;
     }
 
     const name = video.name || 'this recording';
-    const confirmed = this.doc.defaultView?.confirm(
-      `Delete “${name}”? This permanently removes the recording, its comments and any shared links.`,
-    );
-    if (!confirmed) {
+    const confirmed = await this.confirmService.confirm({
+      title: 'Delete recording?',
+      message: `Delete “${name}”? This permanently removes the recording, its comments and any shared links.`,
+      confirmLabel: 'Delete recording',
+      danger: true,
+    });
+    if (!confirmed || this.deletingId() === videoId) {
       return;
     }
 

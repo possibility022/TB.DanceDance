@@ -8,6 +8,7 @@ import { CompetitionsService } from '../../core/api/competitions.service';
 import { SharingService } from '../../core/api/sharing.service';
 import { TransfersService } from '../../core/api/transfers.service';
 import { PagedResponseOfVideoInformation, VideoInformation } from '../../core/api/api-models';
+import { ConfirmService } from '../../shared/ui/confirm/confirm.service';
 
 async function setup(
   my?: Observable<PagedResponseOfVideoInformation>,
@@ -227,33 +228,36 @@ describe('MyVideos', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('confirms, deletes, and drops the item from the list', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       const deleteVideo = vi.fn(() => of(void 0));
       const { component } = await setupForDelete(deleteVideo);
+      const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-      component.onDelete({ videoId: 'v1', name: 'A' });
+      await component.onDelete({ videoId: 'v1', name: 'A' });
 
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmLabel: 'Delete recording', danger: true }),
+      );
       expect(deleteVideo).toHaveBeenCalledWith('v1');
       expect(component.items().map((v) => v.videoId)).toEqual(['v2']);
     });
 
     it('is a no-op when the confirmation is dismissed', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(false);
       const deleteVideo = vi.fn(() => of(void 0));
       const { component } = await setupForDelete(deleteVideo);
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
 
-      component.onDelete({ videoId: 'v1', name: 'A' });
+      await component.onDelete({ videoId: 'v1', name: 'A' });
 
       expect(deleteVideo).not.toHaveBeenCalled();
       expect(component.items().map((v) => v.videoId)).toEqual(['v1', 'v2']);
     });
 
     it('keeps the item when the delete request fails', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       const deleteVideo = vi.fn(() => throwError(() => new Error('boom')));
       const { component } = await setupForDelete(deleteVideo);
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-      component.onDelete({ videoId: 'v1', name: 'A' });
+      await component.onDelete({ videoId: 'v1', name: 'A' });
 
       expect(deleteVideo).toHaveBeenCalledWith('v1');
       expect(component.items().map((v) => v.videoId)).toEqual(['v1', 'v2']);
