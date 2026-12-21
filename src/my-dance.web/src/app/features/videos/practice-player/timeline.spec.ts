@@ -276,6 +276,41 @@ describe('Timeline', () => {
     });
   });
 
+  describe('a drag on the empty track while not selecting', () => {
+    beforeEach(() => set('selecting', false));
+
+    it('moves the position and chooses no part', () => {
+      pointer(track(), 'pointerdown', 100);
+      pointer(timeline(), 'pointermove', 150);
+      pointer(timeline(), 'pointermove', 170);
+      pointer(timeline(), 'pointerup', 170);
+      expect(rangeChange).not.toHaveBeenCalled();
+      expect(seek).toHaveBeenLastCalledWith(17);
+    });
+
+    it('tells the player the position is being scrubbed, like the thumb', () => {
+      const start = vi.fn();
+      const end = vi.fn();
+      fixture.componentInstance.scrubStart.subscribe(start);
+      fixture.componentInstance.scrubEnd.subscribe(end);
+      pointer(track(), 'pointerdown', 100);
+      pointer(timeline(), 'pointermove', 150);
+      pointer(timeline(), 'pointerup', 150);
+      expect(start).toHaveBeenCalledOnce();
+      expect(end).toHaveBeenCalledOnce();
+    });
+
+    it('still takes a tap as a seek, and the handles still move the part', () => {
+      pointer(track(), 'pointerdown', 100);
+      pointer(track(), 'pointerup', 100);
+      expect(seek).toHaveBeenLastCalledWith(10);
+      pointer(handle('Loop start'), 'pointerdown', 40);
+      pointer(timeline(), 'pointermove', 60);
+      pointer(timeline(), 'pointerup', 60);
+      expect(lastChange().range).toEqual({ start: 6, end: 8 });
+    });
+  });
+
   describe('a drag on the empty track', () => {
     it('chooses a part from where it went down to where it is', () => {
       pointer(track(), 'pointerdown', 100);

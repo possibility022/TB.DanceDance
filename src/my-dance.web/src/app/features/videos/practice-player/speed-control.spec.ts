@@ -27,29 +27,6 @@ describe('SpeedControl', () => {
     expect(el.querySelector(`#${el.getAttribute('aria-labelledby')}`)?.textContent).toBe('Speed');
   });
 
-  it('shows the speed in an output', () => {
-    expect(el.querySelector('output')?.textContent?.trim()).toBe('1x');
-    rate(0.75);
-    expect(el.querySelector('output')?.textContent?.trim()).toBe('0.75x');
-  });
-
-  it('steps by 0.05 with Slower and Faster', () => {
-    button('Slower').click();
-    expect(changed).toHaveBeenLastCalledWith(0.95);
-    button('Faster').click();
-    expect(changed).toHaveBeenLastCalledWith(1.05);
-  });
-
-  it('is unavailable at the limits and says nothing there', () => {
-    rate(0.25);
-    expect(button('Slower').getAttribute('aria-disabled')).toBe('true');
-    button('Slower').click();
-    rate(2);
-    expect(button('Faster').getAttribute('aria-disabled')).toBe('true');
-    button('Faster').click();
-    expect(changed).not.toHaveBeenCalled();
-  });
-
   it('offers the common speeds and marks the current one', () => {
     const presets = [...el.querySelectorAll<HTMLElement>('.presets button')];
     expect(presets.map((b) => b.textContent?.trim())).toEqual([
@@ -78,18 +55,22 @@ describe('SpeedControl', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
+  it('shows a speed between the presets by its value, and nothing for a preset', () => {
+    expect(el.querySelector('output')).toBeNull();
+    rate(0.85);
+    expect(el.querySelector('output.custom')?.textContent?.trim()).toBe('0.85x');
+    rate(1.5);
+    expect(el.querySelector('output')).toBeNull();
+  });
+
+  it('has no stepper and no reset: the presets are the whole control', () => {
+    expect(button('Slower')).toBeUndefined();
+    expect(button('Faster')).toBeUndefined();
+    expect(button('Reset speed')).toBeUndefined();
+  });
+
   it('marks no preset for a speed between them', () => {
     rate(1.2);
     expect(el.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
-  });
-
-  it('resets to normal, only when it is not normal', () => {
-    button('Reset speed').click();
-    expect(changed).not.toHaveBeenCalled();
-    expect(button('Reset speed').getAttribute('aria-disabled')).toBe('true');
-    rate(1.5);
-    expect(button('Reset speed').hasAttribute('aria-disabled')).toBe(false);
-    button('Reset speed').click();
-    expect(changed).toHaveBeenCalledWith(1);
   });
 });

@@ -179,9 +179,11 @@
 
 .options {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-  padding: 0 0.5rem;
+  gap: 0.5rem;
+  margin: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bulma-border-weak);
+  border-radius: var(--bulma-radius);
 }
 
 .options:focus {
@@ -192,35 +194,56 @@
   display: none;
 }
 
-/* The whole player, controls included, fills the screen. */
+/* The whole player fills the screen: the picture takes all of it and the controls lie over its foot. */
 :host(:fullscreen) {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
+  position: relative;
+  height: 100%;
+  background: #000;
 }
 
 :host(:fullscreen) .stage {
-  display: flex;
-  flex: 1;
-  min-height: 0;
+  height: 100%;
   background: #000;
 }
 
 :host(:fullscreen) .video {
+  background: #000;
   max-height: none;
   height: 100%;
   object-fit: contain;
 }
 
-:host(:fullscreen) .options {
-  padding-bottom: 0.5rem;
+:host(:fullscreen) .dock {
+  position: absolute;
+  inset: auto 0 0;
+  opacity: 0.94;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s;
 }
 
-@media (max-width: 479px) {
-  .transport {
-    flex: 1 0 100%;
-    justify-content: center;
-  }
+/* Gone for a screen reader and the Tab key too, once it has faded. */
+:host(:fullscreen.is-idle) .dock {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s 0.2s;
+}
+
+:host(:fullscreen.is-idle) .video {
+  cursor: none;
+}
+
+/* The buttons are spread evenly over the width; the clock and the extras share the row below. */
+.transport {
+  flex: 1 0 100%;
+  justify-content: space-evenly;
+}
+
+.extras {
+  margin-left: auto;
 }
 
 /* Room for the handles of the timeline, which hang out of it by their width. */

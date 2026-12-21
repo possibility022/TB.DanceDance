@@ -59,6 +59,11 @@ describe('PracticePlayer', () => {
     render();
     return event;
   };
+  /** The panel nudges by a tenth; a second is what the player can do, for the keys. */
+  const nudgeBy = (part: 'start' | 'end', seconds: number) => {
+    fixture.componentInstance.nudgeLoop(part, seconds);
+    render();
+  };
   const timeUpdate = (time: number) => {
     video.currentTime = time;
     video.dispatchEvent(new Event('timeupdate'));
@@ -95,7 +100,9 @@ describe('PracticePlayer', () => {
       click(parseInt(pauseText(), 10) < seconds ? 'Longer pause' : 'Shorter pause');
     }
   };
-  const speedText = () => el.querySelector('app-speed-control output')!.textContent!.trim();
+  /** The preset that is pressed; empty for a speed between the presets. */
+  const speedText = () =>
+    el.querySelector('app-speed-control [aria-pressed="true"]')?.textContent?.trim() ?? '';
   const thumb = () => el.querySelector<HTMLElement>('[role="slider"][aria-label="Position"]')!;
   /** jsdom cannot capture a pointer either. */
   let capture: ReturnType<typeof vi.fn>;
@@ -160,11 +167,8 @@ describe('PracticePlayer', () => {
       expect(video.currentTime).toBe(7.5);
     });
 
-    it('draws no band for a loop on the whole recording, so taps reach the track', () => {
-      click('Options');
-      el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
-      render();
-      expect(fixture.componentInstance.loopEnabled()).toBe(true);
+    it('draws no band when no part is chosen, so taps reach the track', () => {
+      expect(fixture.componentInstance.loopEnabled()).toBe(false);
       expect(el.querySelector('.loop-part')).toBeNull();
       mockTrack();
       const track = el.querySelector<HTMLElement>('.track')!;
@@ -173,7 +177,8 @@ describe('PracticePlayer', () => {
       expect(video.currentTime).toBe(15);
     });
 
-    it('chooses a part by dragging on the empty track, and clears it again', () => {
+    it('chooses a part by dragging on the empty track, with the options open, and clears it', () => {
+      click('Select part');
       mockTrack();
       const track = el.querySelector<HTMLElement>('.track')!;
       pointer(track, 'pointerdown', 120);
@@ -187,6 +192,17 @@ describe('PracticePlayer', () => {
       expect(fixture.componentInstance.rangeChosen()).toBe(false);
       expect(fixture.componentInstance.loopRange()).toEqual({ start: 0, end: 20 });
       expect(el.querySelector('.loop-part')).toBeNull();
+    });
+
+    it('moves the position, and chooses no part, by dragging on the empty track with the options closed', () => {
+      mockTrack();
+      const track = el.querySelector<HTMLElement>('.track')!;
+      pointer(track, 'pointerdown', 120);
+      pointer(track, 'pointermove', 40);
+      pointer(track, 'pointerup', 40);
+      expect(fixture.componentInstance.rangeChosen()).toBe(false);
+      expect(fixture.componentInstance.loopEnabled()).toBe(false);
+      expect(video.currentTime).toBe(4);
     });
 
     it('seeks with the thumb', () => {
@@ -208,12 +224,12 @@ describe('PracticePlayer', () => {
   });
 
   describe('steps', () => {
-    it('pauses and goes one frame forward and back', () => {
+    it('pauses and goes one frame forward and back with the arrows', () => {
       void video.play();
-      click('One frame forward');
+      press('ArrowRight');
       expect(media.pause).toHaveBeenCalled();
       expect(video.currentTime).toBeCloseTo(1.5 / 30);
-      click('One frame back');
+      press('ArrowLeft');
       expect(video.currentTime).toBeCloseTo(0.5 / 30);
     });
 
@@ -272,21 +288,12 @@ describe('PracticePlayer', () => {
   });
 
   describe('speed', () => {
-    beforeEach(() => click('Options'));
+    beforeEach(() => click('Select part'));
 
     it('starts at normal speed and keeps the pitch', () => {
       expect(speedText()).toBe('1x');
       expect(video.playbackRate).toBe(1);
       expect(video.preservesPitch).toBe(true);
-    });
-
-    it('goes slower and faster in small steps', () => {
-      click('Slower');
-      expect(video.playbackRate).toBe(0.95);
-      click('Faster');
-      click('Faster');
-      expect(video.playbackRate).toBe(1.05);
-      expect(speedText()).toBe('1.05x');
     });
 
     it('takes one of the common speeds', () => {
@@ -295,11 +302,11 @@ describe('PracticePlayer', () => {
       expect(video.defaultPlaybackRate).toBe(0.5);
     });
 
-    it('goes back to normal speed', () => {
-      click('Slower');
-      click('Reset speed');
-      expect(video.playbackRate).toBe(1);
-      expect(button('Reset speed').getAttribute('aria-disabled')).toBe('true');
+    it('goes slower and faster with the keys, to the limits', () => {
+      for (let i = 0; i < 40; i++) press('+');
+      expect(video.playbackRate).toBe(2);
+      for (let i = 0; i < 60; i++) press('-');
+      expect(video.playbackRate).toBe(0.25);
     });
 
     it('changes with the keys and says so', () => {
@@ -311,14 +318,8 @@ describe('PracticePlayer', () => {
       expect(video.playbackRate).toBe(1);
     });
 
-    it('stays between the limits', () => {
-      for (let i = 0; i < 40; i++) press('+');
-      expect(video.playbackRate).toBe(2);
-      expect(button('Faster').getAttribute('aria-disabled')).toBe('true');
-    });
-
     it('is normal again when the next recording opens', () => {
-      click('Slower');
+      click('Speed 0.5x');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
       render();
       video.dispatchEvent(new Event('loadedmetadata'));
@@ -335,19 +336,37 @@ describe('PracticePlayer', () => {
   });
 
   describe('loop', () => {
-    beforeEach(() => click('Options'));
-    const switchBox = () => el.querySelector<HTMLInputElement>('input[role="switch"]')!;
     const play = () => {
       void video.play();
       render();
     };
+    const readouts = () => [
+      el.querySelector('output[id$="-start"]')!.textContent,
+      el.querySelector('output[id$="-end"]')!.textContent,
+    ];
 
-    it('is off at first and covers the whole recording', () => {
-      expect(String(switchBox().checked)).toBe('false');
-      expect(switchBox().checked).toBe(false);
+    it('has no part at first', () => {
       expect(el.querySelector('.loop-part')).toBeNull();
-      expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:00.00');
-      expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:20.00');
+      expect(el.querySelector('input[role="switch"]')).toBeNull();
+    });
+
+    it('takes a part when the options open: 5 s before the position to 10 s after it', () => {
+      timeUpdate(8);
+      click('Select part');
+      expect(readouts()).toEqual(['0:03.00', '0:18.00']);
+      const part = el.querySelector<HTMLElement>('.loop-part')!;
+      expect(part.style.left).toBe('15%');
+      expect(part.style.width).toBe('75%');
+    });
+
+    it('keeps the length of that part at the start and at the end of the recording', () => {
+      click('Select part');
+      expect(readouts()).toEqual(['0:00.00', '0:15.00']);
+      click('Select part');
+      press('l');
+      timeUpdate(19);
+      click('Select part');
+      expect(readouts()).toEqual(['0:05.00', '0:20.00']);
     });
 
     it('goes back to the start of the part at its end', () => {
@@ -355,8 +374,6 @@ describe('PracticePlayer', () => {
       press('[');
       timeUpdate(8);
       press(']');
-      expect(String(switchBox().checked)).toBe('true');
-      expect(switchBox().checked).toBe(true);
       play();
       timeUpdate(6);
       expect(video.currentTime).toBe(6);
@@ -385,31 +402,33 @@ describe('PracticePlayer', () => {
       expect(video.currentTime).toBe(15);
     });
 
-    it('leaves playback alone when it is turned off', () => {
+    it('is let go of with L: playback is left alone and the part is gone', () => {
       timeUpdate(4);
       press('[');
+      expect(el.querySelector('.loop-part')).not.toBeNull();
       press('l');
-      expect(String(switchBox().checked)).toBe('false');
-      expect(el.querySelector('[aria-live="polite"]')?.textContent).toContain('Loop off');
+      expect(el.querySelector('.loop-part')).toBeNull();
+      expect(el.querySelector('[aria-live="polite"]')?.textContent).toContain('Loop cleared');
       play();
       timeUpdate(19.99);
       expect(video.currentTime).toBe(19.99);
     });
 
-    it('turns on and off with the switch', () => {
-      switchBox().click();
-      render();
-      expect(String(switchBox().checked)).toBe('true');
-      switchBox().click();
-      render();
-      expect(String(switchBox().checked)).toBe('false');
+    it('is taken with L from the position, and let go of with L again', () => {
+      timeUpdate(8);
+      press('l');
+      expect(el.querySelector('[aria-live="polite"]')?.textContent).toContain('Loop on');
+      const part = el.querySelector<HTMLElement>('.loop-part')!;
+      expect([part.style.left, part.style.width]).toEqual(['15%', '75%']);
+      press('l');
+      expect(el.querySelector('.loop-part')).toBeNull();
     });
 
-    it('is off again for the next recording', () => {
+    it('is gone again for the next recording', () => {
       press('l');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
       render();
-      expect(String(switchBox().checked)).toBe('false');
+      expect(el.querySelector('.loop-part')).toBeNull();
     });
 
     describe('with a pause between repeats', () => {
@@ -628,7 +647,7 @@ describe('PracticePlayer', () => {
       press('[');
       timeUpdate(8);
       press(']');
-      click('Loop start +1 s');
+      nudgeBy('start', 1);
       expect(live()).toBe('Loop on. From 0:05.00 to 0:08.00');
       click('Longer pause');
       expect(live()).toBe('Pause 1 s between repeats');
@@ -667,22 +686,22 @@ describe('PracticePlayer', () => {
     const panel = () => el.querySelector<HTMLElement>('section.options')!;
 
     it('moves into the panel when the options open', () => {
-      click('Options');
+      click('Select part');
       expect(document.activeElement).toBe(panel());
     });
 
     it('goes back to the Options button when the options close with the focus inside', () => {
-      click('Options');
+      click('Select part');
       el.querySelector<HTMLButtonElement>('button[aria-label="Longer pause"]')!.focus();
       expect(panel().contains(document.activeElement)).toBe(true);
-      click('Options');
-      expect(document.activeElement).toBe(button('Options'));
+      click('Select part');
+      expect(document.activeElement).toBe(button('Select part'));
     });
 
     it('leaves the focus alone when the options close with it elsewhere', () => {
-      click('Options');
+      click('Select part');
       button('Play').focus();
-      click('Options');
+      click('Select part');
       expect(document.activeElement).toBe(button('Play'));
     });
   });
@@ -711,7 +730,7 @@ describe('PracticePlayer', () => {
     it('keeps unavailable controls focusable until the recording has loaded', () => {
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob3'));
       render();
-      const back = button('One frame back');
+      const back = button('Back 5 seconds');
       expect(back.getAttribute('aria-disabled')).toBe('true');
       expect(back.disabled).toBe(false);
     });
@@ -741,7 +760,7 @@ describe('PracticePlayer', () => {
     const handle = (part: 'Loop start' | 'Loop end') =>
       el.querySelector<HTMLElement>(`[role="slider"][aria-label="${part}"]`)!;
     const live = () => el.querySelector('[aria-live="polite"]')?.textContent;
-    const optionsOpen = () => button('Options').getAttribute('aria-expanded') === 'true';
+    const optionsOpen = () => button('Select part').getAttribute('aria-expanded') === 'true';
 
     /** A new player for a recording, as the page opens one. The one from the outer setup goes. */
     const openPlayer = (videoId: string | null, src = SRC) => {
@@ -768,11 +787,10 @@ describe('PracticePlayer', () => {
         openPlayer('v1');
       });
 
-      it('applies the part, the loop switch and the pause, but not speed or sound', () => {
+      it('applies the part and the pause, but not speed or sound', () => {
         expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
         expect(fixture.componentInstance.loopEnabled()).toBe(true);
         expect(fixture.componentInstance.loopPause()).toBe(2);
-        expect(el.querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(true);
         expect(pauseText()).toBe('2 s');
         expect(fixture.componentInstance.rate()).toBe(1);
         expect(fixture.componentInstance.muted()).toBe(false);
@@ -792,11 +810,11 @@ describe('PracticePlayer', () => {
         expect(video.currentTime).toBe(4);
       });
 
-      it('shows no part when the loop was saved as off', () => {
+      it('repeats a part that was saved with the loop off: a chosen part always repeats', () => {
         seed('off', { ...SAVED, enabled: false });
         openPlayer('off');
-        expect(band()).toBeNull();
-        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(band()).not.toBeNull();
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
         expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
       });
 
@@ -817,7 +835,7 @@ describe('PracticePlayer', () => {
       beforeEach(() => {
         seed('v1');
         openPlayer('v1');
-        click('Options');
+        click('Select part');
       });
 
       it('applies the saved speed and sound', () => {
@@ -830,27 +848,27 @@ describe('PracticePlayer', () => {
       });
 
       it('keeps them when the options are closed again', () => {
-        click('Options');
+        click('Select part');
         expect(video.playbackRate).toBe(0.5);
         expect(video.muted).toBe(true);
       });
 
       it('does not write to the store just by opening', () => {
         const save = vi.spyOn(store(), 'save');
-        click('Options');
-        click('Options');
+        click('Select part');
+        click('Select part');
         expect(save).not.toHaveBeenCalled();
       });
 
       it('applies the saved settings only the first time the options open', () => {
-        click('Options');
+        click('Select part');
         click('Sound on');
-        click('Options');
+        click('Select part');
         expect(video.muted).toBe(false);
         expect(fixture.componentInstance.rate()).toBe(0.5);
         store().forget('v1');
-        click('Options');
-        click('Options');
+        click('Select part');
+        click('Select part');
         expect(video.muted).toBe(false);
       });
 
@@ -858,7 +876,7 @@ describe('PracticePlayer', () => {
         seed('v1', { ...SAVED, muted: false });
         openPlayer('v1');
         click('Sound off');
-        click('Options');
+        click('Select part');
         expect(video.muted).toBe(true);
         expect(button('Sound on')).toBeTruthy();
       });
@@ -870,16 +888,24 @@ describe('PracticePlayer', () => {
         render();
         video.dispatchEvent(new Event('loadedmetadata'));
         render();
-        click('Options');
+        click('Select part');
         expect(fixture.componentInstance.rate()).toBe(0.5);
       });
 
-      it('does nothing for a recording without saved settings', () => {
+      it('takes 5 s before the position to 10 s after it for a recording without settings', () => {
         openPlayer('fresh');
-        click('Options');
+        timeUpdate(8);
+        click('Select part');
         expect(video.playbackRate).toBe(1);
         expect(video.muted).toBe(false);
-        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 3, end: 18 });
+        expect(store().get('fresh')?.range).toEqual({ start: 3, end: 18 });
+      });
+
+      it('takes the saved part, not a new one, for a recording with settings', () => {
+        timeUpdate(8);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 4, end: 8 });
       });
 
       it('applies the speed and sound once the recording has loaded, when it opened first', () => {
@@ -887,7 +913,7 @@ describe('PracticePlayer', () => {
         fixture.componentRef.setInput('videoId', 'late');
         fixture.componentRef.setInput('src', SRC.replace('blob1', 'late'));
         render();
-        click('Options');
+        click('Select part');
         expect(fixture.componentInstance.rate()).toBe(0.5);
         expect(fixture.componentInstance.muted()).toBe(true);
         // The metadata comes after: the signals win over the new <video> defaults.
@@ -917,37 +943,36 @@ describe('PracticePlayer', () => {
     describe('saving', () => {
       it('writes again when another tab dropped what this one saved', () => {
         openPlayer('plain');
-        click('Options');
-        click('Slower');
+        click('Select part');
+        press('-');
         expect(store().get('plain')?.rate).toBe(0.95);
         store().forget('plain');
-        click('Faster');
-        click('Slower');
+        press('+');
+        press('-');
         expect(store().get('plain')?.rate).toBe(0.95);
       });
 
-      it('saves no range when only the switch, the pause or the speed changed', () => {
+      it('saves the part the options took, and keeps it when the pause or the speed changes', () => {
         openPlayer('plain');
-        click('Options');
-        el.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
-        render();
+        click('Select part');
         expect(store().get('plain')).toEqual(
-          expect.objectContaining({ range: null, enabled: true }),
+          expect.objectContaining({ range: { start: 0, end: 15 }, enabled: true }),
         );
-        click('Slower');
-        expect(store().get('plain')?.range).toBeNull();
+        press('-');
+        click('Longer pause');
+        expect(store().get('plain')?.range).toEqual({ start: 0, end: 15 });
       });
 
       it('saves the range once a part is chosen, and keeps a remembered one', () => {
         openPlayer('plain');
-        click('Options');
+        click('Select part');
         timeUpdate(5);
         press(']');
         expect(store().get('plain')?.range).toEqual({ start: 0, end: 5 });
         seed('kept', { ...SAVED, enabled: false });
         openPlayer('kept');
-        click('Options');
-        click('Slower');
+        click('Select part');
+        press('-');
         expect(store().get('kept')?.range).toEqual({ start: 4, end: 8 });
       });
 
@@ -968,7 +993,7 @@ describe('PracticePlayer', () => {
 
       it('saves the sound, the speed and the loop of this recording while the options are open', () => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         click('Sound off');
         press('-');
         press('-');
@@ -977,27 +1002,24 @@ describe('PracticePlayer', () => {
         press('[');
         expect(store().get('v1')).toMatchObject({
           enabled: true,
-          range: { start: 3, end: 20 },
+          range: { start: 3, end: 15 },
         });
         press('l');
         expect(store().get('v1')?.enabled).toBe(false);
+        expect(store().get('v1')?.range).toBeNull();
       });
 
-      it('saves the pause and the switch from the panel', () => {
+      it('saves the pause from the panel', () => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         setPause(5);
         render();
         expect(store().get('v1')?.pauseSeconds).toBe(5);
-        const box = el.querySelector<HTMLInputElement>('input[role="switch"]')!;
-        box.click();
-        render();
-        expect(store().get('v1')?.enabled).toBe(true);
       });
 
       it('saves a speed taken from the list', () => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         click('Speed 0.75x');
         render();
         expect(store().get('v1')?.rate).toBe(0.75);
@@ -1005,7 +1027,7 @@ describe('PracticePlayer', () => {
 
       it('saves nothing for another recording', () => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         click('Sound off');
         expect(store().get('v1')).not.toBeNull();
         expect(store().get('v2')).toBeNull();
@@ -1013,7 +1035,7 @@ describe('PracticePlayer', () => {
 
       it('saves nothing without a recording id', () => {
         openPlayer(null);
-        click('Options');
+        click('Select part');
         click('Sound off');
         press('-');
         expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
@@ -1021,9 +1043,9 @@ describe('PracticePlayer', () => {
 
       it('stops saving when the options are closed again', () => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         click('Sound off');
-        click('Options');
+        click('Select part');
         click('Sound on');
         expect(video.muted).toBe(false);
         expect(store().get('v1')?.muted).toBe(true);
@@ -1032,7 +1054,7 @@ describe('PracticePlayer', () => {
       it('writes only real changes', () => {
         seed('v1');
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         const save = vi.spyOn(store(), 'save');
         press('r');
         press('r');
@@ -1049,14 +1071,14 @@ describe('PracticePlayer', () => {
 
       it('brings a saved sound and speed back when the options open again', () => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         click('Sound off');
         press('-');
         // A new visit: closed, normal speed and sound; the options bring them back.
         openPlayer('v1');
         expect(video.muted).toBe(false);
         expect(video.playbackRate).toBe(1);
-        click('Options');
+        click('Select part');
         expect(video.muted).toBe(true);
         expect(video.playbackRate).toBe(0.95);
       });
@@ -1073,7 +1095,7 @@ describe('PracticePlayer', () => {
           muted: false,
         });
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         expect(video.playbackRate).toBe(0.5);
 
         fixture.componentRef.setInput('videoId', 'v2');
@@ -1085,9 +1107,9 @@ describe('PracticePlayer', () => {
         expect(video.playbackRate).toBe(1);
         expect(video.muted).toBe(false);
         expect(fixture.componentInstance.loopRange()).toEqual({ start: 10, end: 12 });
-        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(fixture.componentInstance.loopEnabled()).toBe(true);
         expect(fixture.componentInstance.loopPause()).toBe(0);
-        click('Options');
+        click('Select part');
         expect(video.playbackRate).toBe(1.5);
         expect(video.muted).toBe(false);
       });
@@ -1101,23 +1123,28 @@ describe('PracticePlayer', () => {
         expect(fixture.componentInstance.loopEnabled()).toBe(false);
         expect(fixture.componentInstance.loopRange()).toEqual({ start: 0, end: 0 });
         expect(fixture.componentInstance.loopPause()).toBe(0);
-        click('Options');
+        click('Select part');
         expect(fixture.componentInstance.rate()).toBe(1);
       });
 
       it('does not write the old settings under the new id', () => {
         seed('v1');
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         fixture.componentRef.setInput('videoId', 'v2');
         fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
         render();
         expect(store().get('v2')).toBeNull();
         video.dispatchEvent(new Event('loadedmetadata'));
         render();
-        click('Options');
+        click('Select part');
         click('Sound off');
-        expect(store().get('v2')).toMatchObject({ muted: true, rate: 1, enabled: false });
+        expect(store().get('v2')).toMatchObject({
+          muted: true,
+          rate: 1,
+          enabled: true,
+          range: { start: 0, end: 15 },
+        });
         expect(store().get('v1')).toEqual(SAVED);
       });
     });
@@ -1126,8 +1153,8 @@ describe('PracticePlayer', () => {
       it('moves the edge, shows the frame and saves', () => {
         seed('v1');
         openPlayer('v1');
-        click('Options');
-        click('Loop start +1 s');
+        click('Select part');
+        nudgeBy('start', 1);
         expect(fixture.componentInstance.loopRange().start).toBe(5);
         expect(video.currentTime).toBe(5);
         expect(store().get('v1')?.range?.start).toBe(5);
@@ -1140,10 +1167,9 @@ describe('PracticePlayer', () => {
       it('plays on with damaged data', () => {
         localStorage.setItem(STORAGE_KEY, '{{{ not json');
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         click('Sound off');
         press('-');
-        press('l');
         expect(video.muted).toBe(true);
         expect(video.playbackRate).toBe(0.95);
         expect(fixture.componentInstance.loopEnabled()).toBe(true);
@@ -1158,7 +1184,7 @@ describe('PracticePlayer', () => {
         });
         openPlayer('v1');
         expect(() => {
-          click('Options');
+          click('Select part');
           click('Sound off');
           press('-');
           timeUpdate(5);
@@ -1173,9 +1199,9 @@ describe('PracticePlayer', () => {
       it('ignores an entry that is not a loop', () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ v1: { start: 'a' }, v2: 7 }));
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         expect(fixture.componentInstance.rate()).toBe(1);
-        expect(fixture.componentInstance.loopEnabled()).toBe(false);
+        expect(fixture.componentInstance.loopRange()).toEqual({ start: 0, end: 15 });
       });
     });
 
@@ -1183,27 +1209,27 @@ describe('PracticePlayer', () => {
       beforeEach(() => openPlayer('v1'));
 
       it('says it opens the panel, and whether it is open', () => {
-        const options = button('Options');
+        const options = button('Select part');
         expect(options.getAttribute('aria-controls')).toBe(section().id);
         expect(section().id).toBeTruthy();
         expect(options.getAttribute('aria-expanded')).toBe('false');
         expect(options.hasAttribute('aria-pressed')).toBe(false);
-        click('Options');
-        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+        click('Select part');
+        expect(button('Select part').getAttribute('aria-expanded')).toBe('true');
       });
 
       it('hides and shows the panel', () => {
         expect(section().hidden).toBe(true);
-        click('Options');
+        click('Select part');
         expect(section().hidden).toBe(false);
-        click('Options');
+        click('Select part');
         expect(section().hidden).toBe(true);
       });
 
       it('says so for screen readers', () => {
-        click('Options');
+        click('Select part');
         expect(live()).toBe('Options open');
-        click('Options');
+        click('Select part');
         expect(live()).toBe('Options closed');
       });
 
@@ -1224,8 +1250,12 @@ describe('PracticePlayer', () => {
           const names = [...main().querySelectorAll('button')].map(
             (b) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '',
           );
-          expect(names.filter((n) => /loop|slower|faster|speed|reset/i.test(n))).toEqual([]);
-          click('Options');
+          expect(
+            names.filter(
+              (n) => n !== 'Back to start of loop' && /loop|slower|faster|speed|reset/i.test(n),
+            ),
+          ).toEqual([]);
+          click('Select part');
         }
       });
 
@@ -1235,7 +1265,7 @@ describe('PracticePlayer', () => {
       });
 
       it('starts closed again for the next recording', () => {
-        click('Options');
+        click('Select part');
         fixture.componentRef.setInput('videoId', 'v2');
         fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
         render();
@@ -1274,10 +1304,9 @@ describe('PracticePlayer', () => {
         expect(end.style.left).toBe('40%');
       });
 
-      it('shows no handles without a loop', () => {
-        seed('off', { ...SAVED, enabled: false });
-        openPlayer('off');
-        click('Options');
+      it('shows no handles once the loop is cleared', () => {
+        click('Select part');
+        click('Clear loop');
         expect(band()).toBeNull();
         expect(el.querySelectorAll('[role="slider"][aria-label^="Loop"]')).toHaveLength(0);
       });
@@ -1287,7 +1316,7 @@ describe('PracticePlayer', () => {
       beforeEach(() => {
         seed('v1');
         openPlayer('v1');
-        click('Options');
+        click('Select part');
       });
 
       it('stops playback when the end is moved, so the loop does not restart', () => {
@@ -1428,7 +1457,7 @@ describe('PracticePlayer', () => {
       beforeEach(() => {
         seed('v1');
         openPlayer('v1');
-        click('Options');
+        click('Select part');
         mockTrack();
       });
       const range = () => fixture.componentInstance.loopRange();
@@ -1643,7 +1672,7 @@ describe('PracticePlayer', () => {
     const live = () => el.querySelector('[aria-live="polite"]')?.textContent;
     const unavailable = (name: string) => button(name).getAttribute('aria-disabled') === 'true';
     const clearButton = () =>
-      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Clear loop');
+      el.querySelector<HTMLButtonElement>('button[aria-label="Clear loop"]') ?? undefined;
     const openPlayer = (videoId: string | null, saved?: SavedSettings) => {
       fixture.destroy();
       if (saved && videoId) store().save(videoId, saved);
@@ -1688,13 +1717,7 @@ describe('PracticePlayer', () => {
       });
 
       it('makes the steps unavailable, though they can still be focused', () => {
-        for (const name of [
-          'Back 5 seconds',
-          'Back to start',
-          'One frame back',
-          'One frame forward',
-          'Forward 5 seconds',
-        ]) {
+        for (const name of ['Back 5 seconds', 'Back to start', 'Forward 5 seconds']) {
           expect(unavailable(name), name).toBe(true);
           expect(button(name).disabled, name).toBe(false);
         }
@@ -1703,7 +1726,6 @@ describe('PracticePlayer', () => {
       it('does not step or seek', () => {
         click('Forward 5 seconds');
         click('Back 5 seconds');
-        click('One frame forward');
         press('ArrowRight');
         press('End');
         expect(video.currentTime).toBe(0);
@@ -1715,13 +1737,13 @@ describe('PracticePlayer', () => {
         press('[');
         press(']');
         expect(state().loopEnabled()).toBe(false);
-        click('Options');
+        click('Select part');
         expect(el.querySelector('fieldset')!.disabled).toBe(true);
       });
 
       it('still opens the options and turns the sound off', () => {
-        click('Options');
-        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+        click('Select part');
+        expect(button('Select part').getAttribute('aria-expanded')).toBe('true');
         click('Sound off');
         expect(video.muted).toBe(true);
       });
@@ -1780,8 +1802,8 @@ describe('PracticePlayer', () => {
         expect(video.currentTime).toBe(5);
         press('[');
         expect(state().loopEnabled()).toBe(true);
-        click('Options');
-        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+        click('Select part');
+        expect(button('Select part').getAttribute('aria-expanded')).toBe('true');
       });
 
       it('goes away when the video plays', () => {
@@ -1801,21 +1823,6 @@ describe('PracticePlayer', () => {
         press('[');
         expect(clearButton()).toBeDefined();
         expect(clearButton()!.disabled).toBe(false);
-      });
-
-      it('stays when the loop is off but a part is still chosen', () => {
-        timeUpdate(4);
-        press('[');
-        press('l');
-        expect(state().loopEnabled()).toBe(false);
-        expect(clearButton()).toBeDefined();
-      });
-
-      it('is there for a loop that is on without a chosen part, as when the switch is turned on', () => {
-        press('l');
-        expect(state().loopEnabled()).toBe(true);
-        expect(state().rangeChosen()).toBe(false);
-        expect(clearButton()).toBeDefined();
       });
 
       it('turns the loop off, forgets the part and shows the whole recording', () => {
@@ -1863,7 +1870,7 @@ describe('PracticePlayer', () => {
         press('[');
         timeUpdate(8);
         press(']');
-        click('Options');
+        click('Select part');
         setPause(3);
         void video.play();
         timeUpdate(8);
@@ -1890,7 +1897,7 @@ describe('PracticePlayer', () => {
 
       it('is stored as off and without a part, with the options open', () => {
         openPlayer('v1', SAVED);
-        click('Options');
+        click('Select part');
         click('Clear loop');
         expect(store().get('v1')).toMatchObject({ range: null, enabled: false });
       });
@@ -1919,9 +1926,25 @@ describe('PracticePlayer', () => {
     describe('the nudge buttons', () => {
       beforeEach(() => {
         openPlayer('v1', SAVED);
-        click('Options');
+        click('Select part');
       });
       const range = () => state().loopRange();
+      /** The panel has the steps of a tenth; the player moves by a second too, for the keys. */
+      const clickNudge = (name: string) => {
+        const [, part, sign, amount] = /^Loop (start|end) ([−+])([\d.]+) s$/.exec(name)!;
+        const seconds = (sign === '−' ? -1 : 1) * Number(amount);
+        if (Math.abs(seconds) === 1) {
+          fixture.componentInstance.nudgeLoop(part as 'start' | 'end', seconds);
+          render();
+        } else {
+          click(name);
+        }
+      };
+
+      it('has no button for a second: the panel moves by a tenth', () => {
+        expect(button('Loop start +1 s')).toBeUndefined();
+        expect(button('Loop end −1 s')).toBeUndefined();
+      });
 
       it.each([
         ['Loop start −1 s', { start: 3, end: 8 }],
@@ -1933,87 +1956,63 @@ describe('PracticePlayer', () => {
         ['Loop end +0.1 s', { start: 4, end: 8.1 }],
         ['Loop end +1 s', { start: 4, end: 9 }],
       ])('%s moves the edge', (name, expected) => {
-        click(name);
+        clickNudge(name);
         expect(range().start).toBeCloseTo(expected.start, 10);
         expect(range().end).toBeCloseTo(expected.end, 10);
       });
 
       it('shows the frame at the edge that moved and stops playback', () => {
         void video.play();
-        click('Loop end +1 s');
+        clickNudge('Loop end +1 s');
         expect(media.pause).toHaveBeenCalled();
         expect(video.currentTime).toBe(9);
-        click('Loop start −1 s');
+        clickNudge('Loop start −1 s');
         expect(video.currentTime).toBe(3);
       });
 
       it('saves each move', () => {
-        click('Loop start +1 s');
+        clickNudge('Loop start +1 s');
         expect(store().get('v1')?.range).toEqual({ start: 5, end: 8 });
-        click('Loop end +1 s');
+        clickNudge('Loop end +1 s');
         expect(store().get('v1')?.range).toEqual({ start: 5, end: 9 });
       });
 
       it('stops the start at 0 and the end at the end of the recording', () => {
-        click('Loop start −1 s');
-        click('Loop start −1 s');
-        click('Loop start −1 s');
-        click('Loop start −1 s');
-        click('Loop start −1 s');
+        clickNudge('Loop start −1 s');
+        clickNudge('Loop start −1 s');
+        clickNudge('Loop start −1 s');
+        clickNudge('Loop start −1 s');
+        clickNudge('Loop start −1 s');
         expect(range().start).toBe(0);
-        for (let i = 0; i < 14; i++) click('Loop end +1 s');
+        for (let i = 0; i < 14; i++) clickNudge('Loop end +1 s');
         expect(range().end).toBe(20);
       });
 
       it('does nothing at the limit: no jump, no save', () => {
-        for (let i = 0; i < 4; i++) click('Loop start −1 s');
+        for (let i = 0; i < 4; i++) clickNudge('Loop start −1 s');
         expect(range().start).toBe(0);
         video.currentTime = 11;
         const save = vi.spyOn(store(), 'save');
-        click('Loop start −1 s');
-        click('Loop start −0.1 s');
+        clickNudge('Loop start −1 s');
+        clickNudge('Loop start −0.1 s');
         expect(save).not.toHaveBeenCalled();
         expect(video.currentTime).toBe(11);
       });
 
       it('does not let the start pass the end', () => {
-        for (let i = 0; i < 6; i++) click('Loop start +1 s');
+        for (let i = 0; i < 6; i++) clickNudge('Loop start +1 s');
         expect(range().end).toBe(8);
         expect(range().start).toBeCloseTo(7.9, 10);
       });
 
       it('does not let the end pass the start', () => {
-        for (let i = 0; i < 6; i++) click('Loop end −1 s');
+        for (let i = 0; i < 6; i++) clickNudge('Loop end −1 s');
         expect(range().start).toBe(4);
         expect(range().end).toBeCloseTo(4.1, 10);
       });
 
-      it('chooses a part when there was none, and turns the loop on', () => {
-        openPlayer('fresh');
-        click('Options');
-        expect(state().rangeChosen()).toBe(false);
-        click('Loop start +1 s');
-        expect(range()).toEqual({ start: 1, end: 20 });
-        expect(state().rangeChosen()).toBe(true);
-        expect(state().loopEnabled()).toBe(true);
-        expect(store().get('fresh')).toMatchObject({
-          enabled: true,
-          range: { start: 1, end: 20 },
-        });
-      });
-
-      it('does not choose a part for a nudge that moves nothing', () => {
-        openPlayer('fresh');
-        click('Options');
-        click('Loop start −1 s');
-        click('Loop end +1 s');
-        expect(state().rangeChosen()).toBe(false);
-        expect(state().loopEnabled()).toBe(false);
-        expect(store().get('fresh')).toBeNull();
-      });
-
       it('shows the new place in the readouts and on the timeline', () => {
-        click('Loop start +1 s');
+        clickNudge('Loop start +1 s');
         expect(el.querySelector('output[id$="-start"]')!.textContent).toBe('0:05.00');
         expect(el.querySelector('output[id$="-end"]')!.textContent).toBe('0:08.00');
         expect(handle('Loop start').getAttribute('aria-valuenow')).toBe('5.00');
@@ -2026,7 +2025,7 @@ describe('PracticePlayer', () => {
     describe('the pause stepper', () => {
       beforeEach(() => {
         openPlayer('v1');
-        click('Options');
+        click('Select part');
       });
 
       it('starts at 0 s, which cannot go lower', () => {
@@ -2056,11 +2055,11 @@ describe('PracticePlayer', () => {
       });
 
       it('is a group with a name, and the readout is an output', () => {
-        const group = el.querySelector<HTMLElement>('.stepper')!;
+        const group = el.querySelector<HTMLElement>('.edge[aria-labelledby]')!;
         expect(group.getAttribute('role')).toBe('group');
         expect(
           el.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
-        ).toContain('Pause between repeats');
+        ).toContain('Pause');
         expect(el.querySelector('output.pause-value')).not.toBeNull();
       });
 
@@ -2094,10 +2093,10 @@ describe('PracticePlayer', () => {
     });
 
     describe('the speed card', () => {
-      beforeEach(() => click('Options'));
+      beforeEach(() => click('Select part'));
       const pressed = (name: string) => button(name).getAttribute('aria-pressed');
 
-      it('shows the speed large, and marks the matching preset as pressed', () => {
+      it('marks the matching preset as pressed', () => {
         expect(speedText()).toBe('1x');
         expect(pressed('Speed 1x')).toBe('true');
         for (const name of ['Speed 0.25x', 'Speed 0.5x', 'Speed 0.75x', 'Speed 1.5x', 'Speed 2x']) {
@@ -2116,8 +2115,9 @@ describe('PracticePlayer', () => {
 
       it('marks no preset for a speed between them', () => {
         click('Speed 0.5x');
-        click('Faster');
-        expect(speedText()).toBe('0.55x');
+        press('+');
+        expect(video.playbackRate).toBe(0.55);
+        expect(speedText()).toBe('');
         expect(el.querySelectorAll('.presets [aria-pressed="true"]')).toHaveLength(0);
       });
 
@@ -2136,33 +2136,11 @@ describe('PracticePlayer', () => {
         expect(el.querySelector('.presets')!.getAttribute('aria-label')).toBe('Common speeds');
       });
 
-      it('resets to normal, and the reset is unavailable at normal', () => {
-        expect(unavailable('Reset speed')).toBe(true);
-        click('Reset speed');
-        expect(state().rate()).toBe(1);
-        click('Speed 2x');
-        expect(unavailable('Reset speed')).toBe(false);
-        click('Reset speed');
-        expect(state().rate()).toBe(1);
-        expect(speedText()).toBe('1x');
-        expect(pressed('Speed 1x')).toBe('true');
-        expect(unavailable('Reset speed')).toBe(true);
-      });
-
       it('follows the keys', () => {
         press('+');
-        expect(speedText()).toBe('1.05x');
+        expect(speedText()).toBe('');
         press('r');
         expect(pressed('Speed 1x')).toBe('true');
-      });
-
-      it('makes Slower and Faster unavailable at the limits', () => {
-        click('Speed 0.25x');
-        expect(unavailable('Slower')).toBe(true);
-        click('Slower');
-        expect(state().rate()).toBe(0.25);
-        click('Speed 2x');
-        expect(unavailable('Faster')).toBe(true);
       });
     });
 
@@ -2202,10 +2180,10 @@ describe('PracticePlayer', () => {
       });
 
       it('the speed keys work once the options are open', () => {
-        click('Options');
+        click('Select part');
         expect(press('-').defaultPrevented).toBe(true);
         expect(state().rate()).toBe(0.95);
-        click('Options');
+        click('Select part');
         expect(press('-').defaultPrevented).toBe(false);
         expect(state().rate()).toBe(0.95);
       });
@@ -2260,14 +2238,16 @@ describe('PracticePlayer', () => {
         expect(button('Back to start of loop')).toBeTruthy();
       });
 
-      it('step one frame at a time and pause', () => {
+      it('has no buttons for one frame: the arrows step and pause', () => {
+        expect(button('One frame forward')).toBeUndefined();
+        expect(button('One frame back')).toBeUndefined();
         timeUpdate(5);
         void video.play();
-        click('One frame forward');
+        press('ArrowRight');
         expect(media.pause).toHaveBeenCalled();
         // The frame steps go to the middle of a frame, as in the steps above.
         expect(video.currentTime).toBeCloseTo(151.5 / 30, 4);
-        click('One frame back');
+        press('ArrowLeft');
         expect(video.currentTime).toBeCloseTo(150.5 / 30, 4);
       });
 
@@ -2277,7 +2257,7 @@ describe('PracticePlayer', () => {
         press('[');
         timeUpdate(8);
         press(']');
-        click('Options');
+        click('Select part');
         setPause(3);
         void video.play();
         timeUpdate(8);
@@ -2292,59 +2272,56 @@ describe('PracticePlayer', () => {
       it('is hidden until Options is pressed, and the player says so', () => {
         expect(section().hidden).toBe(true);
         expect(el.classList.contains('has-options')).toBe(false);
-        click('Options');
+        click('Select part');
         expect(section().hidden).toBe(false);
         expect(el.classList.contains('has-options')).toBe(true);
-        click('Options');
+        click('Select part');
         expect(section().hidden).toBe(true);
         expect(el.classList.contains('has-options')).toBe(false);
       });
 
       it('has the Options button with aria-expanded and aria-controls', () => {
-        expect(button('Options').getAttribute('aria-expanded')).toBe('false');
-        expect(button('Options').getAttribute('aria-controls')).toBe(section().id);
-        click('Options');
-        expect(button('Options').getAttribute('aria-expanded')).toBe('true');
+        expect(button('Select part').getAttribute('aria-expanded')).toBe('false');
+        expect(button('Select part').getAttribute('aria-controls')).toBe(section().id);
+        click('Select part');
+        expect(button('Select part').getAttribute('aria-expanded')).toBe('true');
       });
 
-      it('has the cards Part, Repeat and Speed, each named by its heading', () => {
-        const cards = [...section().querySelectorAll<HTMLElement>('app-option-card')];
-        const titles = cards.map((c) => c.querySelector('h2')?.textContent?.trim());
-        expect(titles).toEqual(['Part', 'Repeat', 'Speed']);
-        for (const card of cards) {
-          expect(card.getAttribute('role')).toBe('group');
-          expect(card.querySelector(`#${card.getAttribute('aria-labelledby')}`)).toBe(
-            card.querySelector('h2'),
-          );
-        }
+      it('is one card: the part, then the speed, with no cards of their own', () => {
+        expect(section().querySelector('app-option-card')).toBeNull();
+        const order = [...section().children].map((c) => c.tagName.toLowerCase());
+        expect(order).toEqual(['app-loop-panel', 'app-speed-control']);
+        expect(section().querySelector('.heading')?.textContent).toBe('Part');
+        expect(el.querySelector('app-speed-control')!.getAttribute('role')).toBe('group');
       });
 
       it('holds the part, the pause and the speed, and not the shortcuts', () => {
-        expect(section().querySelector('input[role="switch"]')).not.toBeNull();
+        expect(section().querySelector('input[role="switch"]')).toBeNull();
         expect(section().querySelector('output.pause-value')).not.toBeNull();
         expect(section().querySelector('app-speed-control')).not.toBeNull();
         expect(section().querySelector('app-shortcut-list')).toBeNull();
       });
 
-      it('has the part card with readouts and no typed fields', () => {
+      it('has the part with readouts for the start and the end, and no typed fields', () => {
         expect(section().querySelectorAll('app-time-field')).toHaveLength(0);
         expect(section().querySelector('input[type="text"]')).toBeNull();
-        expect(section().querySelectorAll('app-loop-panel p.readout output')).toHaveLength(2);
+        expect(section().querySelectorAll('app-loop-panel .edge[aria-label] output')).toHaveLength(
+          2,
+        );
       });
 
       it('keeps the timeline, the bar and the Options button outside of it', () => {
         expect(section().querySelector('app-timeline')).toBeNull();
-        expect(section().contains(button('Options'))).toBe(false);
+        expect(section().contains(button('Select part'))).toBe(false);
         expect(el.querySelector('.dock app-timeline')).not.toBeNull();
         expect(el.querySelector('.dock .bar')).not.toBeNull();
       });
     });
 
     describe('what is saved with the options closed', () => {
-      beforeEach(() => openPlayer('v1', { ...SAVED, enabled: false }));
+      beforeEach(() => openPlayer('v1', SAVED));
 
       it('saves a loop change, and keeps the stored speed and sound', () => {
-        press('l');
         expect(store().get('v1')).toEqual(SAVED);
         timeUpdate(10);
         press(']');
@@ -2352,11 +2329,12 @@ describe('PracticePlayer', () => {
       });
 
       it('does not save the sound chosen meanwhile, nor write it with a later loop change', () => {
-        openPlayer('v1', { ...SAVED, enabled: false, muted: false });
+        openPlayer('v1', { ...SAVED, muted: false });
         press('m');
         expect(state().muted()).toBe(true);
         expect(store().get('v1')?.muted).toBe(false);
-        press('l');
+        timeUpdate(10);
+        press(']');
         expect(store().get('v1')?.muted).toBe(false);
         expect(store().get('v1')?.enabled).toBe(true);
       });
@@ -2364,12 +2342,14 @@ describe('PracticePlayer', () => {
       it('does not save a speed that the video reports by itself', () => {
         video.playbackRate = 1.5;
         video.dispatchEvent(new Event('ratechange'));
-        press('l');
+        timeUpdate(10);
+        press(']');
         expect(store().get('v1')?.rate).toBe(0.5);
       });
 
-      it('saves a dragged part', () => {
+      it('saves a dragged part, which needs the options open', () => {
         timeUpdate(1);
+        click('Select part');
         const track = el.querySelector<HTMLElement>('.track')!;
         mockTrack();
         pointer(track, 'pointerdown', 100);
@@ -2379,7 +2359,7 @@ describe('PracticePlayer', () => {
       });
 
       it('saves the speed and the sound, with the loop, once the options are open', () => {
-        click('Options');
+        click('Select part');
         click('Speed 1.5x');
         expect(store().get('v1')).toMatchObject({ rate: 1.5, muted: true });
         click('Sound on');
@@ -2392,7 +2372,7 @@ describe('PracticePlayer', () => {
         openPlayer('v1', { ...SAVED, muted: false });
         press('m');
         expect(video.muted).toBe(true);
-        click('Options');
+        click('Select part');
         expect(state().muted()).toBe(true);
         expect(video.muted).toBe(true);
         expect(state().rate()).toBe(0.5);
@@ -2403,14 +2383,14 @@ describe('PracticePlayer', () => {
         openPlayer('v1', { ...SAVED, muted: true });
         press('m');
         press('m');
-        click('Options');
+        click('Select part');
         expect(video.muted).toBe(false);
       });
 
       it('is what the options then save', () => {
         openPlayer('v1', { ...SAVED, muted: false });
         press('m');
-        click('Options');
+        click('Select part');
         click('Speed 2x');
         expect(store().get('v1')).toMatchObject({ muted: true, rate: 2 });
       });
@@ -2418,7 +2398,7 @@ describe('PracticePlayer', () => {
       it('does not apply when nothing was chosen: the saved sound comes', () => {
         openPlayer('v1', { ...SAVED, muted: true });
         expect(video.muted).toBe(false);
-        click('Options');
+        click('Select part');
         expect(video.muted).toBe(true);
       });
 
@@ -2431,7 +2411,7 @@ describe('PracticePlayer', () => {
         render();
         video.dispatchEvent(new Event('loadedmetadata'));
         render();
-        click('Options');
+        click('Select part');
         expect(state().muted()).toBe(false);
         expect(state().rate()).toBe(1.25);
       });
@@ -2523,7 +2503,7 @@ describe('PracticePlayer', () => {
     });
 
     it('closes before the options do', () => {
-      click('Options');
+      click('Select part');
       click('Keyboard shortcuts');
       press('Escape', {}, pop());
       expect(opened()).toBe(true);
@@ -2548,15 +2528,15 @@ describe('PracticePlayer', () => {
     });
 
     it('closes the options with Escape and puts the focus on the Options button', () => {
-      click('Options');
+      click('Select part');
       button('Longer pause').focus();
       press('Escape', {}, button('Longer pause'));
       expect(opened()).toBe(false);
-      expect(document.activeElement).toBe(button('Options'));
+      expect(document.activeElement).toBe(button('Select part'));
     });
 
     it('closes the options with Escape on the page, leaving the focus where it is', () => {
-      click('Options');
+      click('Select part');
       button('Play').focus();
       press('Escape', {}, button('Play'));
       expect(opened()).toBe(false);
@@ -2564,7 +2544,7 @@ describe('PracticePlayer', () => {
     });
 
     it('does not act on a held Escape, but does not let it through either', () => {
-      click('Options');
+      click('Select part');
       click('Keyboard shortcuts');
       expect(press('Escape', { repeat: true }, pop()).defaultPrevented).toBe(true);
       expect(pop().hidden).toBe(false);
@@ -2582,7 +2562,7 @@ describe('PracticePlayer', () => {
     });
 
     it('leaves Escape to a text field, to a handler that took it, and to full screen', () => {
-      click('Options');
+      click('Select part');
       const input = document.createElement('input');
       input.type = 'text';
       el.append(input);
@@ -2608,9 +2588,9 @@ describe('PracticePlayer', () => {
     it('says when the options open and close, and false for a new recording', () => {
       const seen: boolean[] = [];
       fixture.componentInstance.optionsOpenChange.subscribe((open) => seen.push(open));
-      click('Options');
+      click('Select part');
       press('Escape');
-      click('Options');
+      click('Select part');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob7'));
       render();
       expect(seen).toEqual([true, false, true, false]);
@@ -2629,20 +2609,21 @@ describe('PracticePlayer', () => {
       el.querySelector('app-loop-panel output[id$="-start"]')!.textContent!.trim();
     const endText = () =>
       el.querySelector('app-loop-panel output[id$="-end"]')!.textContent!.trim();
-    const lengthText = () => el.querySelector('app-loop-panel .length output')!.textContent!.trim();
+    /** "Repeating 5.30 s": only there once a part is chosen. */
+    const lengthText = () =>
+      el.querySelector('app-loop-panel .length')!.textContent!.replace('Repeating', '').trim();
 
-    it('show the whole recording at first: start, end and length', () => {
+    it('show the whole recording at first: start and end, with no length until a part is chosen', () => {
       expect(startText()).toBe('0:00.00');
       expect(endText()).toBe('0:20.00');
-      expect(lengthText()).toBe('20.00 s');
+      expect(el.querySelector('app-loop-panel .length')).toBeNull();
     });
 
     it('name what they show', () => {
-      const labels = [...el.querySelectorAll('app-loop-panel p.readout span')].map((span) =>
+      const labels = [...el.querySelectorAll('app-loop-panel .edge .name')].map((span) =>
         span.textContent?.trim(),
       );
-      expect(labels).toEqual(['Start', 'End']);
-      expect(el.querySelector('app-loop-panel p.length span')?.textContent?.trim()).toBe('Length');
+      expect(labels).toEqual(['Start', 'End', 'Pause']);
     });
 
     it('follow [ and ]', () => {
@@ -2658,19 +2639,20 @@ describe('PracticePlayer', () => {
     });
 
     it('follow the nudges, to the tenth of a second', () => {
-      click('Options');
+      click('Select part');
       timeUpdate(4);
       press('[');
       timeUpdate(8);
       press(']');
       click('Loop start +0.1 s');
       expect(startText()).toBe('0:04.10');
-      click('Loop end −1 s');
+      nudgeBy('end', -1);
       expect(endText()).toBe('0:07.00');
       expect(lengthText()).toBe('2.90 s');
     });
 
-    it('follow a drag on the timeline', () => {
+    it('follow a drag on the timeline, with the options open', () => {
+      click('Select part');
       mockTrack();
       const track = el.querySelector<HTMLElement>('.track')!;
       pointer(track, 'pointerdown', 120);
@@ -2744,17 +2726,14 @@ describe('PracticePlayer', () => {
       expect(el.querySelector('section.options app-time-field')).toBeNull();
     });
 
-    it('are what the nudge groups are described by', () => {
-      const groups = el.querySelectorAll('app-loop-panel .nudges');
+    it('are in the group of their edge, named by it', () => {
+      const groups = el.querySelectorAll('app-loop-panel .edge[aria-label]');
       expect(groups).toHaveLength(2);
-      const described = [...groups].map((group) =>
-        el.querySelector(`#${group.getAttribute('aria-describedby')}`),
-      );
-      expect(described[0]).toBe(el.querySelector('output[id$="-start"]'));
-      expect(described[1]).toBe(el.querySelector('output[id$="-end"]'));
+      expect(groups[0].querySelector('output')).toBe(el.querySelector('output[id$="-start"]'));
+      expect(groups[1].querySelector('output')).toBe(el.querySelector('output[id$="-end"]'));
       timeUpdate(6);
       press('[');
-      expect(described[0]!.textContent?.trim()).toBe('0:06.00');
+      expect(groups[0].querySelector('output')!.textContent?.trim()).toBe('0:06.00');
     });
   });
 
@@ -2837,7 +2816,7 @@ describe('PracticePlayer', () => {
     });
 
     it('leaves the options open and unannounced when Escape closes only the list', () => {
-      click('Options');
+      click('Select part');
       click('Keyboard shortcuts');
       const seen: boolean[] = [];
       fixture.componentInstance.optionsOpenChange.subscribe((open) => seen.push(open));
@@ -2850,7 +2829,7 @@ describe('PracticePlayer', () => {
     });
 
     it('closes the list when the focus goes to the options, and Escape then closes those', () => {
-      click('Options');
+      click('Select part');
       click('Keyboard shortcuts');
       button('Longer pause').focus();
       expect(shortcuts()).toBe(false);
@@ -2896,7 +2875,7 @@ describe('PracticePlayer', () => {
     });
 
     it('is put away, with the options, for a new recording', () => {
-      click('Options');
+      click('Select part');
       click('Keyboard shortcuts');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob8'));
       render();
@@ -2918,7 +2897,7 @@ describe('PracticePlayer', () => {
     });
 
     it('closes the options, and is prevented', () => {
-      click('Options');
+      click('Select part');
       const event = press('Escape');
       expect(event.defaultPrevented).toBe(true);
       expect(options()).toBe(false);
@@ -2927,40 +2906,40 @@ describe('PracticePlayer', () => {
     });
 
     it('says Options closed to screen readers', () => {
-      click('Options');
+      click('Select part');
       press('Escape');
       expect(el.querySelector('[aria-live="polite"]')?.textContent).toBe('Options closed');
     });
 
     it('moves the focus into the options when they open', () => {
-      click('Options');
+      click('Select part');
       expect(document.activeElement).toBe(el.querySelector('section.options'));
     });
 
     it('puts the focus back on the Options button when it was inside the panel', () => {
-      click('Options');
+      click('Select part');
       button('Longer pause').focus();
       press('Escape', {}, button('Longer pause'));
-      expect(document.activeElement).toBe(button('Options'));
-      expect(button('Options').getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(button('Select part'));
+      expect(button('Select part').getAttribute('aria-expanded')).toBe('false');
     });
 
     it('also does that when the focus is on the panel itself', () => {
-      click('Options');
+      click('Select part');
       const panel = el.querySelector<HTMLElement>('section.options')!;
       press('Escape', {}, panel);
-      expect(document.activeElement).toBe(button('Options'));
+      expect(document.activeElement).toBe(button('Select part'));
     });
 
     it('leaves the focus where it is when it was outside the panel', () => {
-      click('Options');
+      click('Select part');
       button('Back 5 seconds').focus();
       press('Escape', {}, button('Back 5 seconds'));
       expect(document.activeElement).toBe(button('Back 5 seconds'));
     });
 
     it.each(['text', 'search', 'number'])('is left to a %s field', (type) => {
-      click('Options');
+      click('Select part');
       const field = document.createElement('input');
       field.type = type;
       el.append(field);
@@ -2970,7 +2949,7 @@ describe('PracticePlayer', () => {
     });
 
     it('is left to a text area', () => {
-      click('Options');
+      click('Select part');
       const area = document.createElement('textarea');
       el.append(area);
       press('Escape', {}, area);
@@ -2978,7 +2957,7 @@ describe('PracticePlayer', () => {
     });
 
     it('is left to a select, which is no text field, so the options close', () => {
-      click('Options');
+      click('Select part');
       const select = document.createElement('select');
       el.append(select);
       press('Escape', {}, select);
@@ -2986,13 +2965,13 @@ describe('PracticePlayer', () => {
     });
 
     it('is left to something that composes text', () => {
-      click('Options');
+      click('Select part');
       press('Escape', { isComposing: true });
       expect(options()).toBe(true);
     });
 
     it('is left to a handler that already used it', () => {
-      click('Options');
+      click('Select part');
       const target = document.createElement('div');
       el.append(target);
       target.addEventListener('keydown', (e) => e.preventDefault());
@@ -3012,7 +2991,7 @@ describe('PracticePlayer', () => {
       );
 
       it('leaves the options open, for the browser to leave full screen', () => {
-        click('Options');
+        click('Select part');
         const event = press('Escape');
         expect(event.defaultPrevented).toBe(false);
         expect(options()).toBe(true);
@@ -3026,7 +3005,7 @@ describe('PracticePlayer', () => {
     });
 
     it('closes the options after full screen has ended', () => {
-      click('Options');
+      click('Select part');
       Object.defineProperty(document, 'fullscreenElement', {
         get: () => el,
         configurable: true,
@@ -3038,10 +3017,107 @@ describe('PracticePlayer', () => {
     });
 
     it('does not play, step or toggle anything else', () => {
-      click('Options');
+      click('Select part');
       press('Escape');
       expect(media.play).not.toHaveBeenCalled();
       expect(video.currentTime).toBe(0);
+    });
+  });
+
+  describe('the controls in full screen', () => {
+    const enter = () => {
+      Object.defineProperty(document, 'fullscreenElement', { get: () => el, configurable: true });
+      document.dispatchEvent(new Event('fullscreenchange'));
+      render();
+    };
+    const leave = () => {
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      render();
+    };
+    const hidden = () => el.classList.contains('is-idle');
+    afterEach(() => leave());
+
+    it('has no Select part button, and closes the options that were open', () => {
+      click('Select part');
+      expect(fixture.componentInstance.optionsOpen()).toBe(true);
+      enter();
+      expect(fixture.componentInstance.optionsOpen()).toBe(false);
+      expect(button('Select part')).toBeUndefined();
+      leave();
+      expect(button('Select part')).toBeTruthy();
+    });
+
+    it('keeps the transport, the sound and the timeline', () => {
+      enter();
+      for (const name of ['Play', 'Back 5 seconds', 'Forward 5 seconds', 'Sound off']) {
+        expect(button(name), name).toBeTruthy();
+      }
+      expect(el.querySelector('.dock app-timeline')).not.toBeNull();
+    });
+
+    describe('hiding', () => {
+      beforeEach(() => vi.useFakeTimers());
+
+      it('hides the controls 3 s after the last touch while playing', () => {
+        enter();
+        void video.play();
+        render();
+        expect(hidden()).toBe(false);
+        vi.advanceTimersByTime(2999);
+        render();
+        expect(hidden()).toBe(false);
+        vi.advanceTimersByTime(1);
+        render();
+        expect(hidden()).toBe(true);
+      });
+
+      it('shows them again at a touch, a move of the pointer or a key, and hides them later', () => {
+        enter();
+        void video.play();
+        vi.advanceTimersByTime(3000);
+        render();
+        expect(hidden()).toBe(true);
+        el.dispatchEvent(new Event('pointermove', { bubbles: true }));
+        render();
+        expect(hidden()).toBe(false);
+        vi.advanceTimersByTime(3000);
+        render();
+        expect(hidden()).toBe(true);
+        press('ArrowRight');
+        expect(hidden()).toBe(false);
+      });
+
+      it('keeps them while paused', () => {
+        enter();
+        vi.advanceTimersByTime(10000);
+        render();
+        expect(hidden()).toBe(false);
+      });
+
+      it('never hides them outside full screen', () => {
+        void video.play();
+        vi.advanceTimersByTime(10000);
+        render();
+        expect(hidden()).toBe(false);
+      });
+
+      it('stops the timer when the player goes away', () => {
+        enter();
+        void video.play();
+        const cleared = vi.spyOn(globalThis, 'clearTimeout');
+        fixture.destroy();
+        expect(cleared).toHaveBeenCalled();
+      });
+
+      it('stops the timer when full screen ends', () => {
+        enter();
+        void video.play();
+        leave();
+        vi.advanceTimersByTime(10000);
+        render();
+        expect(hidden()).toBe(false);
+      });
     });
   });
 
@@ -3053,13 +3129,13 @@ describe('PracticePlayer', () => {
     });
 
     it('says true when the options open and false when the button closes them', () => {
-      click('Options');
-      click('Options');
+      click('Select part');
+      click('Select part');
       expect(seen).toEqual([true, false]);
     });
 
     it('says false when Escape closes them', () => {
-      click('Options');
+      click('Select part');
       press('Escape');
       expect(seen).toEqual([true, false]);
     });
@@ -3072,7 +3148,7 @@ describe('PracticePlayer', () => {
     });
 
     it('says false when a new recording opens while they were open', () => {
-      click('Options');
+      click('Select part');
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob5'));
       render();
       expect(seen).toEqual([true, false]);
@@ -3086,7 +3162,7 @@ describe('PracticePlayer', () => {
     });
 
     it('says what it says once per change, however often the same state is asked for', () => {
-      click('Options');
+      click('Select part');
       press('Escape');
       press('Escape');
       expect(seen).toEqual([true, false]);
@@ -3186,7 +3262,7 @@ describe('PracticePlayer', () => {
     const band = () => el.querySelector<HTMLElement>('.loop-part')!;
     const track = () => el.querySelector<HTMLElement>('.track')!;
     const readouts = () =>
-      [...el.querySelectorAll('app-loop-panel p.readout output')].map((o) => o.textContent);
+      [...el.querySelectorAll('app-loop-panel .edge[aria-label] output')].map((o) => o.textContent);
     const openPlayer = (optionsOpen: boolean) => {
       fixture.destroy();
       store().save('v1', SAVED);
@@ -3200,13 +3276,13 @@ describe('PracticePlayer', () => {
       video.dispatchEvent(new Event('loadedmetadata'));
       render();
       mockTrack();
-      if (optionsOpen) click('Options');
+      if (optionsOpen) click('Select part');
     };
 
     describe.each([false, true])('with the options open: %s', (optionsOpen) => {
       beforeEach(() => openPlayer(optionsOpen));
 
-      it('scrubs, and leaves the part, its readouts, the loop switch and the store alone', () => {
+      it('scrubs, and leaves the part, its readouts and the store alone', () => {
         const before = readouts();
         const save = vi.spyOn(store(), 'save');
         pointer(band(), 'pointerdown', 60);
@@ -3296,7 +3372,7 @@ describe('PracticePlayer', () => {
       it('ends the wait of a countdown', () => {
         vi.useFakeTimers();
         const pause = el.querySelector('output.pause-value');
-        click('Options');
+        click('Select part');
         click('Longer pause');
         click('Longer pause');
         expect(pause).not.toBeNull();
@@ -3347,25 +3423,40 @@ describe('PracticePlayer', () => {
         expect(state().loopRange()).toEqual({ start: 4, end: 8 });
       });
 
-      it('still chooses a new part when the drag starts on the empty track, and turns the loop on', () => {
-        press('l');
-        expect(state().loopEnabled()).toBe(false);
-        pointer(track(), 'pointerdown', 150);
-        pointer(track(), 'pointermove', 100);
-        pointer(track(), 'pointerup', 100);
-        expect(state().loopRange()).toEqual({ start: 10, end: 15 });
-        expect(state().loopEnabled()).toBe(true);
-        expect(store().get('v1')?.range).toEqual({ start: 10, end: 15 });
-      });
+      it(
+        optionsOpen
+          ? 'chooses a new part when the drag starts on the empty track'
+          : 'chooses no part from the empty track with the options closed: it scrubs',
+        () => {
+          pointer(track(), 'pointerdown', 150);
+          pointer(track(), 'pointermove', 100);
+          pointer(track(), 'pointerup', 100);
+          if (optionsOpen) {
+            expect(state().loopRange()).toEqual({ start: 10, end: 15 });
+            expect(store().get('v1')?.range).toEqual({ start: 10, end: 15 });
+          } else {
+            expect(state().loopRange()).toEqual({ start: 4, end: 8 });
+            expect(video.currentTime).toBe(10);
+            expect(store().get('v1')).toEqual(SAVED);
+          }
+          expect(state().loopEnabled()).toBe(true);
+        },
+      );
 
-      it('does not scrub from the empty track: the video does not pause', () => {
-        void video.play();
-        render();
-        media.pause.mockClear();
-        pointer(track(), 'pointerdown', 150);
-        expect(media.pause).not.toHaveBeenCalled();
-        pointer(track(), 'pointerup', 150);
-      });
+      it(
+        optionsOpen
+          ? 'does not scrub from the empty track: the video does not pause'
+          : 'scrubs from the empty track, so the video pauses while it is held',
+        () => {
+          void video.play();
+          render();
+          media.pause.mockClear();
+          pointer(track(), 'pointerdown', 150);
+          if (optionsOpen) expect(media.pause).not.toHaveBeenCalled();
+          else expect(media.pause).toHaveBeenCalledTimes(1);
+          pointer(track(), 'pointerup', 150);
+        },
+      );
 
       it('keeps the handles, which still change the part', () => {
         const start = el.querySelector<HTMLElement>('[role="slider"][aria-label="Loop start"]')!;
@@ -3377,19 +3468,20 @@ describe('PracticePlayer', () => {
       });
     });
 
-    describe('when the loop is off', () => {
+    describe('when no part is chosen', () => {
       beforeEach(() => {
         openPlayer(false);
         press('l');
       });
 
-      it('has no part to press, so a drag chooses a part instead of scrubbing', () => {
+      it('has no part to press: a drag with the options closed scrubs', () => {
         expect(el.querySelector('.loop-part')).toBeNull();
         pointer(track(), 'pointerdown', 60);
         pointer(track(), 'pointermove', 100);
         pointer(track(), 'pointerup', 100);
-        expect(state().loopRange()).toEqual({ start: 6, end: 10 });
-        expect(state().loopEnabled()).toBe(true);
+        expect(video.currentTime).toBe(10);
+        expect(state().rangeChosen()).toBe(false);
+        expect(state().loopEnabled()).toBe(false);
       });
 
       it('has no part to press, so a tap goes to the point', () => {

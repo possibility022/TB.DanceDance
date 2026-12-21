@@ -124,6 +124,8 @@ export class Timeline {
   readonly range = input.required<LoopRange>();
   /** Whether the part is shown, with its handles. */
   readonly showLoop = input(false);
+  /** Whether a drag on the empty track chooses a part; otherwise it moves the position. The handles stay. */
+  readonly selecting = input(true);
   readonly positionText = input('');
 
   /** A tap, or the thumb dragged: go to this second. */
@@ -168,7 +170,10 @@ export class Timeline {
 
   // --- Pointer ---
 
-  down(event: PointerEvent, kind: DragKind): void {
+  down(event: PointerEvent, pressed: DragKind): void {
+    // Choosing a new part is for the options: without them the empty track only moves the position.
+    // The handles of a part that is there stay in reach.
+    const kind: DragKind = pressed === 'track' && !this.selecting() ? 'inside' : pressed;
     // The child that took it is the one that counts, not the timeline around it.
     if (kind !== 'track') event.stopPropagation();
     // A second finger or button does not take over a drag that is going on.
