@@ -29,6 +29,20 @@ class Host {
 })
 class FocusHost {}
 
+@Component({
+  imports: [Modal],
+  template: `
+    <div class="modal" [appModal]="lower()" (dismiss)="lowerDismissed = lowerDismissed + 1"></div>
+    <div class="modal" [appModal]="upper()" (dismiss)="upperDismissed = upperDismissed + 1"></div>
+  `,
+})
+class StackHost {
+  readonly lower = signal(true);
+  readonly upper = signal(false);
+  lowerDismissed = 0;
+  upperDismissed = 0;
+}
+
 function setup() {
   const fixture = TestBed.createComponent(Host);
   document.body.appendChild(fixture.nativeElement);
@@ -110,6 +124,25 @@ describe('Modal', () => {
     fixture.detectChanges();
     expect(document.documentElement.classList).toContain('is-clipped');
     host.open.set(false);
+    fixture.detectChanges();
+    expect(document.documentElement.classList).not.toContain('is-clipped');
+  });
+
+  it('gives Escape only to the topmost of two open dialogs, and keeps the page clipped until both close', () => {
+    const fixture = TestBed.createComponent(StackHost);
+    const host = fixture.componentInstance;
+    fixture.detectChanges();
+    host.upper.set(true);
+    fixture.detectChanges();
+    escape();
+    expect(host.upperDismissed).toBe(1);
+    expect(host.lowerDismissed).toBe(0);
+    host.upper.set(false);
+    fixture.detectChanges();
+    expect(document.documentElement.classList).toContain('is-clipped');
+    escape();
+    expect(host.lowerDismissed).toBe(1);
+    host.lower.set(false);
     fixture.detectChanges();
     expect(document.documentElement.classList).not.toContain('is-clipped');
   });

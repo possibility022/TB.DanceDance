@@ -50,17 +50,24 @@ export class Modal {
     });
   }
 
-  private clipped = false;
-
+  /**
+   * Tracks this dialog in the stack of open ones. A dialog opened over another (a confirm over the
+   * Add recordings dialog) takes Escape first, and the page stays clipped until the last one closes.
+   */
   private clip(on: boolean): void {
-    if (on !== this.clipped) {
-      this.clipped = on;
-      this.doc.documentElement.classList.toggle('is-clipped', on);
+    const index = openModals.indexOf(this);
+    if (on && index === -1) {
+      openModals.push(this);
+    } else if (!on && index !== -1) {
+      openModals.splice(index, 1);
+    } else {
+      return;
     }
+    this.doc.documentElement.classList.toggle('is-clipped', openModals.length > 0);
   }
 
   onEscape(): void {
-    if (this.open()) {
+    if (this.open() && openModals[openModals.length - 1] === this) {
       this.dismiss.emit();
     }
   }
@@ -109,3 +116,6 @@ export class Modal {
     target?.focus();
   }
 }
+
+/** Open dialogs, the topmost last. */
+const openModals: Modal[] = [];
