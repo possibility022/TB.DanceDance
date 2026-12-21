@@ -154,6 +154,22 @@ describe('ConfirmHost', () => {
     expect(el.querySelector('#confirm-dialog-error')!.textContent).toBe('Use at most 3 characters.');
   });
 
+  it('moves the focus to the new question when one replaces another', async () => {
+    const { el, service, render, fixture } = setup();
+    void service.confirm({ title: 'Delete?', message: 'Sure?' });
+    render();
+    el.querySelector<HTMLElement>('.confirm-dialog__cancel')!.focus();
+    void service.prompt({ title: 'Rename', label: 'Name', value: 'Old' });
+    render();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('#confirm-dialog-field'));
+    el.querySelector<HTMLElement>('.confirm-dialog__cancel')!.focus();
+    void service.confirm({ title: 'Move?', message: 'Move it.' });
+    render();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('.modal-card-title'));
+  });
+
   it('starts a new prompt without the errors of the last one', () => {
     const { el, service, render } = setup();
     void service.prompt({ title: 'Rename', label: 'Name', value: '', required: true });

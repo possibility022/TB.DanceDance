@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 
 import { Modal } from '../modal/modal';
@@ -82,6 +92,8 @@ import { ConfirmService } from './confirm.service';
 })
 export class ConfirmHost {
   private readonly service = inject(ConfirmService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly request = this.service.request;
   readonly open = computed(() => this.request() !== null);
@@ -123,6 +135,24 @@ export class ConfirmHost {
       this.invalid.set(this.field.invalid);
     });
     this.field.valueChanges.subscribe(() => this.invalid.set(this.field.invalid));
+
+    // A question that replaces another keeps the dialog open, so the Modal moves no focus: do it
+    // here, to the new field or title, as it would on opening.
+    let shown: unknown = null;
+    effect(() => {
+      const request = this.request();
+      const replaced = shown !== null && request !== null && request !== shown;
+      shown = request;
+      if (replaced) {
+        afterNextRender(
+          () =>
+            this.host.nativeElement
+              .querySelector<HTMLElement>(this.prompt() ? '#confirm-dialog-field' : '.modal-card-title')
+              ?.focus(),
+          { injector: this.injector },
+        );
+      }
+    });
   }
 
   submit(event: Event): void {
