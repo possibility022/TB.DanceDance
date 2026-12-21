@@ -12,7 +12,7 @@ import { DestroyRef, Directive, ElementRef, effect, inject, input, output } from
   host: {
     role: 'dialog',
     'aria-modal': 'true',
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
     '(keydown.tab)': 'onTab($event)',
     '(keydown.shift.tab)': 'onTab($event)',
   },
@@ -66,8 +66,10 @@ export class Modal {
     this.doc.documentElement.classList.toggle('is-clipped', openModals.length > 0);
   }
 
-  onEscape(): void {
+  onEscape(event?: Event): void {
     if (this.open() && openModals[openModals.length - 1] === this) {
+      // Used: nothing behind the dialog (the options of the player) acts on the same key.
+      event?.preventDefault();
       this.dismiss.emit();
     }
   }
@@ -119,3 +121,8 @@ export class Modal {
 
 /** Open dialogs, the topmost last. */
 const openModals: Modal[] = [];
+
+/** Whether a dialog is open: the shortcuts of the page behind it must keep still. */
+export function anyModalOpen(): boolean {
+  return openModals.length > 0;
+}

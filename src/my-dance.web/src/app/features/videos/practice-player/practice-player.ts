@@ -52,6 +52,7 @@ import { LoopPanel } from './loop-panel';
 import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
 import { RangeChange, Timeline } from './timeline';
+import { anyModalOpen } from '../../../shared/ui/modal/modal';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
 const BUFFERING_DELAY_MS = 300;
@@ -541,6 +542,8 @@ export class PracticePlayer implements PlayerCommands {
   // --- Keys ---
 
   onKeydown(event: KeyboardEvent): void {
+    // A dialog over the page (Delete recording?) has the keyboard: no play, seek or Escape here.
+    if (anyModalOpen()) return;
     this.wake();
     if (event.key === 'Escape' && this.onEscape(event)) {
       event.preventDefault();

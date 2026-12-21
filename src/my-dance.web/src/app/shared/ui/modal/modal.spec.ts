@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Modal } from './modal';
+import { Modal, anyModalOpen } from './modal';
 
 @Component({
   imports: [Modal],
@@ -62,6 +62,23 @@ describe('Modal', () => {
     const modal = el.querySelector('.modal')!;
     expect(modal.getAttribute('role')).toBe('dialog');
     expect(modal.getAttribute('aria-modal')).toBe('true');
+  });
+
+  it('marks the Escape it uses as handled, and says whether a dialog is open', () => {
+    const { fixture, host } = setup();
+    const unused = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    document.dispatchEvent(unused);
+    expect(unused.defaultPrevented).toBe(false);
+    expect(anyModalOpen()).toBe(false);
+    host.open.set(true);
+    fixture.detectChanges();
+    expect(anyModalOpen()).toBe(true);
+    const used = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    document.dispatchEvent(used);
+    expect(used.defaultPrevented).toBe(true);
+    host.open.set(false);
+    fixture.detectChanges();
+    expect(anyModalOpen()).toBe(false);
   });
 
   it('asks to close on Escape only while open', () => {

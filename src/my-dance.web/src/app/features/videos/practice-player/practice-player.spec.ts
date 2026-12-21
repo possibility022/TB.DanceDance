@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { SHORTCUT_LIST } from './player-shortcuts';
 import { PracticePlayer } from './practice-player';
+import { ConfirmHost } from '../../../shared/ui/confirm/confirm-host';
+import { ConfirmService } from '../../../shared/ui/confirm/confirm.service';
 
 const STORAGE_KEY = 'practicePlayer.settings.v1';
 const SRC = 'https://api.example/api/videos/stream/blob1?token=abc';
@@ -2909,6 +2911,27 @@ describe('PracticePlayer', () => {
       click('Select part');
       press('Escape');
       expect(el.querySelector('[aria-live="polite"]')?.textContent).toBe('Options closed');
+    });
+
+    it('keeps still while a dialog is open over the page: no play, seek or Escape', () => {
+      click('Select part');
+      const dialog = TestBed.createComponent(ConfirmHost);
+      dialog.detectChanges();
+      const confirm = TestBed.inject(ConfirmService);
+      const answer = vi.fn();
+      void confirm.confirm({ title: 'Delete?', message: 'Sure?' }).then(answer);
+      dialog.detectChanges();
+      press('k');
+      expect(media.play).not.toHaveBeenCalled();
+      const before = video.currentTime;
+      press('ArrowRight');
+      expect(video.currentTime).toBe(before);
+      const escape = press('Escape');
+      dialog.detectChanges();
+      expect(escape.defaultPrevented).toBe(true);
+      expect(confirm.request()).toBeNull();
+      expect(options()).toBe(true);
+      dialog.destroy();
     });
 
     it('moves the focus into the options when they open', () => {
