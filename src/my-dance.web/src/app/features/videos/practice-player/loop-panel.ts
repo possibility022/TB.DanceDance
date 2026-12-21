@@ -5,192 +5,148 @@ import {
   MAX_LOOP_PAUSE_SECONDS,
   clampPause,
 } from '../../../shared/playback/practice-loop';
-import { OptionCard } from './option-card';
 import { formatExactTime } from '../../../shared/playback/time-text';
-import { PLAYER_SHORTCUTS } from './player-shortcuts';
 
 let nextId = 0;
 
 /** Which part repeats: on or off, where it starts and ends, and the pause between repeats. */
 @Component({
   selector: 'app-loop-panel',
-  imports: [OptionCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset [disabled]="!available()">
       <legend class="is-sr-only">Practice loop</legend>
-      <app-option-card title="Part">
-        <div class="switch-row">
-          <input
-            type="checkbox"
-            role="switch"
-            [id]="id"
-            [checked]="enabled()"
-            [attr.aria-describedby]="id + '-summary'"
-            (change)="enabledChange.emit($any($event.target).checked)"
-          />
-          <label [for]="id">Repeat a part</label>
-          <span class="shortcut">({{ shortcuts.loop }})</span>
-        </div>
-        <p class="summary" [id]="id + '-summary'">{{ summary() }}</p>
-        <div class="times">
-          @for (part of parts; track part) {
-            <div class="edge">
-              <p class="readout">
-                <span>{{ part === 'start' ? 'Start' : 'End' }}</span>
-                <output [id]="id + '-' + part">{{ time(part) }}</output>
-              </p>
-              <div
-                class="nudges"
-                role="group"
-                [attr.aria-label]="part === 'start' ? 'Move the loop start' : 'Move the loop end'"
-                [attr.aria-describedby]="id + '-' + part"
-              >
-                @for (step of nudges; track step.seconds) {
-                  <button
-                    type="button"
-                    class="button is-small"
-                    [attr.aria-label]="(part === 'start' ? 'Loop start ' : 'Loop end ') + step.text"
-                    (click)="nudge.emit({ part, seconds: step.seconds })"
-                  >
-                    {{ step.text }}
-                  </button>
-                }
-              </div>
-            </div>
+      <div class="switch-row">
+        <span class="heading">Part</span>
+        @if (chosen()) {
+          <output class="length">Repeating {{ length() }}</output>
+          <button
+            type="button"
+            class="button is-small is-text"
+            aria-label="Clear loop"
+            (click)="clear.emit()"
+          >
+            Clear
+          </button>
+        } @else {
+          <span class="hint">Drag on the timeline</span>
+        }
+      </div>
+      @for (part of parts; track part) {
+        <div
+          class="edge"
+          role="group"
+          [attr.aria-label]="part === 'start' ? 'Loop start' : 'Loop end'"
+        >
+          <span class="name">{{ part === 'start' ? 'Start' : 'End' }}</span>
+          <output [id]="id + '-' + part">{{ time(part) }}</output>
+          @for (step of nudges; track step.seconds) {
+            <button
+              type="button"
+              class="button is-small"
+              [attr.aria-label]="(part === 'start' ? 'Loop start ' : 'Loop end ') + step.text"
+              (click)="nudge.emit({ part, seconds: step.seconds })"
+            >
+              {{ step.text }}
+            </button>
           }
         </div>
-        <p class="length">
-          <span>Length</span>
-          <output>{{ length() }}</output>
-        </p>
-      </app-option-card>
-      <app-option-card title="Repeat">
-        <p class="pause-label" [id]="id + '-pause'">Pause between repeats</p>
-        <div class="stepper" role="group" [attr.aria-labelledby]="id + '-pause'">
-          <button
-            type="button"
-            class="button"
-            aria-label="Shorter pause"
-            [attr.aria-disabled]="pauseSeconds() <= 0 ? 'true' : null"
-            (click)="stepPause(-1)"
-          >
-            −
-          </button>
-          <output class="pause-value">{{ pauseSeconds() }} s</output>
-          <button
-            type="button"
-            class="button"
-            aria-label="Longer pause"
-            [attr.aria-disabled]="pauseSeconds() >= maxPause ? 'true' : null"
-            (click)="stepPause(1)"
-          >
-            +
-          </button>
-        </div>
-      </app-option-card>
+      }
+      <div class="edge" role="group" [attr.aria-labelledby]="id + '-pause'">
+        <span class="name" [id]="id + '-pause'">Pause</span>
+        <output class="pause-value">{{ pauseSeconds() }} s</output>
+        <button
+          type="button"
+          class="button is-small"
+          aria-label="Shorter pause"
+          [attr.aria-disabled]="pauseSeconds() <= 0 ? 'true' : null"
+          (click)="stepPause(-1)"
+        >
+          −1 s
+        </button>
+        <button
+          type="button"
+          class="button is-small"
+          aria-label="Longer pause"
+          [attr.aria-disabled]="pauseSeconds() >= maxPause ? 'true' : null"
+          (click)="stepPause(1)"
+        >
+          +1 s
+        </button>
+      </div>
     </fieldset>
   `,
   styles: `
     :host {
-      display: contents;
+      display: block;
     }
     fieldset {
-      display: contents;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
     }
-    fieldset:disabled app-option-card {
+    fieldset:disabled {
       opacity: 0.6;
     }
-    .switch-row {
+    .heading {
+      font-weight: 700;
+    }
+    .switch-row,
+    .edge {
       display: flex;
       align-items: center;
       gap: 0.5rem;
+    }
+    .switch-row {
+      margin-bottom: 0.25rem;
       font-weight: 600;
     }
-    input[type='checkbox'] {
-      width: 1.25rem;
-      height: 1.25rem;
-      margin: 0;
-      accent-color: var(--bulma-link);
-    }
-    input[type='checkbox']:focus-visible {
-      outline: 2px solid var(--bulma-link);
-      outline-offset: 2px;
-    }
-    .shortcut,
-    .summary {
+    .hint {
+      margin-left: auto;
       font-weight: normal;
       font-size: 0.8125rem;
     }
-    .summary {
-      margin: 0.15rem 0 0.5rem;
-    }
-    .times {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: 0.75rem;
-    }
-    .readout,
     .length {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 0.25rem;
-      font-size: 0.875rem;
-    }
-    .readout output,
-    .length output {
+      margin-left: auto;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-    .length {
-      margin: 0.5rem 0 0;
+    .edge {
+      margin-top: 0.25rem;
+      font-size: 0.875rem;
     }
-    .nudges,
-    .stepper {
-      display: flex;
-      gap: 0.25rem;
+    .name {
+      min-width: 3rem;
     }
-    .nudges .button {
+    .edge output {
       flex: 1;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .edge .button {
+      min-width: 3.5rem;
       padding-inline: 0.25rem;
       font-variant-numeric: tabular-nums;
     }
-    .pause-label {
-      margin-bottom: 0.25rem;
-      font-size: 0.8125rem;
-    }
-    .stepper {
-      align-items: center;
-      justify-content: space-between;
-      max-width: 14rem;
-    }
-    .stepper .button {
-      width: 2.75rem;
-      height: 2.75rem;
-      font-size: 1.25rem;
-    }
-    .stepper .button[aria-disabled] {
+    .edge .button[aria-disabled] {
       opacity: 0.45;
     }
-    .pause-value {
-      font-size: 1.75rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
     @media (pointer: coarse) {
-      .nudges .button {
-        height: 2.75rem;
+      .edge .button {
+        height: 2.5rem;
       }
     }
   `,
 })
 export class LoopPanel {
-  readonly enabled = input.required<boolean>();
   readonly range = input.required<LoopRange>();
   /** False until the length of the recording is known. */
   readonly available = input(true);
+  /** A part was chosen, so there is something to clear. */
+  readonly chosen = input(false);
   readonly pauseSeconds = input(0);
-  readonly enabledChange = output<boolean>();
+  readonly clear = output<void>();
   /** An edge moved by a little: a nudge button. */
   readonly nudge = output<{ part: 'start' | 'end'; seconds: number }>();
   readonly pauseChange = output<number>();
@@ -201,25 +157,12 @@ export class LoopPanel {
     return `${(end - start).toFixed(2)} s`;
   });
   readonly nudges = [
-    { seconds: -1, text: '−1 s' },
     { seconds: -0.1, text: '−0.1 s' },
     { seconds: 0.1, text: '+0.1 s' },
-    { seconds: 1, text: '+1 s' },
   ] as const;
 
   readonly id = `loop-panel-${nextId++}`;
-  readonly shortcuts = PLAYER_SHORTCUTS;
   readonly maxPause = MAX_LOOP_PAUSE_SECONDS;
-  readonly summary = computed(() => {
-    const { start, end } = this.range();
-    const length = `${(end - start).toFixed(2)} s`;
-    const pause = this.pauseSeconds();
-    const between = pause > 0 ? `, with ${pause} s to get ready between repeats` : '';
-    return this.enabled()
-      ? `Repeats ${length} over and over${between}.`
-      : `Off. Turn it on to repeat ${length} over and over${between}.`;
-  });
-
   /** A moment of the part as the handles say it, to the hundredth. */
   time(part: 'start' | 'end'): string {
     const { start, end } = this.range();

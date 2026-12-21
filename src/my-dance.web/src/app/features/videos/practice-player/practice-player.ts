@@ -36,6 +36,7 @@ import {
   LoopRunner,
   LoopWait,
   clampPause,
+  defaultLoop,
   fitLoop,
   fullRange,
   dragLoopEdge,
@@ -48,7 +49,6 @@ import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
 import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
-import { OptionCard } from './option-card';
 import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
 import { RangeChange, Timeline } from './timeline';
@@ -57,6 +57,9 @@ import { RangeChange, Timeline } from './timeline';
 const BUFFERING_DELAY_MS = 300;
 /** Page Up and Page Down on the position slider. */
 const LONG_STEP_SECONDS = 10;
+
+/** How long the controls of full screen stay after the last touch. */
+const IDLE_CONTROLS_MS = 3000;
 
 let nextId = 0;
 /** The screens that have the button for the list of keys; the style sheet says the same. */
@@ -72,12 +75,15 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, LoopPanel, OptionCard, ShortcutList, SpeedControl, Timeline, ToolButton],
+  imports: [Icon, LoopPanel, ShortcutList, SpeedControl, Timeline, ToolButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
   styleUrl: './practice-player.scss',
   host: {
     '[class.has-options]': 'optionsOpen()',
+    '[class.is-idle]': 'controlsHidden()',
+    '(pointermove)': 'wake()',
+    '(pointerdown)': 'wake()',
     '(document:keydown)': 'onKeydown($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
@@ -112,6 +118,10 @@ export class PracticePlayer implements PlayerCommands {
   readonly rate = signal(NORMAL_PLAYBACK_RATE);
   readonly fullscreen = signal(false);
   readonly canFullscreen = signal(false);
+  /** In full screen the controls go away a few seconds after the last touch, while playing. */
+  private readonly idle = signal(false);
+  readonly controlsHidden = computed(() => this.fullscreen() && this.idle() && this.playing());
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
   readonly frameSeconds = signal(DEFAULT_FRAME_SECONDS);
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
   readonly announcement = signal('');
@@ -188,6 +198,7 @@ export class PracticePlayer implements PlayerCommands {
       this.loop.dispose();
       this.stopWatchingFrames();
       clearTimeout(this.bufferingTimer);
+      if (this.idleTimer) clearTimeout(this.idleTimer);
     });
   }
 
@@ -210,6 +221,7 @@ export class PracticePlayer implements PlayerCommands {
     this.optionsOpenChange.emit(open);
     if (open) {
       this.loadSaved();
+      this.ensurePart();
       // The panel is shown after this render: the focus moves into it, so the keyboard follows.
       afterNextRender(() => panel?.focus(), { injector: this.injector });
     } else if (hadFocus) {
@@ -376,6 +388,11 @@ export class PracticePlayer implements PlayerCommands {
 
   setLoopEnabled(enabled: boolean): void {
     if (enabled && !this.ready()) return;
+    // No part chosen: 5 s before the position to 10 s after it.
+    if (enabled && !this.rangeChosen()) {
+      this.loopRange.set(defaultLoop(this.time(), this.duration()));
+      this.rangeChosen.set(true);
+    }
     this.loopEnabled.set(enabled);
     this.syncLoop();
     this.persist();
@@ -383,8 +400,13 @@ export class PracticePlayer implements PlayerCommands {
 
   toggleLoop(): void {
     if (!this.ready()) return;
-    this.setLoopEnabled(!this.loopEnabled());
-    this.announce(this.loopEnabled() ? `Loop on. ${this.loopText()}` : 'Loop off');
+    // A part that is chosen always repeats: the key takes one, or lets it go.
+    if (this.rangeChosen()) {
+      this.clearLoop();
+      return;
+    }
+    this.setLoopEnabled(true);
+    this.announce(`Loop on. ${this.loopText()}`);
   }
 
   setLoopStartAt(time: number): void {
@@ -505,6 +527,7 @@ export class PracticePlayer implements PlayerCommands {
   // --- Keys ---
 
   onKeydown(event: KeyboardEvent): void {
+    this.wake();
     if (event.key === 'Escape' && this.onEscape(event)) {
       event.preventDefault();
       return;
@@ -562,6 +585,13 @@ export class PracticePlayer implements PlayerCommands {
     this.syncLoop();
     this.applyRate();
     this.video.muted = this.muted();
+    // The options were opened before the length was known.
+    if (this.optionsOpen()) this.ensurePart();
+  }
+
+  /** The options are open: the remembered part, or else 5 s before the position to 10 s after it. */
+  private ensurePart(): void {
+    if (this.ready() && !this.rangeChosen()) this.setLoopEnabled(true);
   }
 
   onProgress(): void {
@@ -641,7 +671,20 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onFullscreenChange(): void {
-    this.fullscreen.set(this.doc.fullscreenElement === this.host.nativeElement);
+    const on = this.doc.fullscreenElement === this.host.nativeElement;
+    this.fullscreen.set(on);
+    // The options are a page of their own and have no room in full screen.
+    if (on) this.setOptionsOpen(false);
+    this.wake();
+  }
+
+  /** A touch, a move of the pointer or a key: the controls show, and hide again after a while. */
+  wake(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    this.idle.set(false);
+    if (!this.fullscreen()) return;
+    this.idleTimer = setTimeout(() => this.idle.set(true), IDLE_CONTROLS_MS);
   }
 
   retry(): void {
@@ -690,7 +733,7 @@ export class PracticePlayer implements PlayerCommands {
     this.muted.set(false);
     const id = this.videoId();
     const saved = id ? this.store.get(id) : null;
-    this.loopEnabled.set(saved?.enabled ?? false);
+    this.loopEnabled.set(!!saved?.range);
     this.rangeChosen.set(!!saved?.range);
     this.loopRange.set(saved?.range ?? { start: 0, end: 0 });
     this.loopPause.set(saved?.pauseSeconds ?? 0);
@@ -711,7 +754,7 @@ export class PracticePlayer implements PlayerCommands {
       this.rangeChosen.set(true);
       this.loopRange.set(this.ready() ? fitLoop(saved.range, this.duration()) : saved.range);
     }
-    this.loopEnabled.set(saved.enabled);
+    this.loopEnabled.set(!!saved.range || this.rangeChosen());
     this.loopPause.set(saved.pauseSeconds);
     this.rate.set(saved.rate);
     if (!this.soundChosen) this.muted.set(saved.muted);
