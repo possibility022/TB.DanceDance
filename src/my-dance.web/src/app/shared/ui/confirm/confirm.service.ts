@@ -1,4 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
+import { filter } from 'rxjs';
 
 /** What a confirm dialog asks. */
 export interface ConfirmOptions {
@@ -33,13 +35,21 @@ export type DialogRequest =
 
 /**
  * Styled replacements for `window.confirm()` and `window.prompt()`. The dialog itself is drawn by
- * the one `<app-confirm-host>` in the app shell. A new question cancels one still open.
+ * the one `<app-confirm-host>` in the app shell. A new question cancels one still open, and so
+ * does leaving the page (Back): the question belongs to the page that asked it.
  */
 @Injectable({ providedIn: 'root' })
 export class ConfirmService {
   private readonly current = signal<DialogRequest | null>(null);
   /** The open question, for the host. */
   readonly request = this.current.asReadonly();
+
+  constructor() {
+    // Lives as long as the app: no unsubscribe.
+    inject(Router)
+      .events.pipe(filter((event) => event instanceof NavigationStart))
+      .subscribe(() => this.answer(null));
+  }
 
   /** Resolves to true when the user confirms, false when they cancel. */
   confirm(options: ConfirmOptions): Promise<boolean> {
