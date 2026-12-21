@@ -11,6 +11,8 @@ Angular 22 web app for TB.DanceDance (replaces the React app in `src/frontend`).
   ```bash
   dotnet dev-certs https --trust
   ```
+  On Linux the cert comes from `tools/generateDevCertificate.sh` (see the root README); accept the
+  browser warning once for both URLs, and add `127.0.0.1 host.docker.internal` to `/etc/hosts`.
 
 ## Port 3000 matters
 

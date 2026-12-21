@@ -17,7 +17,8 @@ description: >-
 The local environment is defined entirely in `local_environment.dockercompose.yaml` at the
 repo root. **Every compose command must pass `-f local_environment.dockercompose.yaml`** —
 there is no default `docker-compose.yml`. Run commands from the repo root
-(`C:\workspace\TB.DanceDance`).
+(`C:\workspace\TB.DanceDance` on the owner's Windows machine, `~/projects/TB.DanceDance` on Linux).
+The compose commands are the same on Windows and Linux; where a helper differs, both are given.
 
 > Shorthand used below: `DC = docker compose -f local_environment.dockercompose.yaml`
 
@@ -41,12 +42,24 @@ The API and auth server mount a dev cert and read an env file. If `up` fails on 
 cert/file, generate them first:
 
 ```powershell
-# Dev TLS cert mounted by api + authserver (volume: $USERPROFILE\.aspnet\https\aspnetapp.pfx)
+# Windows. Dev TLS cert mounted by api + authserver (%USERPROFILE%\.aspnet\https\aspnetapp.pfx)
 dotnet dev-certs https --clean
 dotnet dev-certs https -ep $env:USERPROFILE\.aspnet\https\aspnetapp.pfx -p 2918379123298173918273861
 
 tools\generateAuthSigningCert.ps1   # writes .env.authserver-certs (used by authserver)
 ```
+
+```bash
+# Linux / macOS (openssl). Cert goes to ~/.aspnet/https/aspnetapp.pfx, mode 644 so the
+# containers' 'app' user can read it (a 600 file fails with "Access ... is denied").
+tools/generateDevCertificate.sh
+tools/generateAuthSigningCert.sh --password <pw>   # writes .env.authserver-certs
+# Browsers on Linux also need: 127.0.0.1 host.docker.internal in /etc/hosts
+# (thumbnail/video SAS URLs use it). In Playwright, instead pass
+# --host-resolver-rules="MAP host.docker.internal 127.0.0.1" and ignoreHTTPSErrors.
+```
+
+Set `DEV_HTTPS_CERT` to mount a TLS cert from somewhere else.
 
 ## Lifecycle commands
 
@@ -99,7 +112,8 @@ Local dev enables the OAuth2 **password grant** (`AuthServer:AllowWeakPasswords=
 single REST call returns a JWT. Two seeded users, both password `1234`:
 `testemail@email.com` (user 1) and `testemail2@email.com` (user 2).
 
-Use the bundled helper (works in PowerShell 5.1 and 7; uses `curl.exe -k` for the dev cert):
+Use the bundled helper (PowerShell 5.1 and 7 on any OS; uses curl `-k` for the dev cert), or
+`get-token.sh` in bash (needs curl and jq):
 
 ```powershell
 # token metadata -> stderr, raw JWT -> stdout
@@ -107,6 +121,13 @@ Use the bundled helper (works in PowerShell 5.1 and 7; uses `curl.exe -k` for th
 .\.claude\skills\local-stack\scripts\get-token.ps1 -User 2         # second user
 $t = .\.claude\skills\local-stack\scripts\get-token.ps1 -Raw       # capture only the JWT
 .\.claude\skills\local-stack\scripts\get-token.ps1 -Convert        # converter (client_credentials)
+```
+
+```bash
+.claude/skills/local-stack/scripts/get-token.sh                      # user 1, read scope
+.claude/skills/local-stack/scripts/get-token.sh --user 2             # second user
+t=$(.claude/skills/local-stack/scripts/get-token.sh 2>/dev/null)     # capture only the JWT
+.claude/skills/local-stack/scripts/get-token.sh --convert            # converter (client_credentials)
 ```
 
 Then call the API:

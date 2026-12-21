@@ -4,21 +4,46 @@ Everything except the mobile app is dockerized and can be started with a single 
 
 ## Prerequisites
 
-Before starting the environment for the first time, generate the auth server signing certificates:
+Before starting the environment for the first time, create two sets of certificates: the TLS
+certificate the API and the auth server serve HTTPS with, and the auth server signing certificates.
+
+**Windows (PowerShell):**
 
 ```powershell
+dotnet dev-certs https --clean
+dotnet dev-certs https -ep $env:USERPROFILE\.aspnet\https\aspnetapp.pfx -p 2918379123298173918273861
+dotnet dev-certs https --trust
 tools/generateAuthSigningCert.ps1
 ```
 
-You will be prompted for a password that protects the generated certificates. The script writes the certificates and their passwords to `.env.authserver-certs` (used by Docker Compose) and updates `src/authserver/appsettings.Local.json`.
+**Linux / macOS (bash, needs `openssl`; `jq` only to update `appsettings.Local.json`):**
 
-> Re-run with `-Force` to regenerate existing certificates.
+```bash
+tools/generateDevCertificate.sh      # ~/.aspnet/https/aspnetapp.pfx, readable by the containers
+tools/generateAuthSigningCert.sh     # same as the PowerShell script
+```
+
+The signing script asks for a password that protects the generated certificates. It writes the
+certificates and their passwords to `.env.authserver-certs` (used by Docker Compose) and updates
+`src/authserver/appsettings.Local.json` when that file exists.
+
+> Re-run with `-Force` (PowerShell) or `--force` (bash) to regenerate existing certificates.
+
+Docker Compose mounts the TLS certificate from `%USERPROFILE%\.aspnet\https\aspnetapp.pfx` on
+Windows and `~/.aspnet/https/aspnetapp.pfx` elsewhere; set `DEV_HTTPS_CERT` to use another file.
+
+On Linux the browser must also resolve `host.docker.internal` (thumbnail and video URLs from the
+local API use it; Docker Desktop adds it on Windows and macOS):
+
+```bash
+echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts
+```
 
 ## Start the environment
 
 Run:
 ```powershell
-docker compose -f .\local_environment.dockercompose.yaml up
+docker compose -f local_environment.dockercompose.yaml up
 ```
 
 This will start:
