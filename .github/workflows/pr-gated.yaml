@@ -11,6 +11,40 @@ env:
   DOTNET_ANDROID_VERSION: 'net11.0-android'
 
 jobs:
+  # Decides which optional gates this PR needs. The mobile build takes ~15 minutes on Windows
+  # and most PRs don't touch the app, so it runs only when the PR changes something it builds
+  # or tests. A job skipped by its `if` reports as "skipped", which counts as passed.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Detect changed areas
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # What the mobile build and tests compile: the app, its library and tests, the API
+          # contracts they share with the backend, the test fixture the mobile tests reuse,
+          # and this workflow.
+          mobile_paths='^(src/mobile/|src/tests/TB\.DanceDance\.Mobile\.Tests/|src/backend/TB\.DanceDance\.API\.Contracts/|src/tests/TB\.DanceDance\.Tests/TestsFixture/|\.github/workflows/pr-gated\.yaml$)'
+          if ! changed=$(git diff --name-only "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA"); then
+            echo "::warning::Could not list the changed files; running every gate."
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if grep -qE "$mobile_paths" <<<"$changed"; then
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            echo "Mobile-related changes:"; grep -E "$mobile_paths" <<<"$changed"
+          else
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+            echo "No mobile-related changes: gated-build-mobile is skipped."
+          fi
+
   gated-build-api:
     runs-on: ubuntu-latest
     env:
@@ -51,6 +85,8 @@ jobs:
         
         
   gated-build-mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: windows-latest
     env:
       ManualAzuriteConfigured: true
