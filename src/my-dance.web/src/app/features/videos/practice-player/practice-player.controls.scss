@@ -1,0 +1,210 @@
+/*
+ * The controls straight on the picture: no bar, white on a light fill of 25% black and a gradient at
+ * the top and at the foot. The layer lets the pointer through to the picture; only what can be
+ * pressed takes it.
+ */
+.controls {
+  /* Bulma's dark theme is on this layer; these are the app's own or stronger than Bulma's. */
+  --app-accent: var(--bulma-primary-60);
+  --app-accent-soft: hsl(0 0% 100% / 0.16);
+  --bulma-text-strong: #fff;
+  --bulma-link: #fff;
+  --bulma-background-hover: hsl(0 0% 100% / 0.16);
+  --bulma-background-active: hsl(0 0% 100% / 0.28);
+  --edge: 1rem;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  color: #fff;
+  pointer-events: none;
+}
+
+.controls :is(app-tool-button, app-timeline, .shortcuts-pop),
+app-transport ::ng-deep button {
+  pointer-events: auto;
+}
+
+app-transport,
+app-transport ::ng-deep app-tool-button {
+  pointer-events: none;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: hsl(0 0% 0% / 0.25);
+}
+
+/* Above the gradients, which reach the middle of a small picture. */
+app-transport {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.top,
+.foot {
+  position: absolute;
+  inset-inline: 0;
+  padding-inline: var(--edge);
+}
+
+.top {
+  --tool-size: 2.75rem;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+  padding-bottom: 2rem;
+  background: linear-gradient(hsl(0 0% 0% / 0.65), hsl(0 0% 0% / 0.4) 50%, transparent);
+}
+
+.extras {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.foot {
+  bottom: 0;
+  padding-top: 2.5rem;
+  padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, hsl(0 0% 0% / 0.45) 45%, hsl(0 0% 0% / 0.7));
+}
+
+.under {
+  --tool-size: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -0.5rem;
+  /* In line with the ends of the track. */
+  padding-inline: 1.25rem 0.625rem;
+}
+
+.clock {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.total {
+  font-weight: 400;
+  color: hsl(0 0% 100% / 0.85);
+}
+
+.controls.is-loading .clock {
+  opacity: 0.7;
+}
+
+.help {
+  display: none;
+}
+
+.shortcuts-pop {
+  display: none;
+  position: absolute;
+  top: 3.5rem;
+  right: var(--edge);
+  box-sizing: border-box;
+  width: min(34rem, calc(100vw - 2 * var(--edge)));
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  border: 1px solid hsl(0 0% 100% / 0.16);
+  border-radius: var(--bulma-radius);
+  background: hsl(0 0% 8% / 0.94);
+  box-shadow: 0 4px 16px hsl(0 0% 0% / 0.4);
+}
+
+.shortcuts-pop:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* The list of keys is for a keyboard and a mouse; a phone has no use for it. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .help {
+    display: inline-flex;
+    /* Bulma has a class of this name, with a margin. */
+    margin: 0;
+  }
+
+  .shortcuts-pop:not([hidden]) {
+    display: block;
+  }
+
+  /* The margins of the reference: about 4% of the width, 1.25rem of which the timeline brings. */
+  .controls {
+    --edge: calc(4vw - 1.25rem);
+  }
+
+  .top {
+    --app-icon-size: 1.5rem;
+    padding-top: 1rem;
+    padding-inline: calc(var(--edge) + 0.625rem);
+  }
+
+  .extras {
+    gap: 0.75rem;
+  }
+
+  .foot {
+    padding-top: 4rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .under {
+    --app-icon-size: 1.5rem;
+  }
+
+  .clock {
+    font-size: 1rem;
+  }
+}
+
+/* The timeline has more room for its handles there. */
+@media (pointer: coarse) {
+  .controls {
+    --edge: 0.25rem;
+  }
+
+  .under {
+    padding-inline: 1.75rem 0.75rem;
+  }
+}
+
+/* Gone, but in reach of the Tab key and of a screen reader, which bring them back. */
+.shade,
+.top,
+.foot,
+app-transport {
+  transition: opacity 0.25s ease;
+}
+
+:host(.is-idle) .controls > * {
+  opacity: 0;
+}
+
+:host(.is-idle) .controls,
+:host(.is-idle) .controls :is(app-tool-button, app-timeline, .shortcuts-pop),
+:host(.is-idle) app-transport ::ng-deep button {
+  pointer-events: none;
+}
+
+:host(.is-idle) .video {
+  cursor: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shade,
+  .top,
+  .foot,
+  app-transport {
+    transition: none;
+  }
+}

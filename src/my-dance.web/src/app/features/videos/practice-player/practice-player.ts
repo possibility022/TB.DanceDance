@@ -45,7 +45,6 @@ import {
 } from '../../../shared/playback/practice-loop';
 import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
-import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
 import { ControlsVisibility } from './controls-visibility';
 import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
@@ -53,6 +52,7 @@ import { LoopPanel } from './loop-panel';
 import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
 import { RangeChange, Timeline } from './timeline';
+import { Transport } from './transport';
 import { anyModalOpen } from '../../../shared/ui/modal/modal';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
@@ -62,8 +62,8 @@ const LONG_STEP_SECONDS = 10;
 
 let nextId = 0;
 /**
- * A desktop with a mouse: the screens that have the button for the list of keys and the one-row
- * bar; the style sheet says the same.
+ * A desktop with a mouse: the screens that have the button for the list of keys; the style sheet
+ * says the same.
  */
 const SHORTCUTS_QUERY = '(hover: hover) and (pointer: fine) and (min-width: 1024px)';
 
@@ -71,16 +71,16 @@ const SHORTCUTS_QUERY = '(hover: hover) and (pointer: fine) and (min-width: 1024
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 /**
- * A player for learning steps: its own controls in place of the browser's, a speed between
+ * A player for learning steps: its own controls over the picture, a speed between
  * quarter and double, steps of one frame or one second, a part that repeats with time to get
  * ready in between, and keyboard shortcuts.
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, LoopPanel, ShortcutList, SpeedControl, Timeline, ToolButton],
+  imports: [LoopPanel, ShortcutList, SpeedControl, Timeline, ToolButton, Transport],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
-  styleUrls: ['./practice-player.scss', './practice-player.desktop.scss'],
+  styleUrls: ['./practice-player.scss', './practice-player.controls.scss'],
   host: {
     '[class.has-options]': 'optionsOpen()',
     '[class.is-idle]': 'controls.hidden()',
@@ -145,6 +145,8 @@ export class PracticePlayer implements PlayerCommands {
   readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
   /** During the pause between repeats the video stands, but the loop goes on. */
   readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
+  /** The countdown and the message of a failure take the place of the buttons in the middle. */
+  readonly centreFree = computed(() => !this.loopWait().waiting && !this.failed());
   /** Up to where the recording is loaded from the playhead, in seconds. */
   readonly bufferedEnd = signal(0);
 
@@ -225,7 +227,7 @@ export class PracticePlayer implements PlayerCommands {
       afterNextRender(
         () => {
           panel?.focus();
-          // On a desktop the card sits under the picture: bring it into view above the sticky bar.
+          // On a desktop the card sits under the picture: bring it into view.
           if (this.isDesktop()) panel?.scrollIntoView?.({ block: 'nearest' });
         },
         { injector: this.injector },

@@ -482,7 +482,22 @@ describe('PracticePlayer', () => {
         expect(countdown()).toBeNull();
       });
 
-      it('stops the loop with Pause or Space', () => {
+      it('takes the place of the buttons in the middle, and gives it back', () => {
+        expect(el.querySelector('app-transport')).toBeNull();
+        click('Start now');
+        expect(el.querySelector('app-transport')).not.toBeNull();
+      });
+
+      it('stops the loop with its own Pause button', () => {
+        click('Pause');
+        expect(countdown()).toBeNull();
+        expect(button('Play')).toBeTruthy();
+        media.play.mockClear();
+        vi.advanceTimersByTime(5000);
+        expect(media.play).not.toHaveBeenCalled();
+      });
+
+      it('stops the loop with Space', () => {
         press(' ');
         expect(countdown()).toBeNull();
         expect(button('Play')).toBeTruthy();
@@ -511,7 +526,7 @@ describe('PracticePlayer', () => {
     it('says Loading until the length is known, then stops', () => {
       fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob9'));
       render();
-      expect(el.querySelector('.is-loading')?.textContent).toContain('Loading');
+      expect(el.querySelector('.overlay.is-loading .spinner')).not.toBeNull();
       expect(el.querySelector('.loading-status')?.textContent).toBe('Loading');
       video.dispatchEvent(new Event('loadedmetadata'));
       render();
@@ -607,7 +622,7 @@ describe('PracticePlayer', () => {
       render();
       expect(overlay()).toBeNull();
       expect(status()).toBe('');
-      expect(el.querySelector('.dock')!.classList.contains('is-loading')).toBe(true);
+      expect(el.querySelector('.controls')!.classList.contains('is-loading')).toBe(true);
     });
 
     it('takes the overlay away when play is pressed', () => {
@@ -719,6 +734,20 @@ describe('PracticePlayer', () => {
           (id && el.querySelector(`label[for="${id}"]`)?.textContent?.trim());
         expect(name, control.outerHTML).toBeTruthy();
       }
+    });
+
+    it('puts Play first in the order of the Tab key, then the timeline, then the rest', () => {
+      const names = [
+        ...el.querySelectorAll<HTMLElement>('.controls button, .controls [role="slider"]'),
+      ].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+      expect(names.slice(0, 5)).toEqual([
+        'Back 5 seconds',
+        'Play',
+        'Forward 5 seconds',
+        'Position',
+        'Back to start',
+      ]);
+      expect(names[5]).toBe('Select part');
     });
 
     it('groups the controls under names', () => {
@@ -1243,8 +1272,8 @@ describe('PracticePlayer', () => {
         expect(other.nativeElement.querySelector('section.options').id).not.toBe(section().id);
       });
 
-      it('has no speed or loop controls in the main bar, open or closed', () => {
-        const main = () => el.querySelector<HTMLElement>('.bar')!;
+      it('has no speed or loop controls over the picture, open or closed', () => {
+        const main = () => el.querySelector<HTMLElement>('.controls')!;
         for (let round = 0; round < 2; round++) {
           expect(main().querySelector('select')).toBeNull();
           expect(main().querySelector('input')).toBeNull();
@@ -1706,13 +1735,19 @@ describe('PracticePlayer', () => {
     describe('before the length is known', () => {
       beforeEach(() => unload());
 
-      it('shows Loading over the picture and no other overlay', () => {
-        expect(el.querySelector('.overlay.is-loading')?.textContent).toContain('Loading');
+      it('shows a spinner over the picture and no other overlay', () => {
+        expect(el.querySelectorAll('.overlay').length).toBe(1);
+        expect(el.querySelector('.overlay.is-loading .spinner')).not.toBeNull();
         expect(el.querySelector('[role="alert"]')).toBeNull();
       });
 
-      it('marks the dock as loading and disables the timeline', () => {
-        expect(el.querySelector('.dock')!.classList.contains('is-loading')).toBe(true);
+      it('leaves Play in reach: a browser can wait for it before it loads anything', () => {
+        click('Play');
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
+      it('marks the controls as loading and disables the timeline', () => {
+        expect(el.querySelector('.controls')!.classList.contains('is-loading')).toBe(true);
         expect(el.querySelector('.timeline')!.classList.contains('is-disabled')).toBe(true);
         expect(thumb().getAttribute('aria-disabled')).toBe('true');
         expect(thumb().tabIndex).toBe(-1);
@@ -1754,7 +1789,7 @@ describe('PracticePlayer', () => {
         video.dispatchEvent(new Event('loadedmetadata'));
         render();
         expect(el.querySelector('.overlay.is-loading')).toBeNull();
-        expect(el.querySelector('.dock')!.classList.contains('is-loading')).toBe(false);
+        expect(el.querySelector('.controls')!.classList.contains('is-loading')).toBe(false);
         expect(unavailable('Back 5 seconds')).toBe(false);
         expect(thumb().tabIndex).toBe(0);
       });
@@ -1798,10 +1833,17 @@ describe('PracticePlayer', () => {
         expect(el.querySelector('.overlay.is-loading')).toBeNull();
       });
 
-      it('keeps the controls working', () => {
+      it('takes the place of the buttons in the middle, which come back with Try again', () => {
+        expect(el.querySelector('app-transport')).toBeNull();
+        click('Try again');
+        expect(el.querySelector('app-transport')).not.toBeNull();
+      });
+
+      it('keeps the other controls working', () => {
         timeUpdate(10);
-        click('Back 5 seconds');
-        expect(video.currentTime).toBe(5);
+        click('Back to start');
+        expect(video.currentTime).toBe(0);
+        timeUpdate(5);
         press('[');
         expect(state().loopEnabled()).toBe(true);
         click('Select part');
@@ -2253,7 +2295,7 @@ describe('PracticePlayer', () => {
         expect(video.currentTime).toBeCloseTo(150.5 / 30, 4);
       });
 
-      it('end a countdown when one of them moves the position', () => {
+      it('end a countdown when the position moves', () => {
         vi.useFakeTimers();
         timeUpdate(4);
         press('[');
@@ -2263,7 +2305,8 @@ describe('PracticePlayer', () => {
         setPause(3);
         void video.play();
         timeUpdate(8);
-        click('Back 5 seconds');
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        click('Back to start of loop');
         expect(el.querySelector('.is-countdown')).toBeNull();
       });
     });
@@ -2312,11 +2355,11 @@ describe('PracticePlayer', () => {
         );
       });
 
-      it('keeps the timeline, the bar and the Options button outside of it', () => {
+      it('keeps the timeline and the Options button outside of it, on the picture', () => {
         expect(section().querySelector('app-timeline')).toBeNull();
         expect(section().contains(button('Select part'))).toBe(false);
-        expect(el.querySelector('.dock app-timeline')).not.toBeNull();
-        expect(el.querySelector('.dock .bar')).not.toBeNull();
+        expect(el.querySelector('.stage app-timeline')).not.toBeNull();
+        expect(el.querySelector('.stage')!.contains(button('Select part'))).toBe(true);
       });
     });
 
@@ -2758,7 +2801,7 @@ describe('PracticePlayer', () => {
       expect(pop().getAttribute('role')).toBe('dialog');
       expect(pop().getAttribute('aria-label')).toBe('Keyboard shortcuts');
       expect(pop().tabIndex).toBe(-1);
-      expect(pop().parentElement!.classList.contains('dock')).toBe(true);
+      expect(pop().closest('.stage')).not.toBeNull();
     });
 
     it('keeps aria-expanded in step with the list', () => {
@@ -3105,7 +3148,7 @@ describe('PracticePlayer', () => {
       for (const name of ['Play', 'Back 5 seconds', 'Forward 5 seconds', 'Sound off']) {
         expect(button(name), name).toBeTruthy();
       }
-      expect(el.querySelector('.dock app-timeline')).not.toBeNull();
+      expect(el.querySelector('.stage app-timeline')).not.toBeNull();
     });
 
     describe('hiding', () => {

@@ -28,22 +28,114 @@
   >
     Your browser doesn’t support embedded video.
   </video>
+
+  <div class="controls" data-theme="dark" [class.is-loading]="!ready()">
+    <div class="shade"></div>
+    @if (centreFree()) {
+      <app-transport
+        [playing]="shownPlaying()"
+        [ready]="ready()"
+        (toggle)="togglePlay()"
+        (step)="stepSeconds($event)"
+      />
+    }
+    <div class="foot">
+      <app-timeline
+        [selecting]="optionsOpen()"
+        [duration]="duration()"
+        [time]="time()"
+        [ready]="ready()"
+        [bufferedEnd]="bufferedEnd()"
+        [range]="loopRange()"
+        [showLoop]="loopEnabled() && rangeChosen()"
+        [positionText]="positionText()"
+        (seek)="seekTo($event)"
+        (scrubStart)="onScrubStart()"
+        (scrubEnd)="onScrubEnd()"
+        (rangeChange)="onRangeChange($event)"
+        (rangeDone)="onRangeDone($event)"
+        (positionKey)="onSliderKeydown($event)"
+      />
+      <div class="under">
+        <p class="clock">
+          <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
+          <span class="total">/ {{ formatTime(duration()) }}</span>
+        </p>
+        <app-tool-button
+          icon="toStart"
+          [label]="startLabel()"
+          [unavailable]="!ready()"
+          (pressed)="toLoopStart()"
+        />
+      </div>
+    </div>
+    <div class="top">
+      @if (!fullscreen()) {
+        <app-tool-button
+          icon="loop"
+          label="Select part"
+          [showLabel]="true"
+          [expanded]="optionsOpen()"
+          [controls]="optionsId"
+          (pressed)="toggleOptions()"
+        />
+      }
+      <div class="extras">
+        <app-tool-button
+          class="help"
+          icon="help"
+          label="Keyboard shortcuts"
+          popup="dialog"
+          [expanded]="shortcutsOpen()"
+          [controls]="shortcutsId"
+          (pressed)="toggleShortcuts()"
+        />
+        <app-tool-button
+          [icon]="muted() ? 'muted' : 'volume'"
+          [label]="muted() ? 'Sound on' : 'Sound off'"
+          [shortcut]="shortcuts.mute"
+          (pressed)="toggleMute()"
+        />
+        @if (canFullscreen()) {
+          <app-tool-button
+            [icon]="fullscreen() ? 'exitFullscreen' : 'fullscreen'"
+            [label]="fullscreen() ? 'Leave full screen' : 'Full screen'"
+            [shortcut]="shortcuts.fullscreen"
+            (pressed)="toggleFullscreen()"
+          />
+        }
+      </div>
+      <div
+        class="shortcuts-pop"
+        role="dialog"
+        aria-label="Keyboard shortcuts"
+        tabindex="-1"
+        [id]="shortcutsId"
+        [hidden]="!shortcutsOpen()"
+      >
+        <app-shortcut-list [folded]="false" />
+      </div>
+    </div>
+  </div>
+
   @if (loopWait().waiting) {
     <div class="overlay is-countdown">
       <p class="count" aria-hidden="true">{{ loopWait().secondsLeft }}</p>
       <p>Next repeat in {{ loopWait().secondsLeft }} s</p>
-      <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
+      <div class="overlay-buttons">
+        <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
+        <button type="button" class="button is-small" (click)="togglePlay()">Pause</button>
+      </div>
     </div>
   }
   @if (failed()) {
-    <div class="overlay" role="alert">
+    <div class="overlay is-failed" role="alert">
       <p>We couldn’t play this recording.</p>
       <button type="button" class="button is-small" (click)="retry()">Try again</button>
     </div>
   } @else if (loading()) {
     <div class="overlay is-loading" aria-hidden="true">
       <span class="spinner"></span>
-      <span>Loading</span>
     </div>
   } @else if (buffering()) {
     <div class="overlay is-waiting" role="status">
@@ -74,107 +166,3 @@
 
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
 <p class="is-sr-only loading-status" role="status">{{ loading() ? 'Loading' : '' }}</p>
-
-<div class="dock" [class.is-loading]="!ready()">
-  <app-timeline
-    [selecting]="optionsOpen()"
-    [duration]="duration()"
-    [time]="time()"
-    [ready]="ready()"
-    [bufferedEnd]="bufferedEnd()"
-    [range]="loopRange()"
-    [showLoop]="loopEnabled() && rangeChosen()"
-    [positionText]="positionText()"
-    (seek)="seekTo($event)"
-    (scrubStart)="onScrubStart()"
-    (scrubEnd)="onScrubEnd()"
-    (rangeChange)="onRangeChange($event)"
-    (rangeDone)="onRangeDone($event)"
-    (positionKey)="onSliderKeydown($event)"
-  />
-
-  <div class="bar">
-    <div class="transport" role="group" aria-label="Playback">
-      <app-tool-button
-        icon="back5"
-        label="Back 5 seconds"
-        [unavailable]="!ready()"
-        (pressed)="stepSeconds(-5)"
-      />
-      <app-tool-button
-        icon="toStart"
-        [label]="startLabel()"
-        [unavailable]="!ready()"
-        (pressed)="toLoopStart()"
-      />
-      <button
-        type="button"
-        class="play"
-        [attr.aria-label]="shownPlaying() ? 'Pause' : 'Play'"
-        [title]="(shownPlaying() ? 'Pause' : 'Play') + ' (' + shortcuts.play + ')'"
-        (click)="togglePlay()"
-      >
-        <app-icon [name]="shownPlaying() ? 'pause' : 'play'" />
-      </button>
-      <app-tool-button
-        icon="forward5"
-        label="Forward 5 seconds"
-        [unavailable]="!ready()"
-        (pressed)="stepSeconds(5)"
-      />
-    </div>
-
-    <div class="status">
-      <p class="clock">
-        <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
-        <span class="total">/ {{ formatTime(duration()) }}</span>
-      </p>
-    </div>
-
-    <div class="extras">
-      <app-tool-button
-        class="help"
-        icon="help"
-        label="Keyboard shortcuts"
-        popup="dialog"
-        [expanded]="shortcutsOpen()"
-        [controls]="shortcutsId"
-        (pressed)="toggleShortcuts()"
-      />
-      <app-tool-button
-        [icon]="muted() ? 'muted' : 'volume'"
-        [label]="muted() ? 'Sound on' : 'Sound off'"
-        [shortcut]="shortcuts.mute"
-        (pressed)="toggleMute()"
-      />
-      @if (canFullscreen()) {
-        <app-tool-button
-          [icon]="fullscreen() ? 'exitFullscreen' : 'fullscreen'"
-          [label]="fullscreen() ? 'Leave full screen' : 'Full screen'"
-          [shortcut]="shortcuts.fullscreen"
-          (pressed)="toggleFullscreen()"
-        />
-      }
-      @if (!fullscreen()) {
-        <app-tool-button
-          icon="loop"
-          label="Select part"
-          [showLabel]="true"
-          [expanded]="optionsOpen()"
-          [controls]="optionsId"
-          (pressed)="toggleOptions()"
-        />
-      }
-    </div>
-  </div>
-  <div
-    class="shortcuts-pop"
-    role="dialog"
-    aria-label="Keyboard shortcuts"
-    tabindex="-1"
-    [id]="shortcutsId"
-    [hidden]="!shortcutsOpen()"
-  >
-    <app-shortcut-list [folded]="false" />
-  </div>
-</div>
