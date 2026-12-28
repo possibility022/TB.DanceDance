@@ -1139,4 +1139,38 @@ describe('Timeline', () => {
     const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
     expect(css).toMatch(/touch-action:\s*none/);
   });
+
+  describe('saying that something is held', () => {
+    let held: boolean[];
+    beforeEach(() => {
+      held = [];
+      fixture.componentInstance.dragChange.subscribe((on) => held.push(on));
+    });
+
+    it('says so from the press to the release, for the thumb, a handle and the track', () => {
+      for (const target of [thumb(), handle('Loop end'), track()]) {
+        held.length = 0;
+        pointer(target, 'pointerdown', 50);
+        expect(held).toEqual([true]);
+        pointer(timeline(), 'pointermove', 70);
+        expect(held).toEqual([true]);
+        pointer(timeline(), 'pointerup', 70);
+        expect(held).toEqual([true, false]);
+      }
+    });
+
+    it('says once that it is over when the browser takes the pointer away', () => {
+      pointer(thumb(), 'pointerdown', 50);
+      pointer(timeline(), 'pointercancel', 50);
+      pointer(timeline(), 'lostpointercapture', 50);
+      expect(held).toEqual([true, false]);
+    });
+
+    it('says nothing for a press that takes nothing', () => {
+      pointer(thumb(), 'pointerdown', 50, { button: 2 });
+      set('ready', false);
+      pointer(track(), 'pointerdown', 50);
+      expect(held).toEqual([]);
+    });
+  });
 });

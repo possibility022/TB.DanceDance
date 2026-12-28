@@ -19,9 +19,10 @@
   pointer-events: none;
 }
 
+/* What can be pressed; nothing of a region that is hidden. */
 .controls :is(app-tool-button, app-timeline, .shortcuts-pop),
 app-transport ::ng-deep button {
-  pointer-events: auto;
+  pointer-events: var(--press, auto);
 }
 
 app-transport,
@@ -69,7 +70,7 @@ app-transport {
 
 .foot {
   bottom: 0;
-  padding-top: 2.5rem;
+  padding-top: 1rem;
   padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, hsl(0 0% 0% / 0.45) 45%, hsl(0 0% 0% / 0.7));
 }
@@ -178,7 +179,10 @@ app-transport {
   }
 }
 
-/* Gone, but in reach of the Tab key and of a screen reader, which bring them back. */
+/*
+ * Gone, but in reach of the Tab key and of a screen reader, which bring them back. While a part is
+ * being chosen the timeline stays.
+ */
 .shade,
 .top,
 .foot,
@@ -186,14 +190,10 @@ app-transport {
   transition: opacity 0.25s ease;
 }
 
-:host(.is-idle) .controls > * {
+:host(.is-idle) :is(.shade, .top, app-transport),
+:host(.is-idle:not(.has-options)) .foot {
+  --press: none;
   opacity: 0;
-}
-
-:host(.is-idle) .controls,
-:host(.is-idle) .controls :is(app-tool-button, app-timeline, .shortcuts-pop),
-:host(.is-idle) app-transport ::ng-deep button {
-  pointer-events: none;
 }
 
 :host(.is-idle) .video {

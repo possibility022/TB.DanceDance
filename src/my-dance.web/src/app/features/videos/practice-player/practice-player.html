@@ -1,4 +1,9 @@
-<div class="stage">
+<div
+  class="stage"
+  (pointermove)="onStagePointer($event)"
+  (pointerdown)="onStagePointer($event)"
+  (pointerleave)="onStageLeave($event)"
+>
   <video
     #video
     class="video"
@@ -8,7 +13,8 @@
     [src]="src()"
     [attr.poster]="poster()"
     [attr.aria-label]="label() || null"
-    (click)="togglePlay()"
+    (click)="onPictureClick()"
+    (dblclick)="onPictureDoubleClick()"
     (contextmenu)="$event.preventDefault()"
     (loadedmetadata)="onMetadata()"
     (durationchange)="onMetadata()"
@@ -29,7 +35,14 @@
     Your browser doesn’t support embedded video.
   </video>
 
-  <div class="controls" data-theme="dark" [class.is-loading]="!ready()">
+  <div
+    #layer
+    class="controls"
+    data-theme="dark"
+    [class.is-loading]="!ready()"
+    (focusin)="onControlsFocus()"
+    (focusout)="onControlsBlur()"
+  >
     <div class="shade"></div>
     @if (centreFree()) {
       <app-transport
@@ -39,7 +52,7 @@
         (step)="stepSeconds($event)"
       />
     }
-    <div class="foot">
+    <div #foot class="foot">
       <app-timeline
         [selecting]="optionsOpen()"
         [duration]="duration()"
@@ -55,6 +68,7 @@
         (rangeChange)="onRangeChange($event)"
         (rangeDone)="onRangeDone($event)"
         (positionKey)="onSliderKeydown($event)"
+        (dragChange)="onDragChange($event)"
       />
       <div class="under">
         <p class="clock">
@@ -124,7 +138,7 @@
       <p>Next repeat in {{ loopWait().secondsLeft }} s</p>
       <div class="overlay-buttons">
         <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
-        <button type="button" class="button is-small" (click)="togglePlay()">Pause</button>
+        <button type="button" class="button is-small is-pause" (click)="togglePlay()">Pause</button>
       </div>
     </div>
   }

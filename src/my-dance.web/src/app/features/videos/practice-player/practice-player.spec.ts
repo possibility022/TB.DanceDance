@@ -3130,7 +3130,6 @@ describe('PracticePlayer', () => {
       document.dispatchEvent(new Event('fullscreenchange'));
       render();
     };
-    const hidden = () => el.classList.contains('is-idle');
     afterEach(() => leave());
 
     it('has no Select part button, and closes the options that were open', () => {
@@ -3150,68 +3149,308 @@ describe('PracticePlayer', () => {
       }
       expect(el.querySelector('.stage app-timeline')).not.toBeNull();
     });
+  });
 
-    describe('hiding', () => {
-      beforeEach(() => vi.useFakeTimers());
+  describe('when the controls show', () => {
+    const hidden = () => el.classList.contains('is-idle');
+    const later = (ms = 3000) => {
+      vi.advanceTimersByTime(ms);
+      render();
+    };
+    const stage = () => el.querySelector<HTMLElement>('.stage')!;
+    /** jsdom has no PointerEvent; the player reads only the kind of pointer. */
+    const touchOrMouse = (kind: 'mouse' | 'touch', type: string, target: Element) => {
+      const event = new MouseEvent(type, { bubbles: type !== 'pointerleave', cancelable: true });
+      Object.defineProperty(event, 'pointerType', { value: kind });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      target.dispatchEvent(event);
+      render();
+    };
+    const tap = () => {
+      touchOrMouse('touch', 'pointerdown', video);
+      video.click();
+      render();
+    };
+    const start = () => {
+      void video.play();
+      render();
+    };
+    beforeEach(() => vi.useFakeTimers());
 
-      it('hides the controls 3 s after the last touch while playing', () => {
-        enter();
-        void video.play();
+    it('stay before the first play, however long and wherever the mouse is', () => {
+      later(60000);
+      expect(hidden()).toBe(false);
+      touchOrMouse('mouse', 'pointerleave', stage());
+      expect(hidden()).toBe(false);
+    });
+
+    it('hide 3 s after the last sign of the person, and not only in full screen', () => {
+      start();
+      later(2999);
+      expect(hidden()).toBe(false);
+      later(1);
+      expect(hidden()).toBe(true);
+    });
+
+    it('hide while paused too, so a position can be looked at', () => {
+      start();
+      video.pause();
+      render();
+      later();
+      expect(hidden()).toBe(true);
+    });
+
+    it('come back for a move of the mouse and for a key of the player, and hide again', () => {
+      start();
+      later();
+      touchOrMouse('mouse', 'pointermove', video);
+      expect(hidden()).toBe(false);
+      later();
+      expect(hidden()).toBe(true);
+      press('m');
+      expect(hidden()).toBe(false);
+      later();
+      expect(hidden()).toBe(true);
+    });
+
+    it('stay away for a step of one frame, and come back for a step of a second', () => {
+      start();
+      later();
+      const before = video.currentTime;
+      press('ArrowRight');
+      expect(video.currentTime).toBeGreaterThan(before);
+      expect(hidden()).toBe(true);
+      press('ArrowLeft');
+      expect(hidden()).toBe(true);
+      press('ArrowRight', { shiftKey: true });
+      expect(hidden()).toBe(false);
+    });
+
+    it('stay away for keys that go to the rest of the page', () => {
+      start();
+      later();
+      const field = document.body.appendChild(document.createElement('textarea'));
+      press('m', {}, field);
+      press('x');
+      field.remove();
+      expect(hidden()).toBe(true);
+      expect(video.muted).toBe(false);
+    });
+
+    it('come back in full screen for any key: there is nothing else to use it', () => {
+      Object.defineProperty(document, 'fullscreenElement', { get: () => el, configurable: true });
+      document.dispatchEvent(new Event('fullscreenchange'));
+      start();
+      later();
+      expect(hidden()).toBe(true);
+      press('x');
+      expect(hidden()).toBe(false);
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement;
+      later();
+      document.dispatchEvent(new Event('fullscreenchange'));
+      render();
+      expect(hidden()).toBe(false);
+    });
+
+    it('hide at once when the mouse leaves the picture, but not when a finger lets go', () => {
+      start();
+      touchOrMouse('touch', 'pointerleave', stage());
+      expect(hidden()).toBe(false);
+      touchOrMouse('mouse', 'pointerleave', stage());
+      expect(hidden()).toBe(true);
+    });
+
+    it('stay while the list of keys is open, and get their 3 s again after it', () => {
+      start();
+      click('Keyboard shortcuts');
+      later(20000);
+      expect(hidden()).toBe(false);
+      press('Escape');
+      later(2999);
+      expect(hidden()).toBe(false);
+      later(1);
+      expect(hidden()).toBe(true);
+    });
+
+    it('stay while the thumb is held, and get their 3 s again when it is let go', () => {
+      mockTrack();
+      start();
+      pointer(thumb(), 'pointerdown', 100);
+      later(20000);
+      expect(hidden()).toBe(false);
+      pointer(thumb(), 'pointerup', 100);
+      later(2999);
+      expect(hidden()).toBe(false);
+      later(1);
+      expect(hidden()).toBe(true);
+    });
+
+    it('stay when the recording fails', () => {
+      start();
+      later();
+      video.dispatchEvent(new Event('error'));
+      render();
+      later(20000);
+      expect(hidden()).toBe(false);
+    });
+
+    it('come back at the end of the recording, but not when a part starts again there', () => {
+      start();
+      later();
+      video.dispatchEvent(new Event('ended'));
+      render();
+      expect(hidden()).toBe(false);
+
+      timeUpdate(15);
+      press('[');
+      later();
+      expect(hidden()).toBe(true);
+      video.dispatchEvent(new Event('ended'));
+      render();
+      expect(hidden()).toBe(true);
+    });
+
+    it('stay again for the next recording until it plays', () => {
+      start();
+      later();
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+      render();
+      later(20000);
+      expect(hidden()).toBe(false);
+    });
+
+    it('leave no timer behind when the player goes away', () => {
+      start();
+      fixture.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    describe('a click and a tap on the picture', () => {
+      it('plays and pauses with a mouse, and leaves the controls in view', () => {
+        start();
+        touchOrMouse('mouse', 'pointerdown', video);
+        video.click();
         render();
+        expect(media.pause).toHaveBeenCalledTimes(1);
         expect(hidden()).toBe(false);
-        vi.advanceTimersByTime(2999);
-        render();
+      });
+
+      it('shows and hides the controls with a finger, and never plays or pauses', () => {
+        start();
+        media.play.mockClear();
+        later();
+        tap();
         expect(hidden()).toBe(false);
-        vi.advanceTimersByTime(1);
-        render();
+        tap();
+        expect(hidden()).toBe(true);
+        tap();
+        expect(hidden()).toBe(false);
+        expect(media.play).not.toHaveBeenCalled();
+        expect(media.pause).not.toHaveBeenCalled();
+      });
+
+      it('leaves the controls alone for a finger that scrolls the page over the picture', () => {
+        start();
+        later();
+        touchOrMouse('touch', 'pointerdown', video);
+        touchOrMouse('touch', 'pointermove', video);
         expect(hidden()).toBe(true);
       });
 
-      it('shows them again at a touch, a move of the pointer or a key, and hides them later', () => {
-        enter();
-        void video.play();
-        vi.advanceTimersByTime(3000);
-        render();
+      it('goes to full screen and back with a double click, not with two taps', () => {
+        const request = vi.fn(async () => undefined);
+        el.requestFullscreen = request;
+        Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+        fixture.componentInstance.canFullscreen.set(true);
+        tap();
+        video.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        expect(request).not.toHaveBeenCalled();
+        touchOrMouse('mouse', 'pointerdown', video);
+        video.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        expect(request).toHaveBeenCalledTimes(1);
+        delete (document as unknown as { fullscreenEnabled?: unknown }).fullscreenEnabled;
+      });
+    });
+
+    describe('with Select part open', () => {
+      it('hide as usual; the class that keeps the timeline in view is there', () => {
+        start();
+        click('Select part');
+        later();
         expect(hidden()).toBe(true);
-        el.dispatchEvent(new Event('pointermove', { bubbles: true }));
-        render();
-        expect(hidden()).toBe(false);
-        vi.advanceTimersByTime(3000);
-        render();
+        expect(el.classList.contains('has-options')).toBe(true);
+      });
+
+      it('leave the focus on a handle, which the arrows go on moving', () => {
+        mockTrack();
+        start();
+        click('Select part');
+        const handle = el.querySelector<HTMLElement>('[role="slider"][aria-label="Loop end"]')!;
+        pointer(handle, 'pointerdown', 100);
+        pointer(handle, 'pointerup', 100);
+        expect(document.activeElement).toBe(handle);
+        later();
         expect(hidden()).toBe(true);
-        press('ArrowRight');
-        expect(hidden()).toBe(false);
+        expect(document.activeElement).toBe(handle);
+      });
+    });
+
+    describe('and the focus', () => {
+      it('is dropped with them when a click left it there, so Space plays again', () => {
+        start();
+        const sound = button('Sound off');
+        touchOrMouse('mouse', 'pointerdown', sound);
+        sound.focus();
+        sound.click();
+        render();
+        later();
+        expect(hidden()).toBe(true);
+        expect(document.activeElement).toBe(document.body);
       });
 
-      it('keeps them while paused', () => {
-        enter();
-        vi.advanceTimersByTime(10000);
+      it('brings them back when the Tab key comes to one of them', () => {
+        start();
+        later();
+        expect(hidden()).toBe(true);
+        press('Tab');
+        button('Sound off').focus();
         render();
         expect(hidden()).toBe(false);
       });
 
-      it('never hides them outside full screen', () => {
-        void video.play();
-        vi.advanceTimersByTime(10000);
+      it('holds them while paused, from the keyboard, and lets them go while playing', () => {
+        start();
+        press('Tab');
+        button('Sound off').focus();
+        later(20000);
+        expect(hidden()).toBe(true);
+        expect(document.activeElement).toBe(button('Sound off'));
+        video.pause();
         render();
+        later(20000);
         expect(hidden()).toBe(false);
+        button('Sound off').blur();
+        render();
+        later();
+        expect(hidden()).toBe(true);
       });
 
-      it('stops the timer when the player goes away', () => {
-        enter();
-        void video.play();
-        const cleared = vi.spyOn(globalThis, 'clearTimeout');
-        fixture.destroy();
-        expect(cleared).toHaveBeenCalled();
-      });
-
-      it('stops the timer when full screen ends', () => {
-        enter();
-        void video.play();
-        leave();
-        vi.advanceTimersByTime(10000);
+      it('stays in the middle when the countdown takes the place of Play, and gives it back', () => {
+        timeUpdate(4);
+        press('[');
+        timeUpdate(8);
+        press(']');
+        click('Select part');
+        setPause(3);
+        button('Play').focus();
+        click('Play');
+        timeUpdate(8);
+        expect(document.activeElement).toBe(el.querySelector('.is-countdown .is-pause'));
+        press('Enter', {}, document.activeElement!);
+        (document.activeElement as HTMLElement).click();
         render();
-        expect(hidden()).toBe(false);
+        expect(el.querySelector('.is-countdown')).toBeNull();
+        expect(document.activeElement).toBe(button('Play'));
       });
     });
   });

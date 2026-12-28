@@ -137,6 +137,8 @@ export class Timeline {
   /** The thumb is taken and let go: playback waits while it is dragged. */
   readonly scrubStart = output<void>();
   readonly scrubEnd = output<void>();
+  /** Something is held: the thumb, a handle, or a part that is being chosen. */
+  readonly dragChange = output<boolean>();
   /** A key on the thumb, for the player to treat as it treats keys on the position. */
   readonly positionKey = output<KeyboardEvent>();
 
@@ -193,6 +195,7 @@ export class Timeline {
     };
     // Nothing to select or scroll while dragging.
     event.preventDefault();
+    this.dragChange.emit(true);
     if (kind === 'scrub' || kind === 'inside') this.scrubStart.emit();
     if (kind !== 'track' && kind !== 'inside') (event.currentTarget as HTMLElement).focus?.();
   }
@@ -232,6 +235,7 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    this.dragChange.emit(false);
     // A tap, on the part too, is a tap on the timeline: it goes there.
     if ((drag.kind === 'track' || drag.kind === 'inside') && !drag.moved)
       this.seek.emit(drag.anchor);
@@ -243,6 +247,7 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    this.dragChange.emit(false);
     if (drag.moved && !this.scrubs(drag)) this.rangeDone.emit('pointer');
     if (this.scrubs(drag)) this.scrubEnd.emit();
   }
