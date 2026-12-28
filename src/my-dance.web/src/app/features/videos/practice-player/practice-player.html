@@ -4,6 +4,8 @@
   (pointermove)="stageInput.onPointer($event)"
   (pointerdown)="stageInput.onPointer($event)"
   (pointerleave)="stageInput.onLeave($event)"
+  (click)="onStageClick($event)"
+  (dblclick)="onStageDoubleClick($event)"
 >
   <video
     #video
@@ -14,8 +16,6 @@
     [src]="src()"
     [attr.poster]="poster()"
     [attr.aria-label]="label() || null"
-    (click)="onPictureClick()"
-    (dblclick)="onPictureDoubleClick()"
     (contextmenu)="$event.preventDefault()"
     (loadedmetadata)="onMetadata()"
     (durationchange)="onMetadata()"

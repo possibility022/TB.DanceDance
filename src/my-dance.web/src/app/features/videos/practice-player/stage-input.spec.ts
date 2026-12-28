@@ -131,15 +131,58 @@ describe('StageInput', () => {
       host.input.tap();
       expect(hidden()).toBe(false);
     });
+  });
 
-    it('knows a mouse from a finger by the last press', () => {
-      expect(host.input.withMouse).toBe(true);
+  describe('a click', () => {
+    /** What the player makes of a click that lands on this element. */
+    const click = (target: Element) => {
+      let by: string | null = 'nothing';
+      const look = (event: Event) => (by = host.input.clickOnPicture(event as MouseEvent));
+      get('.stage').addEventListener('click', look);
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      get('.stage').removeEventListener('click', look);
+      return by;
+    };
+
+    it('is with what the last press was with', () => {
       pointer('touch', 'pointerdown', get('video'));
-      expect(host.input.withMouse).toBe(false);
+      expect(click(get('video'))).toBe('touch');
       pointer('mouse', 'pointermove', get('video'));
-      expect(host.input.withMouse).toBe(false);
+      expect(click(get('video'))).toBe('touch');
       pointer('mouse', 'pointerdown', get('video'));
-      expect(host.input.withMouse).toBe(true);
+      expect(click(get('video'))).toBe('mouse');
+      pointer('pen', 'pointerdown', get('video'));
+      expect(click(get('video'))).toBe('touch');
+    });
+
+    it('is on the picture without a press too, as from a screen reader', () => {
+      expect(click(get('video'))).toBe('mouse');
+    });
+
+    it('is on the picture when the press was, though a control came under the pointer', () => {
+      pointer('mouse', 'pointerdown', get('video'));
+      expect(click(get('.stage'))).toBe('mouse');
+    });
+
+    it('is on the picture in the black round it', () => {
+      pointer('touch', 'pointerdown', get('.stage'));
+      expect(click(get('.stage'))).toBe('touch');
+    });
+
+    it('is nothing for a button that is pressed and left, or for the button itself', () => {
+      pointer('mouse', 'pointerdown', get('.sound'));
+      expect(click(get('.stage'))).toBeNull();
+      expect(click(get('.sound'))).toBeNull();
+      // Enter on a button, after an earlier click on the picture.
+      pointer('mouse', 'pointerdown', get('video'));
+      expect(click(get('.sound'))).toBeNull();
+    });
+
+    it('is nothing after a drag on the timeline that ends over the picture', () => {
+      pointer('mouse', 'pointerdown', get('video'));
+      host.input.onDragChange(true);
+      host.input.onDragChange(false);
+      expect(click(get('.stage'))).toBeNull();
     });
   });
 

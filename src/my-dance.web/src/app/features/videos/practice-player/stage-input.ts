@@ -24,6 +24,9 @@ export interface StageState {
   readonly centre: () => StageCentre;
 }
 
+/** A pen taps like a finger. */
+export type PressedBy = 'mouse' | 'touch';
+
 export type StageCentre = 'transport' | 'countdown' | 'failed';
 
 /** Where the focus goes when one of them takes the place of another. */
@@ -47,7 +50,11 @@ export class StageInput {
   private readonly dragging = signal(false);
   /** What was used last, to tell a focus from the keyboard from one that a click left. */
   private lastInput: 'key' | 'pointer' = 'key';
-  private lastPointer = 'mouse';
+  /** Where the last press began, and with what. Without one, as from a screen reader: like a mouse. */
+  private press: { readonly onPicture: boolean; readonly by: PressedBy } = {
+    onPicture: true,
+    by: 'mouse',
+  };
   private centre: StageCentre = 'transport';
 
   /**
@@ -82,16 +89,14 @@ export class StageInput {
 
   // --- Pointer ---
 
-  /** The last press was with a mouse: a click then acts on the video, and a tap does not. */
-  get withMouse(): boolean {
-    return this.lastPointer === 'mouse';
-  }
-
   /** A mouse shows them wherever it is on the picture; a finger there is a tap or a scroll. */
   onPointer(event: PointerEvent): void {
     if (event.type === 'pointerdown') {
       this.lastInput = 'pointer';
-      this.lastPointer = event.pointerType || 'mouse';
+      this.press = {
+        onPicture: this.isPicture(event.target),
+        by: (event.pointerType || 'mouse') === 'mouse' ? 'mouse' : 'touch',
+      };
     }
     if (this.inLayer(event.target) || (event.pointerType || 'mouse') === 'mouse') {
       this.controls.wake();
@@ -102,6 +107,15 @@ export class StageInput {
     if (event.pointerType === 'mouse') this.controls.rest();
   }
 
+  /**
+   * What clicked on the picture, or null for a click on something else. Where the press began
+   * counts: it brings up the controls, one of them can lie under the pointer when it is let go, and
+   * the click is then on the stage around both. A press on a button that ends beside it is no click.
+   */
+  clickOnPicture(event: MouseEvent): PressedBy | null {
+    return this.press.onPicture && this.isPicture(event.target) ? this.press.by : null;
+  }
+
   /** A tap on the picture shows or hides the controls. */
   tap(): void {
     if (this.controls.hidden()) this.controls.wake();
@@ -110,7 +124,10 @@ export class StageInput {
 
   /** The timeline keeps the press on a handle to itself, and says here that something is held. */
   onDragChange(dragging: boolean): void {
-    if (dragging) this.lastInput = 'pointer';
+    if (dragging) {
+      this.lastInput = 'pointer';
+      this.press = { ...this.press, onPicture: false };
+    }
     this.dragging.set(dragging);
   }
 
@@ -172,6 +189,11 @@ export class StageInput {
       },
       { injector: this.injector },
     );
+  }
+
+  /** The video, or the black round it. */
+  private isPicture(target: EventTarget | null): boolean {
+    return target === this.parts.stage() || target instanceof HTMLVideoElement;
   }
 
   private inLayer(target: EventTarget | null): boolean {

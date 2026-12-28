@@ -495,14 +495,16 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   /** A click plays or pauses. A tap shows or hides the controls: Play is there for a finger. */
-  onPictureClick(): void {
-    if (this.stageInput.withMouse) this.togglePlay();
-    else this.stageInput.tap();
+  onStageClick(event: MouseEvent): void {
+    const by = this.stageInput.clickOnPicture(event);
+    if (by === 'mouse') this.togglePlay();
+    else if (by === 'touch') this.stageInput.tap();
   }
 
   /** The two clicks before it played and paused again. */
-  onPictureDoubleClick(): void {
-    if (this.stageInput.withMouse && this.canFullscreen()) this.toggleFullscreen();
+  onStageDoubleClick(event: MouseEvent): void {
+    if (this.stageInput.clickOnPicture(event) !== 'mouse' || !this.canFullscreen()) return;
+    this.toggleFullscreen();
   }
 
   /** Escape closes the list of keys, then the options. Typing and full screen keep theirs. */

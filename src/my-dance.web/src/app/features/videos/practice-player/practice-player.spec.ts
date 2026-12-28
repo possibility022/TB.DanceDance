@@ -3192,11 +3192,16 @@ describe('PracticePlayer', () => {
       target.dispatchEvent(event);
       render();
     };
-    const tap = () => {
-      touchOrMouse('touch', 'pointerdown', video);
-      video.click();
+    /**
+     * As the browser does it: the press is on the video, and the click on the stage when a control
+     * came under the pointer meanwhile, or when it is in the black round the video.
+     */
+    const pressAndClick = (kind: 'mouse' | 'touch', on: Element = video, type = 'click') => {
+      touchOrMouse(kind, 'pointerdown', on);
+      stage().dispatchEvent(new MouseEvent(type, { bubbles: true }));
       render();
     };
+    const tap = (on?: Element) => pressAndClick('touch', on);
     const start = () => {
       void video.play();
       render();
@@ -3354,11 +3359,36 @@ describe('PracticePlayer', () => {
     describe('a click and a tap on the picture', () => {
       it('plays and pauses with a mouse, and leaves the controls in view', () => {
         start();
-        touchOrMouse('mouse', 'pointerdown', video);
-        video.click();
-        render();
+        later();
+        expect(hidden()).toBe(true);
+        pressAndClick('mouse');
         expect(media.pause).toHaveBeenCalledTimes(1);
         expect(hidden()).toBe(false);
+      });
+
+      it('does nothing for a button that is pressed and left', () => {
+        start();
+        pressAndClick('mouse', button('Sound off'));
+        expect(media.pause).not.toHaveBeenCalled();
+        expect(video.muted).toBe(false);
+      });
+
+      it('does one thing for a click on a button over the picture', () => {
+        start();
+        touchOrMouse('mouse', 'pointerdown', video);
+        click('Sound off');
+        expect(video.muted).toBe(true);
+        expect(media.pause).not.toHaveBeenCalled();
+      });
+
+      it('works in the black round the picture too', () => {
+        start();
+        tap(stage());
+        expect(hidden()).toBe(true);
+        tap(stage());
+        expect(hidden()).toBe(false);
+        pressAndClick('mouse', stage());
+        expect(media.pause).toHaveBeenCalledTimes(1);
       });
 
       it('shows and hides the controls with a finger, and never plays or pauses', () => {
@@ -3383,18 +3413,44 @@ describe('PracticePlayer', () => {
         expect(hidden()).toBe(true);
       });
 
-      it('goes to full screen and back with a double click, not with two taps', () => {
-        const request = vi.fn(async () => undefined);
-        el.requestFullscreen = request;
-        Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
-        fixture.componentInstance.canFullscreen.set(true);
-        tap();
-        video.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        expect(request).not.toHaveBeenCalled();
-        touchOrMouse('mouse', 'pointerdown', video);
-        video.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        expect(request).toHaveBeenCalledTimes(1);
-        delete (document as unknown as { fullscreenEnabled?: unknown }).fullscreenEnabled;
+      describe('that is double', () => {
+        const enter = vi.fn(async () => undefined);
+        const leave = vi.fn(async () => undefined);
+        const inFullscreen = (on: boolean) =>
+          Object.defineProperty(document, 'fullscreenElement', {
+            get: () => (on ? el : null),
+            configurable: true,
+          });
+        beforeEach(() => {
+          enter.mockClear();
+          leave.mockClear();
+          el.requestFullscreen = enter;
+          document.exitFullscreen = leave;
+          Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+          fixture.componentInstance.canFullscreen.set(true);
+        });
+        afterEach(() => {
+          for (const name of ['fullscreenElement', 'fullscreenEnabled', 'exitFullscreen']) {
+            delete (document as unknown as Record<string, unknown>)[name];
+          }
+        });
+
+        it('goes to full screen and back with a mouse', () => {
+          pressAndClick('mouse', video, 'dblclick');
+          expect(enter).toHaveBeenCalledTimes(1);
+          inFullscreen(true);
+          pressAndClick('mouse', video, 'dblclick');
+          expect(leave).toHaveBeenCalledTimes(1);
+          expect(enter).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not for two taps, on a button, or where there is no full screen', () => {
+          pressAndClick('touch', video, 'dblclick');
+          pressAndClick('mouse', button('Sound off'), 'dblclick');
+          fixture.componentInstance.canFullscreen.set(false);
+          pressAndClick('mouse', video, 'dblclick');
+          expect(enter).not.toHaveBeenCalled();
+        });
       });
     });
 
