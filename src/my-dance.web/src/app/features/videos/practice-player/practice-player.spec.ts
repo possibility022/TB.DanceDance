@@ -3694,6 +3694,16 @@ describe('PracticePlayer', () => {
         expect(media.pause).not.toHaveBeenCalled();
       });
 
+      it('plays with a mouse before the length is known, and does nothing with a finger', () => {
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'slow'));
+        render();
+        tap();
+        expect(hidden()).toBe(false);
+        expect(media.play).not.toHaveBeenCalled();
+        pressAndClick('mouse');
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
       it('leaves the controls alone for a finger that scrolls the page over the picture', () => {
         start();
         later();
@@ -3770,6 +3780,19 @@ describe('PracticePlayer', () => {
         later();
         expect(hidden()).toBe(true);
         expect(el.classList.contains('has-options')).toBe(true);
+      });
+
+      it('come back with the timeline, for their full time, when Escape closes it', () => {
+        start();
+        click('Select part');
+        later();
+        press('Escape');
+        expect(el.classList.contains('has-options')).toBe(false);
+        expect(hidden()).toBe(false);
+        later(2999);
+        expect(hidden()).toBe(false);
+        later(1);
+        expect(hidden()).toBe(true);
       });
 
       it('stay away while the arrows move an edge or step frames on the timeline', () => {
@@ -3968,6 +3991,25 @@ describe('PracticePlayer', () => {
 
         expect(press(' ', {}, sound).defaultPrevented).toBe(false);
         expect(press('Enter', {}, sound).defaultPrevented).toBe(false);
+      });
+
+      it('plays or pauses once with Space on the timeline, which has keys of its own', () => {
+        timeUpdate(4);
+        press('[');
+        const handle = el.querySelector<HTMLElement>('[role="slider"][aria-label="Loop start"]')!;
+        for (const target of [thumb(), handle]) {
+          for (const away of [false, true]) {
+            start();
+            press('Tab');
+            target.focus();
+            if (away) later();
+            expect(hidden()).toBe(away);
+            media.pause.mockClear();
+            expect(press(' ', {}, target).defaultPrevented).toBe(true);
+            expect(media.pause, `${target.className}, hidden: ${away}`).toHaveBeenCalledTimes(1);
+            expect(video.paused).toBe(true);
+          }
+        }
       });
 
       it('stays in the middle when the countdown takes the place of Play, and gives it back', () => {
