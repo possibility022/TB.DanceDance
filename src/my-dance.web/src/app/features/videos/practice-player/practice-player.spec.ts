@@ -1924,6 +1924,13 @@ describe('PracticePlayer', () => {
         }
       });
 
+      it('goes away with another recording, which is loading and has Play again', () => {
+        unload();
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+        expect(el.querySelector('.overlay.is-loading')).not.toBeNull();
+        expect(button('Play')).toBeTruthy();
+      });
+
       it('goes away when the video plays', () => {
         video.dispatchEvent(new Event('play'));
         render();
