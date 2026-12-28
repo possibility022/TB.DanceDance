@@ -98,15 +98,7 @@
         <p class="recording-name">{{ heading() }}</p>
       }
       <div class="extras">
-        <app-tool-button
-          class="help"
-          icon="help"
-          label="Keyboard shortcuts"
-          popup="dialog"
-          [expanded]="shortcutsOpen()"
-          [controls]="shortcutsId"
-          (pressed)="toggleShortcuts()"
-        />
+        <app-shortcuts-popover [(open)]="shortcutsOpen" />
         <app-tool-button
           [icon]="muted() ? 'muted' : 'volume'"
           [label]="muted() ? 'Sound on' : 'Sound off'"
@@ -121,16 +113,6 @@
             (pressed)="toggleFullscreen()"
           />
         }
-      </div>
-      <div
-        class="shortcuts-pop"
-        role="dialog"
-        aria-label="Keyboard shortcuts"
-        tabindex="-1"
-        [id]="shortcutsId"
-        [hidden]="!shortcutsOpen()"
-      >
-        <app-shortcut-list [folded]="false" />
       </div>
     </div>
   </div>

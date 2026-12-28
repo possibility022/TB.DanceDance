@@ -19,7 +19,7 @@
 }
 
 /* What can be pressed; nothing of a region that is hidden. */
-.controls :is(app-tool-button, app-timeline, .shortcuts-pop),
+.controls :is(app-tool-button, app-timeline),
 app-transport ::ng-deep button {
   pointer-events: var(--press, auto);
 }
@@ -137,44 +137,8 @@ app-transport {
   opacity: 0.7;
 }
 
-.help {
-  display: none;
-}
-
-.shortcuts-pop {
-  display: none;
-  position: absolute;
-  right: var(--edge);
-  box-sizing: border-box;
-  width: min(34rem, calc(100vw - 2 * var(--edge)));
-  max-height: calc(100vh - 6rem);
-  max-height: calc(100dvh - 6rem);
-  padding: 0.75rem 1rem;
-  overflow-y: auto;
-  border: 1px solid hsl(0 0% 100% / 0.16);
-  border-radius: var(--bulma-radius);
-  background: hsl(0 0% 8% / 0.94);
-  box-shadow: 0 4px 16px hsl(0 0% 0% / 0.4);
-}
-
-.shortcuts-pop:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -2px;
-}
-
-/* The list of keys is for a keyboard and a mouse; a phone has no use for it. */
+/* A desktop with a mouse. */
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
-  .help {
-    display: inline-flex;
-    /* Bulma has a class of this name, with a margin. */
-    margin: 0;
-  }
-
-  .shortcuts-pop:not([hidden]) {
-    display: block;
-    top: 4.25rem;
-  }
-
   /* The margins of the reference: about 4% of the width, 1.25rem of which the timeline brings. */
   .controls {
     --edge: calc(4vw - 1.25rem);

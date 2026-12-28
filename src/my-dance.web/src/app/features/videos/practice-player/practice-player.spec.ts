@@ -2803,10 +2803,8 @@ describe('PracticePlayer', () => {
       press('Escape', init, target);
 
     it('has its button first among the extras, named after what it opens', () => {
-      const first = el.querySelector('.extras')!.firstElementChild!;
-      expect(first.tagName).toBe('APP-TOOL-BUTTON');
-      expect(first.classList.contains('help')).toBe(true);
-      expect(first.querySelector('button')!.getAttribute('aria-label')).toBe('Keyboard shortcuts');
+      const first = el.querySelector('.extras button')!;
+      expect(first.getAttribute('aria-label')).toBe('Keyboard shortcuts');
     });
 
     it('is a dialog with a name that the focus can be put on', () => {
@@ -3528,86 +3526,6 @@ describe('PracticePlayer', () => {
       press('Escape');
       press('Escape');
       expect(seen).toEqual([true, false]);
-    });
-  });
-
-  describe('the list of keys while it is open', () => {
-    const pop = () => el.querySelector<HTMLElement>('.shortcuts-pop')!;
-    const focusOut = (to: Element | null, from: Element = pop()) => {
-      from.dispatchEvent(new FocusEvent('focusout', { relatedTarget: to, bubbles: true }));
-      render();
-    };
-    let listeners: Map<string, ((event: { matches: boolean }) => void)[]>;
-    let removed: number;
-    let matches: boolean;
-
-    beforeEach(() => {
-      listeners = new Map();
-      removed = 0;
-      matches = true;
-      (window as unknown as { matchMedia: unknown }).matchMedia = vi.fn(() => ({
-        get matches() {
-          return matches;
-        },
-        addEventListener: (type: string, fn: (event: { matches: boolean }) => void) =>
-          listeners.set(type, [...(listeners.get(type) ?? []), fn]),
-        removeEventListener: () => removed++,
-      }));
-    });
-    afterEach(() => delete (window as unknown as { matchMedia?: unknown }).matchMedia);
-
-    it('closes when the screen stops having the button for it', () => {
-      click('Keyboard shortcuts');
-      expect(listeners.get('change')).toHaveLength(1);
-      listeners.get('change')![0]({ matches: false });
-      render();
-      expect(pop().hidden).toBe(true);
-      expect(removed).toBe(1);
-    });
-
-    it('stays when the screen still has the button', () => {
-      click('Keyboard shortcuts');
-      listeners.get('change')![0]({ matches: true });
-      render();
-      expect(pop().hidden).toBe(false);
-    });
-
-    it('asks nothing of the screen while it is closed, and stops asking when it closes', () => {
-      expect(window.matchMedia).not.toHaveBeenCalled();
-      click('Keyboard shortcuts');
-      click('Keyboard shortcuts');
-      expect(removed).toBe(1);
-    });
-
-    it('stops asking when the player goes away', () => {
-      click('Keyboard shortcuts');
-      fixture.destroy();
-      expect(removed).toBe(1);
-    });
-
-    it('closes when the focus goes to something outside it and its button', () => {
-      click('Keyboard shortcuts');
-      focusOut(button('Play'));
-      expect(pop().hidden).toBe(true);
-    });
-
-    it('stays when the focus goes to its button, inside it, or nowhere (a window that lost it)', () => {
-      click('Keyboard shortcuts');
-      focusOut(button('Keyboard shortcuts'));
-      focusOut(pop().querySelector('kbd'));
-      focusOut(null);
-      expect(pop().hidden).toBe(false);
-    });
-
-    it('listens to clicks only while it is open', () => {
-      const add = vi.spyOn(document, 'addEventListener');
-      const remove = vi.spyOn(document, 'removeEventListener');
-      const clicks = (spy: typeof add) =>
-        spy.mock.calls.filter(([type]) => type === 'click').length;
-      click('Keyboard shortcuts');
-      expect(clicks(add)).toBe(1);
-      click('Keyboard shortcuts');
-      expect(clicks(remove)).toBe(1);
     });
   });
 
