@@ -125,7 +125,8 @@ export class PracticePlayer implements PlayerCommands {
       foot: () => this.footRef().nativeElement,
     },
     {
-      held: () => !this.started() || this.loading() || this.failed() || this.shortcutsOpen(),
+      // Not played yet covers a recording that is still loading.
+      held: () => !this.started() || this.failed() || this.shortcutsOpen(),
       playing: () => this.shownPlaying(),
       fullscreen: () => this.fullscreen(),
       footStays: () => this.optionsOpen(),

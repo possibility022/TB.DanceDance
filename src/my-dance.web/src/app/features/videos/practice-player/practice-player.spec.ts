@@ -3424,6 +3424,14 @@ describe('PracticePlayer', () => {
       render();
       later(20000);
       expect(hidden()).toBe(false);
+      // Loaded, which on its own is no reason to hide them. The browser stops the old one itself.
+      video.pause();
+      video.dispatchEvent(new Event('loadedmetadata'));
+      later(20000);
+      expect(hidden()).toBe(false);
+      start();
+      later();
+      expect(hidden()).toBe(true);
     });
 
     it('leave no timer behind when the player goes away', () => {
