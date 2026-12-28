@@ -148,6 +148,17 @@ describe('PracticePlayer', () => {
       expect(button('Play')).toBeTruthy();
     });
 
+    it('offers Play again at the end of the recording', () => {
+      click('Play');
+      Object.defineProperty(video, 'ended', { get: () => true, configurable: true });
+      video.pause();
+      video.dispatchEvent(new Event('ended'));
+      render();
+      expect(button('Pause')).toBeUndefined();
+      click('Play');
+      expect(media.play).toHaveBeenCalledTimes(2);
+    });
+
     it('plays and pauses when the picture is clicked', () => {
       video.click();
       expect(media.play).toHaveBeenCalled();
