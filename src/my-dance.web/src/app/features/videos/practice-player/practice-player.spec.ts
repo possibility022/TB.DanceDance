@@ -3494,6 +3494,26 @@ describe('PracticePlayer', () => {
           expect(enter).toHaveBeenCalledTimes(1);
         });
 
+        it('does during a countdown too, which goes on', () => {
+          timeUpdate(4);
+          press('[');
+          timeUpdate(8);
+          press(']');
+          click('Select part');
+          setPause(5);
+          start();
+          timeUpdate(8);
+          for (const type of ['click', 'click', 'dblclick']) pressAndClick('mouse', video, type);
+          expect(enter).toHaveBeenCalledTimes(1);
+          expect(el.querySelector('.is-countdown')).not.toBeNull();
+          later();
+          tap();
+          expect(hidden()).toBe(false);
+          tap();
+          expect(hidden()).toBe(true);
+          expect(el.querySelector('.is-countdown')).not.toBeNull();
+        });
+
         it('does not for two taps, on a button, or where there is no full screen', () => {
           pressAndClick('touch', video, 'dblclick');
           pressAndClick('mouse', button('Sound off'), 'dblclick');

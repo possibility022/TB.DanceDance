@@ -514,16 +514,16 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   /**
-   * A click plays or pauses, but not beside Try again. A tap shows or hides the controls: Play is
-   * there for a finger.
+   * A click plays or pauses, but not beside the buttons of the countdown or of a failure. A tap
+   * shows or hides the controls: Play is there for a finger.
    */
   onStageClick(event: MouseEvent): void {
     const by = this.stageInput.clickOnPicture(event);
     if (by === 'touch') this.stageInput.tap();
-    else if (by === 'mouse' && !this.failed()) this.togglePlay();
+    else if (by === 'mouse' && this.centre() === 'transport') this.togglePlay();
   }
 
-  /** The two clicks before it played and paused again. */
+  /** The two clicks before it played and paused again, or did nothing during a countdown. */
   onStageDoubleClick(event: MouseEvent): void {
     if (this.stageInput.clickOnPicture(event) !== 'mouse' || !this.canFullscreen()) return;
     this.toggleFullscreen();
