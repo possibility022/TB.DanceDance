@@ -3615,6 +3615,36 @@ describe('PracticePlayer', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    it('take the timers of a countdown and of the ring with them, and play nothing after it', () => {
+      countDown(3);
+      video.dispatchEvent(new Event('waiting'));
+      render();
+      media.play.mockClear();
+      fixture.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(media.play).not.toHaveBeenCalled();
+    });
+
+    it('leave the ring of a slow connection in view when they hide; a short wait shows none', () => {
+      const ring = () => el.querySelector('.is-waiting .spinner');
+      start();
+      later();
+      video.dispatchEvent(new Event('waiting'));
+      later(299);
+      expect(ring()).toBeNull();
+      video.dispatchEvent(new Event('canplay'));
+      later(1000);
+      expect(ring()).toBeNull();
+      video.dispatchEvent(new Event('waiting'));
+      later(300);
+      expect(hidden()).toBe(true);
+      expect(ring()).not.toBeNull();
+      expect(ring()!.closest('.controls')).toBeNull();
+      video.dispatchEvent(new Event('playing'));
+      render();
+      expect(ring()).toBeNull();
+    });
+
     describe('a click and a tap on the picture', () => {
       it('plays and pauses with a mouse, and leaves the controls in view', () => {
         start();
