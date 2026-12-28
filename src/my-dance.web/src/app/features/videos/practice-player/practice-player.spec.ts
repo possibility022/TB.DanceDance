@@ -3785,7 +3785,10 @@ describe('PracticePlayer', () => {
       it('come back with the timeline, for their full time, when Escape closes it', () => {
         start();
         click('Select part');
+        // Not in the options: from there it would go to a button, and bring them back itself.
+        (document.activeElement as HTMLElement).blur();
         later();
+        expect(hidden()).toBe(true);
         press('Escape');
         expect(el.classList.contains('has-options')).toBe(false);
         expect(hidden()).toBe(false);
