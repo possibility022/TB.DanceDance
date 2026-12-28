@@ -3142,6 +3142,19 @@ describe('PracticePlayer', () => {
       expect(button('Select part')).toBeTruthy();
     });
 
+    it('shows the name of the recording, which the page around it says otherwise', () => {
+      const heading = () => el.querySelector('.recording-name')?.textContent;
+      fixture.componentRef.setInput('heading', 'Waltz');
+      render();
+      expect(heading()).toBeUndefined();
+      enter();
+      expect(heading()).toBe('Waltz');
+      fixture.componentRef.setInput('heading', '');
+      render();
+      expect(heading()).toBeUndefined();
+      leave();
+    });
+
     it('keeps the transport, the sound and the timeline', () => {
       enter();
       for (const name of ['Play', 'Back 5 seconds', 'Forward 5 seconds', 'Sound off']) {

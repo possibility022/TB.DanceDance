@@ -93,6 +93,8 @@ export class PracticePlayer implements PlayerCommands {
   readonly poster = input<string | null>(null);
   /** The name of the video for screen readers. */
   readonly label = input('');
+  /** The name as it is read over the picture in full screen, where the page around it is gone. */
+  readonly heading = input('');
   /** What the settings are remembered under, for example the id of the video. Null: not remembered. */
   readonly videoId = input<string | null>(null);
 

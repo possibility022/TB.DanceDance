@@ -356,6 +356,13 @@ describe('VideoPlayer', () => {
     });
   });
 
+  it('gives the player the name of the recording, for full screen', () => {
+    const { fixture } = createFixture({});
+    const player = fixture.debugElement.query((d) => d.name === 'app-practice-player');
+    expect(player.componentInstance.heading()).toBe(CONVERTED.name);
+    expect(player.componentInstance.label()).toBe(`Recording: ${CONVERTED.name}`);
+  });
+
   describe('focus mode with the practice options open', () => {
     const below = (el: HTMLElement) => el.querySelector<HTMLElement>('.below')!;
     const setOptions = (fixture: ComponentFixture<VideoPlayer>, open: boolean) => {

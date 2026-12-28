@@ -88,6 +88,7 @@
       [src]="src"
       [poster]="posterUrl()"
       [label]="'Recording: ' + video.name"
+      [heading]="video.name ?? ''"
       [videoId]="video.videoId ?? null"
       (optionsOpenChange)="playerOptionsOpen.set($event)"
     />

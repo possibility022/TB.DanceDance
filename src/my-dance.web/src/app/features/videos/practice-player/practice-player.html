@@ -93,6 +93,8 @@
           [controls]="optionsId"
           (pressed)="toggleOptions()"
         />
+      } @else if (heading()) {
+        <p class="recording-name">{{ heading() }}</p>
       }
       <div class="extras">
         <app-tool-button
