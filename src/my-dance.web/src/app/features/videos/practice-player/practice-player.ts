@@ -649,6 +649,8 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onError(): void {
+    // No repeat to count down to.
+    this.loop.cancelWait();
     this.failed.set(true);
     this.onCanPlay();
   }

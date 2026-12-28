@@ -386,6 +386,21 @@ describe('StageInput', () => {
       expect(hidden()).toBe(true);
     });
 
+    it('goes from Play to Try again when the recording fails, and back to Play', () => {
+      get('.play').focus();
+      host.centre.set('failed');
+      render();
+      expect(document.activeElement).toBe(get('.is-failed button'));
+      host.centre.set('transport');
+      render();
+      expect(document.activeElement).toBe(get('.play'));
+
+      get('.sound').focus();
+      host.centre.set('failed');
+      render();
+      expect(document.activeElement).toBe(get('.sound'));
+    });
+
     it('goes from Play to the countdown and back, for the keyboard only', () => {
       get('.play').focus();
       host.centre.set('countdown');

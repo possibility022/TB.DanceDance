@@ -30,9 +30,10 @@ export type PressedBy = 'mouse' | 'touch';
 export type StageCentre = 'transport' | 'countdown' | 'failed';
 
 /** Where the focus goes when one of them takes the place of another. */
-const CENTRES: Partial<Record<StageCentre, { readonly area: string; readonly focus: string }>> = {
+const CENTRES: Record<StageCentre, { readonly area: string; readonly focus: string }> = {
   transport: { area: 'app-transport', focus: 'app-transport .play' },
   countdown: { area: '.is-countdown', focus: '.is-countdown .is-pause' },
+  failed: { area: '.is-failed', focus: '.is-failed button' },
 };
 
 /**
@@ -211,19 +212,17 @@ export class StageInput {
 
   /** What takes the place of Play in the middle takes its focus, and gives it back. */
   private keepFocus(centre: StageCentre): void {
-    const from = CENTRES[this.centre];
-    const to = CENTRES[centre];
+    const from = this.parts.stage().querySelector(CENTRES[this.centre].area);
     const follow =
       this.lastInput === 'key' &&
       centre !== this.centre &&
-      !!from &&
-      !!this.parts.stage().querySelector(from.area)?.contains(this.doc.activeElement);
+      !!from?.contains(this.doc.activeElement);
     this.centre = centre;
     afterNextRender(
       () => {
-        if (follow && to) {
+        if (follow) {
           this.movingFocus = true;
-          this.parts.stage().querySelector<HTMLElement>(to.focus)?.focus();
+          this.parts.stage().querySelector<HTMLElement>(CENTRES[centre].focus)?.focus();
           this.movingFocus = false;
         }
         if (!this.inLayer(this.doc.activeElement)) this.keyboardFocus.set(null);

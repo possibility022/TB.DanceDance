@@ -1862,6 +1862,36 @@ describe('PracticePlayer', () => {
         expect(button('Select part').getAttribute('aria-expanded')).toBe('true');
       });
 
+      it('takes the focus of Play to Try again, and gives it back', () => {
+        click('Try again');
+        button('Play').focus();
+        video.dispatchEvent(new Event('error'));
+        render();
+        expect(document.activeElement).toBe(button('Try again'));
+        click('Try again');
+        expect(document.activeElement).toBe(button('Play'));
+      });
+
+      it('ends a countdown, whose repeat could not play', () => {
+        vi.useFakeTimers();
+        click('Try again');
+        timeUpdate(4);
+        press('[');
+        timeUpdate(8);
+        press(']');
+        click('Select part');
+        setPause(3);
+        void video.play();
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        media.play.mockClear();
+        video.dispatchEvent(new Event('error'));
+        render();
+        expect(el.querySelector('.is-countdown')).toBeNull();
+        vi.advanceTimersByTime(5000);
+        expect(media.play).not.toHaveBeenCalled();
+      });
+
       it('stays for a click on the picture beside Try again', () => {
         video.click();
         render();
