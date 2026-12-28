@@ -44,7 +44,7 @@
     (focusin)="onControlsFocus()"
     (focusout)="onControlsBlur()"
   >
-    <div class="shade"></div>
+    <div class="shade" [class.is-strong]="!centreFree()"></div>
     @if (centreFree()) {
       <app-transport
         [playing]="shownPlaying()"
@@ -138,7 +138,7 @@
   @if (loopWait().waiting) {
     <div class="overlay is-countdown">
       <p class="count" aria-hidden="true">{{ loopWait().secondsLeft }}</p>
-      <p>Next repeat in {{ loopWait().secondsLeft }} s</p>
+      <p class="in-words">Next repeat in {{ loopWait().secondsLeft }} s</p>
       <div class="overlay-buttons">
         <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
         <button type="button" class="button is-small is-pause" (click)="togglePlay()">Pause</button>

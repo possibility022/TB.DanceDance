@@ -11,6 +11,7 @@
   align-items: center;
   min-height: 15rem;
   background: #000;
+  isolation: isolate;
 }
 
 .video {
@@ -21,19 +22,23 @@
   cursor: pointer;
 }
 
+/* Over the shade and the foot of the controls. A click beside a button is a click on the picture. */
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 1rem;
-  background: hsl(0 0% 0% / 0.6);
   color: #fff;
   text-align: center;
+  pointer-events: none;
+}
+
+.overlay .button {
+  pointer-events: auto;
 }
 
 .overlay.is-countdown .count {
@@ -43,16 +48,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A click beside its buttons is a click on the picture. */
-.overlay.is-countdown {
-  background: hsl(0 0% 0% / 0.45);
-  pointer-events: none;
-}
-
 .overlay-buttons {
   display: flex;
   gap: 0.75rem;
-  pointer-events: auto;
 }
 
 @media (pointer: coarse) {
@@ -60,12 +58,6 @@
     min-width: 5.5rem;
     height: 2.75rem;
   }
-}
-
-.overlay.is-waiting,
-.overlay.is-loading {
-  background: transparent;
-  pointer-events: none;
 }
 
 /* A ring round the play button, which stays in reach. */
@@ -86,6 +78,20 @@
 }
 
 @media (max-width: 767px), (max-height: 480px) {
+  /* Between the top and the foot, which are close here. The number is what is read from afar. */
+  .overlay:is(.is-countdown, .is-failed) {
+    inset-block: 3.25rem 5.5rem;
+  }
+
+  /* Still there for a screen reader. */
+  .overlay.is-countdown .in-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .spinner {
     width: 4.75rem;
     height: 4.75rem;

@@ -488,6 +488,18 @@ describe('PracticePlayer', () => {
         expect(el.querySelector('app-transport')).not.toBeNull();
       });
 
+      it('stays readable with the controls hidden: its shade and its buttons do not go with them', () => {
+        const leave = new MouseEvent('pointerleave');
+        Object.defineProperty(leave, 'pointerType', { value: 'mouse' });
+        el.querySelector('.stage')!.dispatchEvent(leave);
+        render();
+        expect(el.classList.contains('is-idle')).toBe(true);
+        expect(el.querySelector('.shade')!.classList.contains('is-strong')).toBe(true);
+        expect(countdown()!.closest('.controls')).toBeNull();
+        click('Start now');
+        expect(el.querySelector('.shade')!.classList.contains('is-strong')).toBe(false);
+      });
+
       it('stops the loop with its own Pause button', () => {
         click('Pause');
         expect(countdown()).toBeNull();
