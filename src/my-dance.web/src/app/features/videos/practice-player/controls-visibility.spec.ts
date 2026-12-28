@@ -75,6 +75,17 @@ describe('ControlsVisibility', () => {
     expect(hidden()).toBe(true);
   });
 
+  it('gives the full time again also when the mouse left them while something held them', () => {
+    hold(true);
+    host.controls.rest();
+    hold(false);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(hidden()).toBe(true);
+  });
+
   describe('what keeps them without holding them', () => {
     const keep = (kept: boolean) => {
       host.kept.set(kept);
