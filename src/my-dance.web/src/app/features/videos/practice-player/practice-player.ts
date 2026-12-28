@@ -47,6 +47,7 @@ import { formatExactTime, formatTime } from '../../../shared/playback/time-text'
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
+import { ControlsVisibility } from './controls-visibility';
 import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
 import { ShortcutList } from './shortcut-list';
@@ -58,9 +59,6 @@ import { anyModalOpen } from '../../../shared/ui/modal/modal';
 const BUFFERING_DELAY_MS = 300;
 /** Page Up and Page Down on the position slider. */
 const LONG_STEP_SECONDS = 10;
-
-/** How long the controls of full screen stay after the last touch. */
-const IDLE_CONTROLS_MS = 3000;
 
 let nextId = 0;
 /**
@@ -85,9 +83,9 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
   styleUrls: ['./practice-player.scss', './practice-player.desktop.scss'],
   host: {
     '[class.has-options]': 'optionsOpen()',
-    '[class.is-idle]': 'controlsHidden()',
-    '(pointermove)': 'wake()',
-    '(pointerdown)': 'wake()',
+    '[class.is-idle]': 'controls.hidden()',
+    '(pointermove)': 'controls.wake()',
+    '(pointerdown)': 'controls.wake()',
     '(document:keydown)': 'onKeydown($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
@@ -123,9 +121,7 @@ export class PracticePlayer implements PlayerCommands {
   readonly fullscreen = signal(false);
   readonly canFullscreen = signal(false);
   /** In full screen the controls go away a few seconds after the last touch, while playing. */
-  private readonly idle = signal(false);
-  readonly controlsHidden = computed(() => this.fullscreen() && this.idle() && this.playing());
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly controls = new ControlsVisibility(() => !this.fullscreen() || !this.playing());
   readonly frameSeconds = signal(DEFAULT_FRAME_SECONDS);
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
   readonly announcement = signal('');
@@ -202,7 +198,6 @@ export class PracticePlayer implements PlayerCommands {
       this.loop.dispose();
       this.stopWatchingFrames();
       clearTimeout(this.bufferingTimer);
-      if (this.idleTimer) clearTimeout(this.idleTimer);
     });
   }
 
@@ -544,7 +539,7 @@ export class PracticePlayer implements PlayerCommands {
   onKeydown(event: KeyboardEvent): void {
     // A dialog over the page (Delete recording?) has the keyboard: no play, seek or Escape here.
     if (anyModalOpen()) return;
-    this.wake();
+    this.controls.wake();
     if (event.key === 'Escape' && this.onEscape(event)) {
       event.preventDefault();
       return;
@@ -692,16 +687,7 @@ export class PracticePlayer implements PlayerCommands {
     this.fullscreen.set(on);
     // The options are a page of their own and have no room in full screen.
     if (on) this.setOptionsOpen(false);
-    this.wake();
-  }
-
-  /** A touch, a move of the pointer or a key: the controls show, and hide again after a while. */
-  wake(): void {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = null;
-    this.idle.set(false);
-    if (!this.fullscreen()) return;
-    this.idleTimer = setTimeout(() => this.idle.set(true), IDLE_CONTROLS_MS);
+    this.controls.wake();
   }
 
   retry(): void {

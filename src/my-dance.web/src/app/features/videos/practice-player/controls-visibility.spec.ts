@@ -1,0 +1,78 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ControlsVisibility, IDLE_CONTROLS_MS } from './controls-visibility';
+
+@Component({ template: '' })
+class Host {
+  readonly held = signal(false);
+  readonly controls = new ControlsVisibility(() => this.held());
+}
+
+describe('ControlsVisibility', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  const hold = (held: boolean) => {
+    host.held.set(held);
+    fixture.detectChanges();
+  };
+  const hidden = () => host.controls.hidden();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('shows the controls at first, and hides them after the idle time', () => {
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(hidden()).toBe(true);
+  });
+
+  it('starts the time again with every sign of the person', () => {
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+    host.controls.wake();
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(hidden()).toBe(true);
+    host.controls.wake();
+    expect(hidden()).toBe(false);
+  });
+
+  it('hides them at once when the person is done with them', () => {
+    host.controls.rest();
+    expect(hidden()).toBe(true);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS);
+    expect(hidden()).toBe(true);
+  });
+
+  it('keeps them while something holds them, however long and whatever is asked', () => {
+    hold(true);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS * 5);
+    expect(hidden()).toBe(false);
+    host.controls.rest();
+    expect(hidden()).toBe(false);
+  });
+
+  it('gives the full time again once nothing holds them', () => {
+    hold(true);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS * 5);
+    hold(false);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(hidden()).toBe(true);
+  });
+
+  it('leaves no timer behind when its component goes away', () => {
+    fixture.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
