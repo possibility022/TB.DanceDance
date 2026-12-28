@@ -22,11 +22,13 @@ describe('Transport', () => {
     expect(el().getAttribute('aria-label')).toBe('Playback');
   });
 
-  it('names what the middle button does, with its key in the tooltip', () => {
+  it('names and draws what the middle button does, with its key in the tooltip', () => {
     expect(button('Play').title).toBe('Play (Space)');
+    const triangle = button('Play').querySelector('svg')!.innerHTML;
     set('playing', true);
     expect(button('Play')).toBeNull();
     expect(button('Pause').title).toBe('Pause (Space)');
+    expect(button('Pause').querySelector('svg')!.innerHTML).not.toBe(triangle);
   });
 
   it('says what was pressed', () => {
