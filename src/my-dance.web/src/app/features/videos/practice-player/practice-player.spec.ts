@@ -3337,6 +3337,33 @@ describe('PracticePlayer', () => {
       void video.play();
       render();
     };
+    /** Plays the part from 4 to 8 s up to its end, where it waits this long for the next repeat. */
+    const countDown = (seconds: number) => {
+      timeUpdate(4);
+      press('[');
+      timeUpdate(8);
+      press(']');
+      setPause(seconds);
+      start();
+      timeUpdate(8);
+    };
+    const count = () => el.querySelector('.is-countdown .count')?.textContent;
+    const failure = () => el.querySelector('[role="alert"]');
+    const fail = () => {
+      video.dispatchEvent(new Event('error'));
+      render();
+    };
+    const inFullscreen = (on: boolean) => {
+      Object.defineProperty(document, 'fullscreenElement', {
+        get: () => (on ? el : null),
+        configurable: true,
+      });
+      document.dispatchEvent(new Event('fullscreenchange'));
+      render();
+    };
+    afterEach(
+      () => delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement,
+    );
     beforeEach(() => vi.useFakeTimers());
 
     it('stay before the first play, however long and wherever the mouse is', () => {
@@ -3461,6 +3488,28 @@ describe('PracticePlayer', () => {
       expect(layer.classList.contains('is-dragging')).toBe(false);
     });
 
+    it('stay for a recording that fails while the thumb is held, and letting go does nothing', () => {
+      mockTrack();
+      start();
+      video.pause();
+      pointer(thumb(), 'pointerdown', 100);
+      fail();
+      media.play.mockClear();
+      pointer(thumb(), 'pointerup', 60);
+      // The drag ended over the picture, beside Try again.
+      stage().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      later(20000);
+      expect(failure()).not.toBeNull();
+      expect(media.load).not.toHaveBeenCalled();
+      expect(media.play).not.toHaveBeenCalled();
+      expect(hidden()).toBe(false);
+      click('Try again');
+      later(2999);
+      expect(hidden()).toBe(false);
+      later(1);
+      expect(hidden()).toBe(true);
+    });
+
     it('stay when the recording fails', () => {
       start();
       later();
@@ -3501,6 +3550,63 @@ describe('PracticePlayer', () => {
       start();
       later();
       expect(hidden()).toBe(true);
+    });
+
+    describe('and another recording comes', () => {
+      const next = () => {
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        // The browser stops the old one itself, and says how long the new one is.
+        video.pause();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        render();
+      };
+
+      it('stay in full screen too until it plays, and are those of full screen', () => {
+        inFullscreen(true);
+        start();
+        later();
+        expect(hidden()).toBe(true);
+        next();
+        later(20000);
+        expect(hidden()).toBe(false);
+        expect(button('Select part')).toBeUndefined();
+        start();
+        later();
+        expect(hidden()).toBe(true);
+      });
+
+      it('owe nothing to a thumb that is still held: it does not play or stop the new one', () => {
+        mockTrack();
+        start();
+        pointer(thumb(), 'pointerdown', 100);
+        next();
+        media.play.mockClear();
+        timeUpdate(3);
+        expect(el.querySelector('.clock')?.textContent).toContain('0:03.0');
+        pointer(thumb(), 'pointerup', 100);
+        expect(media.play).not.toHaveBeenCalled();
+        start();
+        later();
+        expect(hidden()).toBe(true);
+      });
+    });
+
+    it('let a countdown go on into full screen and out of it, and play the next repeat on time', () => {
+      countDown(3);
+      media.play.mockClear();
+      later(1000);
+      inFullscreen(true);
+      expect(count()).toBe('2');
+      pressAndClick('mouse');
+      expect(count()).toBe('2');
+      later(1000);
+      inFullscreen(false);
+      expect(count()).toBe('1');
+      expect(media.play).not.toHaveBeenCalled();
+      later(1000);
+      expect(count()).toBeUndefined();
+      expect(media.play).toHaveBeenCalledTimes(1);
     });
 
     it('leave no timer behind when the player goes away', () => {
