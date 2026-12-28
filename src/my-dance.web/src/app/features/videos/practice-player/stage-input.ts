@@ -45,10 +45,10 @@ export class StageInput {
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
+  /** Something on the timeline is held. */
+  readonly dragging = signal(false);
   /** Where the focus is among the controls, when it is not there because of a click. */
   private readonly keyboardFocus = signal<'foot' | 'elsewhere' | null>(null);
-  /** Something on the timeline is held. */
-  private readonly dragging = signal(false);
   /** What was used last, to tell a focus from the keyboard from one that a click left. */
   private lastInput: 'key' | 'pointer' = 'key';
   /** Where the last press began, and with what. Without one, as from a screen reader: like a mouse. */

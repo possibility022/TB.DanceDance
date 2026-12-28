@@ -201,6 +201,20 @@ app-transport {
   opacity: 0;
 }
 
+/*
+ * While something is held on the timeline: the time over it, and the picture, not the buttons. A
+ * click on the timeline is too short for them to go.
+ */
+.is-dragging app-transport {
+  --press: none;
+  opacity: 0;
+  transition-delay: 0.15s;
+}
+
+.is-dragging .foot {
+  z-index: 4;
+}
+
 :host(.is-idle) .stage {
   cursor: none;
 }

@@ -41,6 +41,7 @@
     class="controls"
     data-theme="dark"
     [class.is-loading]="!ready()"
+    [class.is-dragging]="stageInput.dragging()"
     (focusin)="stageInput.onFocusIn($event)"
     (focusout)="stageInput.onFocusOut()"
   >

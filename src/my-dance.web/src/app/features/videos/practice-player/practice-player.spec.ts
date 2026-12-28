@@ -3366,6 +3366,20 @@ describe('PracticePlayer', () => {
       expect(hidden()).toBe(true);
     });
 
+    it('give up the middle of the picture while something is held on the timeline', () => {
+      mockTrack();
+      const layer = el.querySelector('.controls')!;
+      expect(layer.classList.contains('is-dragging')).toBe(false);
+      pointer(thumb(), 'pointerdown', 100);
+      expect(layer.classList.contains('is-dragging')).toBe(true);
+      pointer(thumb(), 'pointerup', 100);
+      expect(layer.classList.contains('is-dragging')).toBe(false);
+      pointer(thumb(), 'pointerdown', 100);
+      fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+      render();
+      expect(layer.classList.contains('is-dragging')).toBe(false);
+    });
+
     it('stay when the recording fails', () => {
       start();
       later();
