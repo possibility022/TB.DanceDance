@@ -1,0 +1,266 @@
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { IDLE_CONTROLS_MS } from './controls-visibility';
+import { StageCentre, StageInput } from './stage-input';
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div
+      #stage
+      class="stage"
+      (pointermove)="input.onPointer($event)"
+      (pointerdown)="input.onPointer($event)"
+      (pointerleave)="input.onLeave($event)"
+    >
+      <video></video>
+      <div #layer (focusin)="input.onFocusIn()" (focusout)="input.onFocusOut()">
+        @if (centre() === 'transport') {
+          <app-transport><button class="play">Play</button></app-transport>
+        }
+        <div #foot><button class="in-foot">Thumb</button></div>
+        @if (!fullscreen()) {
+          <button class="part">Select part</button>
+        }
+        <button class="sound">Sound</button>
+      </div>
+      @if (centre() === 'countdown') {
+        <div class="is-countdown">
+          <button>Start now</button><button class="is-pause">Pause</button>
+        </div>
+      }
+      @if (centre() === 'failed') {
+        <div class="is-failed"><button>Try again</button></div>
+      }
+    </div>
+  `,
+  // A stand-in for the real buttons: only the name of the element counts here.
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+})
+class Host {
+  readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
+  readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
+  readonly held = signal(false);
+  readonly playing = signal(true);
+  readonly fullscreen = signal(false);
+  readonly footStays = signal(false);
+  readonly centre = signal<StageCentre>('transport');
+  readonly input = new StageInput(
+    {
+      stage: () => this.stage().nativeElement,
+      layer: () => this.layer().nativeElement,
+      foot: () => this.foot().nativeElement,
+    },
+    {
+      held: () => this.held(),
+      playing: () => this.playing(),
+      fullscreen: () => this.fullscreen(),
+      footStays: () => this.footStays(),
+      centre: () => this.centre(),
+    },
+  );
+}
+
+describe('StageInput', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  let el: HTMLElement;
+  const get = (selector: string) => el.querySelector<HTMLElement>(selector)!;
+  const render = () => fixture.detectChanges();
+  const hidden = () => host.input.controls.hidden();
+  const later = (ms = IDLE_CONTROLS_MS) => {
+    vi.advanceTimersByTime(ms);
+    render();
+  };
+  /** jsdom has no PointerEvent; only the kind of pointer is read. */
+  const pointer = (kind: string, type: string, target: Element) => {
+    const event = new MouseEvent(type, { bubbles: type !== 'pointerleave', cancelable: true });
+    Object.defineProperty(event, 'pointerType', { value: kind });
+    target.dispatchEvent(event);
+    render();
+  };
+  const key = (name: string, used = false, target: Element = document.body, shiftKey = false) => {
+    const event = new KeyboardEvent('keydown', { key: name, shiftKey });
+    Object.defineProperty(event, 'target', { value: target });
+    host.input.onKey();
+    host.input.afterKey(event, used);
+    render();
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    render();
+    el = fixture.nativeElement;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  describe('a pointer', () => {
+    it('shows the controls with a mouse anywhere, and hides them when it leaves', () => {
+      later();
+      expect(hidden()).toBe(true);
+      pointer('mouse', 'pointermove', get('video'));
+      expect(hidden()).toBe(false);
+      pointer('mouse', 'pointerleave', get('.stage'));
+      expect(hidden()).toBe(true);
+    });
+
+    it('gives a finger on a control the full time again, and not one on the picture', () => {
+      later(IDLE_CONTROLS_MS - 1);
+      pointer('touch', 'pointerdown', get('.sound'));
+      later(IDLE_CONTROLS_MS - 1);
+      expect(hidden()).toBe(false);
+      pointer('touch', 'pointerdown', get('video'));
+      later(1);
+      expect(hidden()).toBe(true);
+    });
+
+    it('shows and hides with a tap', () => {
+      host.input.tap();
+      expect(hidden()).toBe(true);
+      host.input.tap();
+      expect(hidden()).toBe(false);
+    });
+
+    it('knows a mouse from a finger by the last press', () => {
+      expect(host.input.withMouse).toBe(true);
+      pointer('touch', 'pointerdown', get('video'));
+      expect(host.input.withMouse).toBe(false);
+      pointer('mouse', 'pointermove', get('video'));
+      expect(host.input.withMouse).toBe(false);
+      pointer('mouse', 'pointerdown', get('video'));
+      expect(host.input.withMouse).toBe(true);
+    });
+  });
+
+  describe('something held on the timeline', () => {
+    it('keeps the controls until it is let go, or another recording comes', () => {
+      host.input.onDragChange(true);
+      render();
+      later(IDLE_CONTROLS_MS * 4);
+      expect(hidden()).toBe(false);
+      host.input.onDragChange(false);
+      render();
+      later();
+      expect(hidden()).toBe(true);
+
+      host.input.controls.wake();
+      host.input.onDragChange(true);
+      render();
+      host.input.reset();
+      render();
+      later();
+      expect(hidden()).toBe(true);
+    });
+
+    it('counts as a pointer: the focus it leaves is not one from the keyboard', () => {
+      host.playing.set(false);
+      key('Tab');
+      host.input.onDragChange(true);
+      get('.in-foot').focus();
+      host.input.onDragChange(false);
+      render();
+      later();
+      expect(hidden()).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  describe('a key', () => {
+    it('shows them when the player used it, but not for a step of one frame', () => {
+      later();
+      key('ArrowRight', true);
+      expect(hidden()).toBe(true);
+      key('ArrowRight', true, document.body, true);
+      expect(hidden()).toBe(false);
+      later();
+      key('m', true);
+      expect(hidden()).toBe(false);
+    });
+
+    it('that nothing used shows them on a control or in full screen, not on the page', () => {
+      later();
+      key('x');
+      expect(hidden()).toBe(true);
+      key('x', false, get('.sound'));
+      expect(hidden()).toBe(false);
+      later();
+      host.fullscreen.set(true);
+      render();
+      key('x');
+      expect(hidden()).toBe(false);
+    });
+  });
+
+  describe('the focus', () => {
+    it('from the keyboard brings them back, and holds them while the video stands', () => {
+      later();
+      key('Tab');
+      get('.sound').focus();
+      render();
+      expect(hidden()).toBe(false);
+      later();
+      expect(hidden()).toBe(true);
+      expect(document.activeElement).toBe(get('.sound'));
+      host.playing.set(false);
+      key('m', true);
+      later(IDLE_CONTROLS_MS * 4);
+      expect(hidden()).toBe(false);
+      get('.sound').blur();
+      render();
+      later();
+      expect(hidden()).toBe(true);
+    });
+
+    it('left by a click goes with them, but not from a foot that stays', () => {
+      pointer('mouse', 'pointerdown', get('.sound'));
+      get('.sound').focus();
+      later();
+      expect(document.activeElement).toBe(document.body);
+
+      host.footStays.set(true);
+      pointer('mouse', 'pointerdown', get('.in-foot'));
+      get('.in-foot').focus();
+      later();
+      expect(hidden()).toBe(true);
+      expect(document.activeElement).toBe(get('.in-foot'));
+    });
+
+    it('holds nothing any more when the button that had it is gone', () => {
+      host.playing.set(false);
+      get('.part').focus();
+      render();
+      later(IDLE_CONTROLS_MS * 4);
+      expect(hidden()).toBe(false);
+      host.fullscreen.set(true);
+      render();
+      later();
+      expect(hidden()).toBe(true);
+    });
+
+    it('goes from Play to the countdown and back, for the keyboard only', () => {
+      get('.play').focus();
+      host.centre.set('countdown');
+      render();
+      expect(document.activeElement).toBe(get('.is-pause'));
+      host.centre.set('transport');
+      render();
+      expect(document.activeElement).toBe(get('.play'));
+
+      pointer('mouse', 'pointerdown', get('.play'));
+      host.centre.set('countdown');
+      render();
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+});

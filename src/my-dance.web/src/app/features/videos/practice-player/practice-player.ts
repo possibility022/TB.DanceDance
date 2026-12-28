@@ -46,11 +46,11 @@ import {
 import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
-import { ControlsVisibility } from './controls-visibility';
 import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
 import { ShortcutList } from './shortcut-list';
 import { SpeedControl } from './speed-control';
+import { StageCentre, StageInput } from './stage-input';
 import { RangeChange, Timeline } from './timeline';
 import { Transport } from './transport';
 import { anyModalOpen } from '../../../shared/ui/modal/modal';
@@ -83,7 +83,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
   styleUrls: ['./practice-player.scss', './practice-player.controls.scss'],
   host: {
     '[class.has-options]': 'optionsOpen()',
-    '[class.is-idle]': 'controls.hidden()',
+    '[class.is-idle]': 'stageInput.controls.hidden()',
     '(document:keydown)': 'onKeydown($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
@@ -125,25 +125,19 @@ export class PracticePlayer implements PlayerCommands {
   readonly canFullscreen = signal(false);
   /** Played at all: until then the controls stay over the first picture. */
   private readonly started = signal(false);
-  /** Something on the timeline is held. */
-  private readonly dragging = signal(false);
-  /** One of the controls has the focus, and not because it was clicked. */
-  private readonly keyboardFocus = signal(false);
-  /** What the person used last, to tell a focus from the keyboard from one that a click left. */
-  private lastInput: 'key' | 'pointer' = 'key';
-  private lastPointer = 'mouse';
-  /**
-   * The controls go away a few seconds after the last touch, also while paused: a dancer stops to
-   * look at a position, and nothing may lie over it.
-   */
-  readonly controls = new ControlsVisibility(
-    () =>
-      !this.started() ||
-      this.loading() ||
-      this.failed() ||
-      this.shortcutsOpen() ||
-      this.dragging() ||
-      (this.keyboardFocus() && !this.shownPlaying()),
+  readonly stageInput = new StageInput(
+    {
+      stage: () => this.stageRef().nativeElement,
+      layer: () => this.layerRef().nativeElement,
+      foot: () => this.footRef().nativeElement,
+    },
+    {
+      held: () => !this.started() || this.loading() || this.failed() || this.shortcutsOpen(),
+      playing: () => this.shownPlaying(),
+      fullscreen: () => this.fullscreen(),
+      footStays: () => this.optionsOpen(),
+      centre: () => this.centre(),
+    },
   );
   readonly frameSeconds = signal(DEFAULT_FRAME_SECONDS);
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
@@ -169,7 +163,9 @@ export class PracticePlayer implements PlayerCommands {
   /** During the pause between repeats the video stands, but the loop goes on. */
   readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
   /** The countdown and the message of a failure take the place of the buttons in the middle. */
-  readonly centreFree = computed(() => !this.loopWait().waiting && !this.failed());
+  readonly centre = computed<StageCentre>(() =>
+    this.failed() ? 'failed' : this.loopWait().waiting ? 'countdown' : 'transport',
+  );
   /** Up to where the recording is loaded from the playhead, in seconds. */
   readonly bufferedEnd = signal(0);
 
@@ -208,16 +204,6 @@ export class PracticePlayer implements PlayerCommands {
     effect(() => {
       this.src();
       untracked(() => this.reset());
-    });
-    effect(() => {
-      if (this.controls.hidden()) untracked(() => this.dropPointerFocus());
-    });
-    // What had the focus can be gone with the buttons that changed: nothing then holds the controls.
-    effect(() => {
-      const waiting = this.loopWait().waiting;
-      this.centreFree();
-      this.fullscreen();
-      untracked(() => this.keepFocus(waiting));
     });
     afterNextRender(() => {
       const video = this.video;
@@ -576,98 +562,22 @@ export class PracticePlayer implements PlayerCommands {
   onKeydown(event: KeyboardEvent): void {
     // A dialog over the page (Delete recording?) has the keyboard: no play, seek or Escape here.
     if (anyModalOpen()) return;
-    this.lastInput = 'key';
+    this.stageInput.onKey();
     const used =
       event.key === 'Escape' && this.onEscape(event) ? true : handlePlayerShortcut(event, this);
     if (used) event.preventDefault();
-    if (this.wakesControls(event, used)) this.controls.wake();
-  }
-
-  /** The keys of the player do, but not a step of one frame: that frame is what is looked at. */
-  private wakesControls(event: KeyboardEvent, used: boolean): boolean {
-    if (used) return event.shiftKey || !(event.key === 'ArrowLeft' || event.key === 'ArrowRight');
-    // Other keys are for the rest of the page, as typing a comment, unless there is nothing else.
-    return (
-      this.fullscreen() ||
-      (event.target instanceof Node && this.layerRef().nativeElement.contains(event.target))
-    );
-  }
-
-  // --- When the controls show ---
-
-  /** A mouse shows them wherever it is on the picture; a finger there is a tap or a scroll. */
-  onStagePointer(event: PointerEvent): void {
-    if (event.type === 'pointerdown') {
-      this.lastInput = 'pointer';
-      this.lastPointer = event.pointerType || 'mouse';
-    }
-    const onControls =
-      event.target instanceof Node && this.layerRef().nativeElement.contains(event.target);
-    if (onControls || (event.pointerType || 'mouse') === 'mouse') this.controls.wake();
-  }
-
-  onStageLeave(event: PointerEvent): void {
-    if (event.pointerType === 'mouse') this.controls.rest();
+    this.stageInput.afterKey(event, used);
   }
 
   /** A click plays or pauses. A tap shows or hides the controls: Play is there for a finger. */
   onPictureClick(): void {
-    if (this.lastPointer === 'mouse') this.togglePlay();
-    else if (this.controls.hidden()) this.controls.wake();
-    else this.controls.rest();
+    if (this.stageInput.withMouse) this.togglePlay();
+    else this.stageInput.tap();
   }
 
   /** The two clicks before it played and paused again. */
   onPictureDoubleClick(): void {
-    if (this.lastPointer === 'mouse' && this.canFullscreen()) this.toggleFullscreen();
-  }
-
-  onDragChange(dragging: boolean): void {
-    // The timeline keeps the press on a handle to itself.
-    if (dragging) this.lastInput = 'pointer';
-    this.dragging.set(dragging);
-  }
-
-  onControlsFocus(): void {
-    if (this.lastInput !== 'key') return;
-    this.keyboardFocus.set(true);
-    this.controls.wake();
-  }
-
-  onControlsBlur(): void {
-    this.keyboardFocus.set(false);
-  }
-
-  /**
-   * The controls hide with the focus that a click left on one of them: without it Space plays
-   * again. A handle on the timeline stays in use while the options are open.
-   */
-  private dropPointerFocus(): void {
-    const active = this.doc.activeElement;
-    if (this.keyboardFocus() || !(active instanceof HTMLElement)) return;
-    if (!this.layerRef().nativeElement.contains(active)) return;
-    if (this.optionsOpen() && this.footRef().nativeElement.contains(active)) return;
-    active.blur();
-  }
-
-  /** The countdown takes the place of Play and gives it back: the keyboard stays on that spot. */
-  private keepFocus(waiting: boolean): void {
-    const root = this.host.nativeElement;
-    const before = root.querySelector(waiting ? 'app-transport' : '.is-countdown');
-    const follow = this.lastInput === 'key' && !!before?.contains(this.doc.activeElement);
-    afterNextRender(
-      () => {
-        if (follow) {
-          root
-            .querySelector<HTMLElement>(waiting ? '.is-countdown .is-pause' : 'app-transport .play')
-            ?.focus();
-        }
-        if (!this.layerRef().nativeElement.contains(this.doc.activeElement)) {
-          this.keyboardFocus.set(false);
-        }
-      },
-      { injector: this.injector },
-    );
+    if (this.stageInput.withMouse && this.canFullscreen()) this.toggleFullscreen();
   }
 
   /** Escape closes the list of keys, then the options. Typing and full screen keep theirs. */
@@ -776,7 +686,7 @@ export class PracticePlayer implements PlayerCommands {
     this.onPause();
     this.loop.ended();
     // The end of the recording, not of a part that starts again.
-    if (!this.loopEnabled()) this.controls.wake();
+    if (!this.loopEnabled()) this.stageInput.controls.wake();
   }
 
   onSeeking(): void {
@@ -813,7 +723,7 @@ export class PracticePlayer implements PlayerCommands {
     this.fullscreen.set(on);
     // The options are a page of their own and have no room in full screen.
     if (on) this.setOptionsOpen(false);
-    this.controls.wake();
+    this.stageInput.controls.wake();
   }
 
   retry(): void {
@@ -850,7 +760,7 @@ export class PracticePlayer implements PlayerCommands {
     // A recording opens at normal speed with the sound on, with only its loop remembered.
     this.scrubbing = false;
     this.resumeAfterScrub = false;
-    this.dragging.set(false);
+    this.stageInput.reset();
     this.started.set(false);
     this.loadSettled.set(false);
     // Said only if there was something to say: not at the first render of every recording.

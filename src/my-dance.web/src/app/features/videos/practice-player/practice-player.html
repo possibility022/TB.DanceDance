@@ -1,9 +1,9 @@
 <div
   #stage
   class="stage"
-  (pointermove)="onStagePointer($event)"
-  (pointerdown)="onStagePointer($event)"
-  (pointerleave)="onStageLeave($event)"
+  (pointermove)="stageInput.onPointer($event)"
+  (pointerdown)="stageInput.onPointer($event)"
+  (pointerleave)="stageInput.onLeave($event)"
 >
   <video
     #video
@@ -41,11 +41,11 @@
     class="controls"
     data-theme="dark"
     [class.is-loading]="!ready()"
-    (focusin)="onControlsFocus()"
-    (focusout)="onControlsBlur()"
+    (focusin)="stageInput.onFocusIn()"
+    (focusout)="stageInput.onFocusOut()"
   >
-    <div class="shade" [class.is-strong]="!centreFree()"></div>
-    @if (centreFree()) {
+    <div class="shade" [class.is-strong]="centre() !== 'transport'"></div>
+    @if (centre() === 'transport') {
       <app-transport
         [playing]="shownPlaying()"
         [ready]="ready()"
@@ -69,7 +69,7 @@
         (rangeChange)="onRangeChange($event)"
         (rangeDone)="onRangeDone($event)"
         (positionKey)="onSliderKeydown($event)"
-        (dragChange)="onDragChange($event)"
+        (dragChange)="stageInput.onDragChange($event)"
       />
       <div class="under">
         <p class="clock">
