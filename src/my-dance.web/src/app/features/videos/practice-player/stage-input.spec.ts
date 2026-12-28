@@ -424,6 +424,16 @@ describe('StageInput', () => {
       expect(document.activeElement).toBe(get('.in-foot'));
     });
 
+    it('in a field elsewhere on the page stays there when they hide', () => {
+      const comment = document.body.appendChild(document.createElement('textarea'));
+      pointer('mouse', 'pointerdown', get('.sound'));
+      comment.focus();
+      later();
+      expect(hidden()).toBe(true);
+      expect(document.activeElement).toBe(comment);
+      comment.remove();
+    });
+
     it('holds nothing any more when the button that had it is gone', () => {
       host.playing.set(false);
       get('.part').focus();
