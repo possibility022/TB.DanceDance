@@ -1166,7 +1166,10 @@ describe('Timeline', () => {
       expect(held).toEqual([true, false]);
     });
 
-    it('says nothing for a press that takes nothing', () => {
+    it('says nothing for a press that takes nothing, as of a second finger on the screen', () => {
+      const second = new MouseEvent('pointerdown', { clientX: 50, bubbles: true });
+      Object.defineProperty(second, 'isPrimary', { value: false });
+      thumb().dispatchEvent(second);
       pointer(thumb(), 'pointerdown', 50, { button: 2 });
       set('ready', false);
       pointer(track(), 'pointerdown', 50);
