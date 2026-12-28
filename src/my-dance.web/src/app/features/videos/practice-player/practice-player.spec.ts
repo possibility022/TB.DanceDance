@@ -3239,6 +3239,75 @@ describe('PracticePlayer', () => {
     });
   });
 
+  describe('the button for full screen', () => {
+    const phone = HTMLVideoElement.prototype as { webkitEnterFullscreen?: () => void };
+    const ofTheVideo = vi.fn();
+    const ofThePage = vi.fn(async () => undefined);
+    /** A browser is asked for these when the player opens. */
+    const openWith = (can: { video: boolean; page: boolean }) => {
+      if (can.video) phone.webkitEnterFullscreen = ofTheVideo;
+      Object.defineProperty(document, 'fullscreenEnabled', {
+        value: can.page,
+        configurable: true,
+      });
+      fixture.destroy();
+      fixture = TestBed.createComponent(PracticePlayer);
+      fixture.componentRef.setInput('src', SRC);
+      render();
+      el = fixture.nativeElement;
+      if (can.page) el.requestFullscreen = ofThePage;
+      video = el.querySelector('video')!;
+      media = fakeMedia(video);
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
+    };
+    beforeEach(() => {
+      ofTheVideo.mockClear();
+      ofThePage.mockClear();
+    });
+    afterEach(() => {
+      delete phone.webkitEnterFullscreen;
+      delete (document as unknown as { fullscreenEnabled?: unknown }).fullscreenEnabled;
+    });
+
+    it('opens the player of an iPhone, where only the video can fill the screen', () => {
+      openWith({ video: true, page: false });
+      click('Full screen');
+      press('f');
+      expect(ofTheVideo).toHaveBeenCalledTimes(2);
+      // The page under it stays as it was, also when the person comes back.
+      expect(button('Full screen')).toBeTruthy();
+      expect(button('Select part')).toBeTruthy();
+    });
+
+    it('shows what was done in that player: played, paused, and without sound', () => {
+      openWith({ video: true, page: false });
+      click('Full screen');
+      video.dispatchEvent(new Event('play'));
+      video.muted = true;
+      video.dispatchEvent(new Event('volumechange'));
+      render();
+      expect(button('Pause')).toBeTruthy();
+      expect(button('Sound on')).toBeTruthy();
+      video.dispatchEvent(new Event('pause'));
+      render();
+      expect(button('Play')).toBeTruthy();
+    });
+
+    it('fills the screen with the whole player where the browser can, for its own controls', () => {
+      openWith({ video: true, page: true });
+      click('Full screen');
+      expect(ofThePage).toHaveBeenCalledTimes(1);
+      expect(ofTheVideo).not.toHaveBeenCalled();
+    });
+
+    it('is not there where nothing can fill the screen, and F then does no harm', () => {
+      openWith({ video: false, page: false });
+      expect(button('Full screen')).toBeUndefined();
+      expect(() => press('f')).not.toThrow();
+    });
+  });
+
   describe('when the controls show', () => {
     const hidden = () => el.classList.contains('is-idle');
     const later = (ms = 3000) => {
