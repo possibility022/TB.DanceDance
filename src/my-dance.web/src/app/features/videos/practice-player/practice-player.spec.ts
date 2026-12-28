@@ -500,6 +500,18 @@ describe('PracticePlayer', () => {
         expect(el.querySelector('.shade')!.classList.contains('is-strong')).toBe(false);
       });
 
+      it('has no spinner over its number; the repeat after it has one again', () => {
+        const spinner = () => el.querySelector('.is-waiting .spinner');
+        video.dispatchEvent(new Event('waiting'));
+        vi.advanceTimersByTime(500);
+        render();
+        expect(countdown()).not.toBeNull();
+        expect(spinner()).toBeNull();
+        click('Start now');
+        expect(countdown()).toBeNull();
+        expect(spinner()).not.toBeNull();
+      });
+
       it('stops the loop with its own Pause button', () => {
         click('Pause');
         expect(countdown()).toBeNull();

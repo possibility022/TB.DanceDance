@@ -137,7 +137,7 @@
     <div class="overlay is-loading" aria-hidden="true">
       <span class="spinner"></span>
     </div>
-  } @else if (buffering()) {
+  } @else if (buffering() && !loopWait().waiting) {
     <div class="overlay is-waiting" role="status">
       <span class="spinner" aria-hidden="true"></span>
       <span class="is-sr-only">Loading</span>
