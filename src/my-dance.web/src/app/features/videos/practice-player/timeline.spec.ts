@@ -1211,12 +1211,50 @@ describe('Timeline', () => {
       expect(bubble()?.style.getPropertyValue('--at')).toBe(`${(edge / 20) * 100}%`);
     });
 
+    it('follows the drag that chooses a part, to the hundredth like the part itself', () => {
+      set('showLoop', false);
+      pointer(track(), 'pointerdown', 100);
+      pointer(timeline(), 'pointermove', 123);
+      expect(bubble()?.textContent).toBe('0:12.30');
+      expect(bubble()?.style.getPropertyValue('--at')).toBe('61.5%');
+      expect(lastChange().range).toEqual({ start: 10, end: 12.3 });
+    });
+
+    it('follows a drag from inside the part, once it is more than a tap', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 63);
+      expect(bubble()?.textContent).toBe('0:06.0');
+      pointer(timeline(), 'pointermove', 150);
+      expect(bubble()?.textContent).toBe('0:15.0');
+    });
+
+    it('is under the mouse again when a handle that could not follow it is let go', () => {
+      const held = { pointerType: 'mouse' };
+      pointer(handle('Loop end'), 'pointerdown', 80, held);
+      pointer(timeline(), 'pointermove', 10, held);
+      expect(bubble()?.textContent).not.toBe('0:01.0');
+      pointer(timeline(), 'pointerup', 10, held);
+      expect(bubble()?.textContent).toBe('0:01.0');
+    });
+
+    it('stays while something is held beside the timeline, and goes when that is taken away', () => {
+      const touch = { pointerType: 'touch' };
+      pointer(thumb(), 'pointerdown', 50, touch);
+      pointer(timeline(), 'pointerleave', 120, touch);
+      expect(bubble()?.textContent).toBe('0:05.0');
+      pointer(timeline(), 'pointercancel', 120, touch);
+      expect(bubble()).toBeNull();
+    });
+
     it('is not there before the length is known, and is left out for screen readers', () => {
       pointer(timeline(), 'pointermove', 100, mouse);
       expect(bubble()?.getAttribute('aria-hidden')).toBe('true');
       pointer(timeline(), 'pointerleave', 100, mouse);
       set('ready', false);
       pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()).toBeNull();
+      // The length arrives under a resting mouse: nothing at a moment that was not known.
+      set('ready', true);
       expect(bubble()).toBeNull();
     });
 
