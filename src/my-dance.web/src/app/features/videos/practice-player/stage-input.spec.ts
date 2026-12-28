@@ -265,6 +265,10 @@ describe('StageInput', () => {
         for (const shift of [false, true]) key(name, false, get('.loop-handle'), shift);
         expect(hidden(), name).toBe(true);
       }
+      // The position is not an edge: a second further there shows them.
+      key('ArrowRight', true, get('.in-foot'), true);
+      expect(hidden()).toBe(false);
+      later();
       host.footStays.set(false);
       key('ArrowUp', false, get('.loop-handle'));
       expect(hidden()).toBe(false);
