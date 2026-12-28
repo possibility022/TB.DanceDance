@@ -127,6 +127,15 @@ describe('StageInput', () => {
       expect(hidden()).toBe(true);
     });
 
+    it('takes a pen for a finger: over the picture it is no sign yet, so its tap shows them', () => {
+      later();
+      pointer('pen', 'pointermove', get('video'));
+      expect(hidden()).toBe(true);
+      host.input.tap();
+      pointer('pen', 'pointerleave', get('.stage'));
+      expect(hidden()).toBe(false);
+    });
+
     it('shows and hides with a tap', () => {
       host.input.tap();
       expect(hidden()).toBe(true);
@@ -301,6 +310,9 @@ describe('StageInput', () => {
       expect(takes(' ', get('.sound'))).toBe(false);
       expect(takes('Enter', get('.sound'))).toBe(false);
       expect(letGo(' ')).toBe(false);
+      // Held until the controls hide: still the press of that button.
+      later();
+      expect(takes('Enter', get('.sound'), { repeat: true })).toBe(false);
     });
 
     it('are taken from it while it is hidden, until the key is let go', () => {
@@ -314,9 +326,19 @@ describe('StageInput', () => {
       expect(takes(' ', get('.sound'))).toBe(false);
     });
 
+    it('are for the button again after a press that never ended, as when the window lost it', () => {
+      later();
+      expect(takes(' ', get('.sound'))).toBe(true);
+      host.input.controls.wake();
+      expect(takes(' ', get('.sound'))).toBe(false);
+      expect(letGo(' ')).toBe(false);
+    });
+
     it('are not taken with a modifier, on the page, or in a foot that stays', () => {
       later();
-      expect(takes('Enter', get('.sound'), { ctrlKey: true })).toBe(false);
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+        expect(takes('Enter', get('.sound'), { [modifier]: true }), modifier).toBe(false);
+      }
       expect(takes('x', get('.sound'))).toBe(false);
       expect(takes(' ', document.body)).toBe(false);
       expect(takes(' ', get('.in-foot'))).toBe(true);
@@ -340,6 +362,31 @@ describe('StageInput', () => {
       later(IDLE_CONTROLS_MS * 4);
       expect(hidden()).toBe(false);
       get('.sound').blur();
+      render();
+      later();
+      expect(hidden()).toBe(true);
+    });
+
+    it('does not bring hidden ones back when the video stops, wherever it is', () => {
+      for (const target of ['.sound', '.in-foot']) {
+        host.playing.set(true);
+        key('Tab');
+        get(target).focus();
+        later();
+        host.playing.set(false);
+        render();
+        expect(hidden(), target).toBe(true);
+        expect(document.activeElement).toBe(get(target));
+      }
+    });
+
+    it('on the timeline holds them while the video stands, until the foot stays without them', () => {
+      host.playing.set(false);
+      get('.in-foot').focus();
+      render();
+      later(IDLE_CONTROLS_MS * 4);
+      expect(hidden()).toBe(false);
+      host.footStays.set(true);
       render();
       later();
       expect(hidden()).toBe(true);
