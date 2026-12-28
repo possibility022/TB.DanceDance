@@ -3883,6 +3883,22 @@ describe('PracticePlayer', () => {
         expect(document.activeElement).toBe(button('Sound off'));
       });
 
+      it('lets them go during a countdown: the loop goes on, though the video stands', async () => {
+        timeUpdate(8);
+        press(']');
+        setPause(9);
+        press('k');
+        await watch(100);
+        timeUpdate(8);
+        press('Tab');
+        button('Sound off').focus();
+        render();
+        expect(hidden()).toBe(false);
+        await watch(3100);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        expect(hidden()).toBe(true);
+      });
+
       it('leaves them hidden where the part ends with the recording, without a pause', async () => {
         press('Tab');
         button('Sound off').focus();
@@ -3941,8 +3957,8 @@ describe('PracticePlayer', () => {
         expect(document.activeElement).toBe(document.body);
       });
 
-      it('brings them back when the Tab key comes to one of them', () => {
-        start();
+      it('brings them back when the Tab key comes to one of them, also after a mouse', () => {
+        pressAndClick('mouse');
         later();
         expect(hidden()).toBe(true);
         press('Tab');
