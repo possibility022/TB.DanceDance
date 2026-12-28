@@ -158,6 +158,21 @@
   }
 }
 
+/* A phone on its side: the options beside the picture, so the timeline stays in view. */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
+  :host(.has-options:not(:fullscreen)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+    align-items: start;
+  }
+
+  :host(.has-options:not(:fullscreen)) .stage {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+}
+
 /* A desktop with a mouse: the options are a readable card, and the picture gives up some height for it. */
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
   .options:not([hidden]) {

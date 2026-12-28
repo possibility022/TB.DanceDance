@@ -106,6 +106,7 @@ export class PracticePlayer implements PlayerCommands {
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
+  private readonly stageRef = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly layerRef = viewChild.required<ElementRef<HTMLElement>>('layer');
   private readonly footRef = viewChild.required<ElementRef<HTMLElement>>('foot');
 
@@ -259,8 +260,10 @@ export class PracticePlayer implements PlayerCommands {
       afterNextRender(
         () => {
           panel?.focus();
-          // On a desktop the card sits under the picture: bring it into view.
-          if (this.isDesktop()) panel?.scrollIntoView?.({ block: 'nearest' });
+          // On a desktop the card under the picture comes into view. On a phone the focus sees to
+          // that, and the picture with its timeline must not be left half way off the screen.
+          const target = this.isDesktop() ? panel : this.stageRef().nativeElement;
+          target?.scrollIntoView?.({ block: 'nearest' });
         },
         { injector: this.injector },
       );

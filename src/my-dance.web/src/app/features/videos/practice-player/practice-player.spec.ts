@@ -3003,11 +3003,14 @@ describe('PracticePlayer', () => {
         expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' });
       });
 
-      it('leaves the scrolling to the focus on a phone', () => {
+      it('leaves the card to the focus on a phone, and keeps the picture with its timeline in view', () => {
         screen(false);
+        const stage = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+        el.querySelector<HTMLElement>('.stage')!.scrollIntoView = stage;
         click('Select part');
         expect(scrolled).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(el.querySelector('section.options'));
+        expect(stage).toHaveBeenCalledWith({ block: 'nearest' });
       });
     });
 

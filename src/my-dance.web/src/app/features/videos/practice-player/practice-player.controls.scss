@@ -6,7 +6,7 @@
 .controls {
   /* Bulma's dark theme is on this layer; these are the app's own or stronger than Bulma's. */
   --app-accent: var(--bulma-primary-60);
-  --app-accent-soft: hsl(0 0% 100% / 0.16);
+  --app-accent-soft: hsl(0 0% 0% / 0.55);
   --bulma-text-strong: #fff;
   --bulma-link: #fff;
   --bulma-background-hover: hsl(0 0% 100% / 0.16);
