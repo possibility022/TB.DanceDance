@@ -79,4 +79,15 @@ describe('ToolButton', () => {
     set('popup', 'menu');
     expect(inner().getAttribute('aria-haspopup')).toBe('menu');
   });
+
+  it('is big enough for a finger, and as big as asked for when that is bigger', () => {
+    // jsdom applies no media queries: this is what the rule says.
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
+    const coarse = /@media \(pointer: ?coarse\) ?\{\s*\.tool[^{]*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    for (const side of ['min-width', 'height']) {
+      expect(coarse).toMatch(
+        new RegExp(`${side}: ?max\\(2\\.75rem, ?var\\(--tool-size, ?2\\.5rem\\)\\)`),
+      );
+    }
+  });
 });
