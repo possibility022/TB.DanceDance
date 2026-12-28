@@ -82,6 +82,14 @@ describe('ShortcutsPopover', () => {
     expect(pop().hidden).toBe(true);
   });
 
+  it('closes by a click on something that takes no focus, and does not take it back', () => {
+    press();
+    document.body.click();
+    render();
+    expect(pop().hidden).toBe(true);
+    expect(document.activeElement).not.toBe(button());
+  });
+
   it('stays when the focus goes to its button, inside it, or nowhere (a window that lost it)', () => {
     press();
     focusOut(button());
