@@ -1862,6 +1862,26 @@ describe('PracticePlayer', () => {
         expect(button('Select part').getAttribute('aria-expanded')).toBe('true');
       });
 
+      it('stays for a click on the picture beside Try again', () => {
+        video.click();
+        render();
+        expect(media.play).not.toHaveBeenCalled();
+        expect(media.load).not.toHaveBeenCalled();
+        expect(el.querySelector('[role="alert"]')).not.toBeNull();
+      });
+
+      it('is tried again by the keys that play', () => {
+        for (const key of [' ', 'k']) {
+          media.load.mockClear();
+          video.dispatchEvent(new Event('error'));
+          render();
+          press(key);
+          expect(media.load, key).toHaveBeenCalledTimes(1);
+          expect(media.play, key).not.toHaveBeenCalled();
+          expect(el.querySelector('[role="alert"]'), key).toBeNull();
+        }
+      });
+
       it('goes away when the video plays', () => {
         video.dispatchEvent(new Event('play'));
         render();

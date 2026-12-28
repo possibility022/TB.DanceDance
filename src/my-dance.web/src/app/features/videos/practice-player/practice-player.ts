@@ -256,6 +256,11 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   togglePlay(): void {
+    // There is nothing to play: the same as Try again.
+    if (this.failed()) {
+      this.retry();
+      return;
+    }
     // Pause during the pause between repeats: the loop stops.
     if (this.loop.waiting) {
       this.loop.cancelWait();
@@ -494,11 +499,14 @@ export class PracticePlayer implements PlayerCommands {
     this.stageInput.afterKey(event, used);
   }
 
-  /** A click plays or pauses. A tap shows or hides the controls: Play is there for a finger. */
+  /**
+   * A click plays or pauses, but not beside Try again. A tap shows or hides the controls: Play is
+   * there for a finger.
+   */
   onStageClick(event: MouseEvent): void {
     const by = this.stageInput.clickOnPicture(event);
-    if (by === 'mouse') this.togglePlay();
-    else if (by === 'touch') this.stageInput.tap();
+    if (by === 'touch') this.stageInput.tap();
+    else if (by === 'mouse' && !this.failed()) this.togglePlay();
   }
 
   /** The two clicks before it played and paused again. */
