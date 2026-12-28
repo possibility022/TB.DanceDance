@@ -11,14 +11,28 @@ export const IDLE_CONTROLS_MS = 3000;
 export class ControlsVisibility {
   private readonly idle = signal(false);
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly stays = computed(() => this.held() || this.kept());
 
   readonly hidden = computed(() => this.idle() && !this.held());
 
-  /** @param held reads signals: while it is true the controls stay. */
-  constructor(private readonly held: () => boolean) {
-    const isHeld = computed(() => held());
+  /**
+   * Both read signals.
+   * @param held while it is true the controls are there, and come back for it.
+   * @param kept while it is true they do not go away; hidden ones stay hidden.
+   */
+  constructor(
+    private readonly held: () => boolean,
+    private readonly kept: () => boolean = () => false,
+  ) {
+    const isHeld = computed(() => this.held());
     effect(() => {
-      if (!isHeld()) untracked(() => this.wake());
+      const held = isHeld();
+      const stays = this.stays();
+      untracked(() => {
+        if (held) this.idle.set(false);
+        if (stays) this.stop();
+        else if (!this.idle()) this.wake();
+      });
     });
     inject(DestroyRef).onDestroy(() => this.stop());
   }
@@ -27,13 +41,13 @@ export class ControlsVisibility {
   wake(): void {
     this.stop();
     this.idle.set(false);
-    this.timer = setTimeout(() => this.idle.set(true), IDLE_CONTROLS_MS);
+    this.timer = setTimeout(() => this.rest(), IDLE_CONTROLS_MS);
   }
 
-  /** The person is done with them: gone at once, if nothing holds them. */
+  /** The person is done with them: gone at once, unless something holds or keeps them. */
   rest(): void {
     this.stop();
-    this.idle.set(true);
+    if (!this.stays()) this.idle.set(true);
   }
 
   private stop(): void {

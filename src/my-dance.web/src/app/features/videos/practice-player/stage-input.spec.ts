@@ -291,6 +291,17 @@ describe('StageInput', () => {
       expect(hidden()).toBe(true);
     });
 
+    it('that the player moves itself does not bring them back', () => {
+      get('.play').focus();
+      later();
+      host.centre.set('countdown');
+      render();
+      host.centre.set('transport');
+      render();
+      expect(document.activeElement).toBe(get('.play'));
+      expect(hidden()).toBe(true);
+    });
+
     it('goes from Play to the countdown and back, for the keyboard only', () => {
       get('.play').focus();
       host.centre.set('countdown');

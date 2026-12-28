@@ -3497,6 +3497,103 @@ describe('PracticePlayer', () => {
       });
     });
 
+    describe('and a loop that starts again, with the keyboard focus on a control', () => {
+      /** As in a browser: the `play` event, and the end of the promise, come after the call. */
+      const playsLater = () => {
+        let paused = true;
+        Object.defineProperty(video, 'paused', { get: () => paused, configurable: true });
+        video.pause = () => {
+          paused = true;
+          video.dispatchEvent(new Event('pause'));
+        };
+        video.play = vi.fn(() => {
+          paused = false;
+          return new Promise<void>((resolve) =>
+            setTimeout(() => {
+              video.dispatchEvent(new Event('play'));
+              resolve();
+            }, 50),
+          );
+        });
+      };
+      /** Everything the controls and the middle button were, in steps of 10 ms. */
+      const watch = async (ms: number) => {
+        const seen = new Set<string>();
+        for (let i = 0; i < ms; i += 10) {
+          await vi.advanceTimersByTimeAsync(10);
+          render();
+          seen.add(hidden() ? 'hidden' : 'shown');
+          if (!el.querySelector('.is-countdown')) seen.add(button('Pause') ? 'Pause' : 'Play');
+        }
+        return [...seen].sort();
+      };
+      beforeEach(() => {
+        playsLater();
+        timeUpdate(4);
+        press('[');
+      });
+
+      it('leaves them hidden after a countdown', async () => {
+        timeUpdate(8);
+        press(']');
+        click('Select part');
+        setPause(2);
+        press('Tab');
+        button('Sound off').focus();
+        press('k');
+        await watch(3100);
+        expect(hidden()).toBe(true);
+        timeUpdate(8);
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        expect(await watch(2500)).toEqual(['Pause', 'hidden']);
+        expect(document.activeElement).toBe(button('Sound off'));
+      });
+
+      it('leaves them hidden where the part ends with the recording, without a pause', async () => {
+        press('Tab');
+        button('Sound off').focus();
+        press('k');
+        await watch(3100);
+        expect(hidden()).toBe(true);
+        Object.defineProperty(video, 'ended', { get: () => true, configurable: true });
+        video.pause();
+        expect(await watch(20)).toEqual(['Pause', 'hidden']);
+        video.dispatchEvent(new Event('ended'));
+        Object.defineProperty(video, 'ended', { get: () => false, configurable: true });
+        expect(await watch(300)).toEqual(['Pause', 'hidden']);
+        expect(video.currentTime).toBe(4);
+        expect(fixture.componentInstance.playing()).toBe(true);
+      });
+
+      it('shows Play after Pause in a countdown at the end of the recording', async () => {
+        click('Select part');
+        setPause(3);
+        press('k');
+        await watch(100);
+        Object.defineProperty(video, 'ended', { get: () => true, configurable: true });
+        video.pause();
+        video.dispatchEvent(new Event('ended'));
+        Object.defineProperty(video, 'ended', { get: () => false, configurable: true });
+        render();
+        expect(el.querySelector('.is-countdown')).not.toBeNull();
+        click('Pause');
+        await watch(20);
+        expect(button('Play')).toBeTruthy();
+      });
+
+      it('shows Play when the browser refuses the next repeat', async () => {
+        press('k');
+        await watch(100);
+        video.play = vi.fn(() => Promise.reject(new Error('refused')));
+        Object.defineProperty(video, 'ended', { get: () => true, configurable: true });
+        video.pause();
+        video.dispatchEvent(new Event('ended'));
+        await watch(20);
+        expect(video.play).toHaveBeenCalledTimes(1);
+        expect(button('Play')).toBeTruthy();
+      });
+    });
+
     describe('and the focus', () => {
       it('is dropped with them when a click left it there, so Space plays again', () => {
         start();
@@ -3527,8 +3624,7 @@ describe('PracticePlayer', () => {
         later(20000);
         expect(hidden()).toBe(true);
         expect(document.activeElement).toBe(button('Sound off'));
-        video.pause();
-        render();
+        press('k');
         later(20000);
         expect(hidden()).toBe(false);
         button('Sound off').blur();

@@ -6,7 +6,11 @@ import { ControlsVisibility, IDLE_CONTROLS_MS } from './controls-visibility';
 @Component({ template: '' })
 class Host {
   readonly held = signal(false);
-  readonly controls = new ControlsVisibility(() => this.held());
+  readonly kept = signal(false);
+  readonly controls = new ControlsVisibility(
+    () => this.held(),
+    () => this.kept(),
+  );
 }
 
 describe('ControlsVisibility', () => {
@@ -65,6 +69,54 @@ describe('ControlsVisibility', () => {
     vi.advanceTimersByTime(IDLE_CONTROLS_MS * 5);
     hold(false);
     expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+    expect(hidden()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(hidden()).toBe(true);
+  });
+
+  describe('what keeps them without holding them', () => {
+    const keep = (kept: boolean) => {
+      host.kept.set(kept);
+      fixture.detectChanges();
+    };
+
+    it('stops them from going away, and gives the full time again after it', () => {
+      vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+      keep(true);
+      vi.advanceTimersByTime(IDLE_CONTROLS_MS * 5);
+      host.controls.rest();
+      expect(hidden()).toBe(false);
+      keep(false);
+      vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
+      expect(hidden()).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(hidden()).toBe(true);
+    });
+
+    it('does not bring hidden ones back, neither when it begins nor when it ends', () => {
+      vi.advanceTimersByTime(IDLE_CONTROLS_MS);
+      keep(true);
+      expect(hidden()).toBe(true);
+      keep(false);
+      expect(hidden()).toBe(true);
+    });
+
+    it('lets them show for a sign of the person, and then stay', () => {
+      vi.advanceTimersByTime(IDLE_CONTROLS_MS);
+      keep(true);
+      host.controls.wake();
+      vi.advanceTimersByTime(IDLE_CONTROLS_MS * 5);
+      expect(hidden()).toBe(false);
+    });
+  });
+
+  it('brings hidden ones back for what holds them, and keeps them their full time after it', () => {
+    vi.advanceTimersByTime(IDLE_CONTROLS_MS);
+    expect(hidden()).toBe(true);
+    hold(true);
+    expect(hidden()).toBe(false);
+    hold(false);
     vi.advanceTimersByTime(IDLE_CONTROLS_MS - 1);
     expect(hidden()).toBe(false);
     vi.advanceTimersByTime(1);

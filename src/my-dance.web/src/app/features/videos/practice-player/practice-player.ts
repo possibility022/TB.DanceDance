@@ -151,8 +151,12 @@ export class PracticePlayer implements PlayerCommands {
   /** Seconds between repeats. */
   readonly loopPause = signal(0);
   readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
-  /** During the pause between repeats the video stands, but the loop goes on. */
-  readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
+  /** The loop starts again: for a moment the video stands, until its `play` event. */
+  private readonly restarting = signal(false);
+  /** In the pause between repeats, and where a repeat begins, the video stands but the loop goes on. */
+  readonly shownPlaying = computed(
+    () => this.playing() || this.loopWait().waiting || this.restarting(),
+  );
   /** The countdown and the message of a failure take the place of the buttons in the middle. */
   readonly centre = computed<StageCentre>(() =>
     this.failed() ? 'failed' : this.loopWait().waiting ? 'countdown' : 'transport',
@@ -175,7 +179,10 @@ export class PracticePlayer implements PlayerCommands {
   );
 
   private readonly loop = new LoopRunner(
-    lazyMedia(() => this.video),
+    lazyMedia(
+      () => this.video,
+      () => this.playAgain(),
+    ),
     (wait) => this.onLoopWait(wait),
   );
   /** The saved settings apply when the options open the first time for a recording, not again. */
@@ -605,6 +612,8 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onPause(): void {
+    // The recording ends with the part: its `ended` event comes next, and the loop goes on from there.
+    this.restarting.set(this.video.ended && this.loopEnabled());
     this.playing.set(false);
     this.time.set(this.video.currentTime);
     this.stopWatchingFrames();
@@ -613,6 +622,7 @@ export class PracticePlayer implements PlayerCommands {
   onEnded(): void {
     this.onPause();
     this.loop.ended();
+    if (this.loop.waiting) this.restarting.set(false);
     // The end of the recording, not of a part that starts again.
     if (!this.loopEnabled()) this.stageInput.controls.wake();
   }
@@ -669,6 +679,16 @@ export class PracticePlayer implements PlayerCommands {
     }
   }
 
+  /** The loop plays its next repeat. */
+  private async playAgain(): Promise<void> {
+    this.restarting.set(true);
+    try {
+      await this.video.play();
+    } finally {
+      this.restarting.set(false);
+    }
+  }
+
   private applyRate(): void {
     const video = this.video;
     // A new source starts at defaultPlaybackRate.
@@ -682,6 +702,7 @@ export class PracticePlayer implements PlayerCommands {
     this.bufferedEnd.set(0);
     this.duration.set(0);
     this.playing.set(false);
+    this.restarting.set(false);
     this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
@@ -827,7 +848,7 @@ function settingsText(settings: SavedSettings): string {
 }
 
 /** The loop gets the <video> once it is there. */
-function lazyMedia(video: () => HTMLVideoElement): LoopMedia {
+function lazyMedia(video: () => HTMLVideoElement, play: () => Promise<void>): LoopMedia {
   return {
     get currentTime() {
       return video().currentTime;
@@ -841,7 +862,7 @@ function lazyMedia(video: () => HTMLVideoElement): LoopMedia {
     get seeking() {
       return video().seeking;
     },
-    play: () => video().play(),
+    play,
     pause: () => video().pause(),
   };
 }

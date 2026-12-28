@@ -56,6 +56,8 @@ export class StageInput {
     by: 'mouse',
   };
   private centre: StageCentre = 'transport';
+  /** The player puts the focus somewhere itself: no sign of the person. */
+  private movingFocus = false;
 
   /**
    * The controls go away a few seconds after the last touch, also while paused: a dancer stops to
@@ -68,8 +70,8 @@ export class StageInput {
     private readonly player: StageState,
   ) {
     this.controls = new ControlsVisibility(
-      () =>
-        this.player.held() || this.dragging() || (this.keyboardFocus() && !this.player.playing()),
+      () => this.player.held() || this.dragging(),
+      () => this.keyboardFocus() && !this.player.playing(),
     );
     effect(() => {
       if (this.controls.hidden()) untracked(() => this.dropPointerFocus());
@@ -154,7 +156,7 @@ export class StageInput {
   onFocusIn(): void {
     if (this.lastInput !== 'key') return;
     this.keyboardFocus.set(true);
-    this.controls.wake();
+    if (!this.movingFocus) this.controls.wake();
   }
 
   onFocusOut(): void {
@@ -184,7 +186,11 @@ export class StageInput {
     this.centre = centre;
     afterNextRender(
       () => {
-        if (follow && to) this.parts.stage().querySelector<HTMLElement>(to.focus)?.focus();
+        if (follow && to) {
+          this.movingFocus = true;
+          this.parts.stage().querySelector<HTMLElement>(to.focus)?.focus();
+          this.movingFocus = false;
+        }
         if (!this.inLayer(this.doc.activeElement)) this.keyboardFocus.set(false);
       },
       { injector: this.injector },
