@@ -3652,6 +3652,35 @@ describe('PracticePlayer', () => {
         expect(hidden()).toBe(true);
       });
 
+      it('leaves Space to the video and Enter to nothing while they are hidden', () => {
+        start();
+        press('Tab');
+        const sound = button('Sound off');
+        sound.focus();
+        later();
+        expect(hidden()).toBe(true);
+
+        const enter = press('Enter', {}, sound);
+        expect(enter.defaultPrevented).toBe(true);
+        expect(hidden()).toBe(false);
+        expect(media.pause).not.toHaveBeenCalled();
+
+        later();
+        const space = press(' ', {}, sound);
+        expect(space.defaultPrevented).toBe(true);
+        expect(media.pause).toHaveBeenCalledTimes(1);
+        expect(hidden()).toBe(false);
+        // Held, with the button in view again; and let go, which presses it in some browsers.
+        expect(press(' ', { repeat: true }, sound).defaultPrevented).toBe(true);
+        const up = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+        sound.dispatchEvent(up);
+        expect(up.defaultPrevented).toBe(true);
+        expect(media.pause).toHaveBeenCalledTimes(1);
+
+        expect(press(' ', {}, sound).defaultPrevented).toBe(false);
+        expect(press('Enter', {}, sound).defaultPrevented).toBe(false);
+      });
+
       it('stays in the middle when the countdown takes the place of Play, and gives it back', () => {
         timeUpdate(4);
         press('[');

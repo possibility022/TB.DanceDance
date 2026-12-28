@@ -56,6 +56,8 @@ export class StageInput {
     by: 'mouse',
   };
   private centre: StageCentre = 'transport';
+  /** Space or Enter, from the press that was meant for no button until it is let go. */
+  private takenKey: string | null = null;
   /** The player puts the focus somewhere itself: no sign of the person. */
   private movingFocus = false;
 
@@ -145,6 +147,28 @@ export class StageInput {
     this.lastInput = 'key';
   }
 
+  /**
+   * Space and Enter on a button that is hidden are not for it: nobody presses what cannot be seen.
+   * True for the whole press, though the controls come back during it.
+   */
+  takesFromHidden(event: KeyboardEvent): boolean {
+    if (event.repeat) return event.key === this.takenKey;
+    this.takenKey = null;
+    if (event.key !== ' ' && event.key !== 'Enter') return false;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return false;
+    if (!this.controls.hidden() || !this.inLayer(event.target)) return false;
+    if (this.player.footStays() && this.inFoot(event.target)) return false;
+    this.takenKey = event.key;
+    return true;
+  }
+
+  /** Some browsers press a button when Space is let go, whatever became of the key before. */
+  onKeyUp(event: KeyboardEvent): void {
+    if (event.key !== this.takenKey) return;
+    this.takenKey = null;
+    event.preventDefault();
+  }
+
   /** After a key: `used` when the player did something with it. */
   afterKey(event: KeyboardEvent, used: boolean): void {
     if (this.wakesControls(event, used)) this.controls.wake();
@@ -166,8 +190,7 @@ export class StageInput {
 
   onFocusIn(event: FocusEvent): void {
     if (this.lastInput !== 'key') return;
-    const inFoot = event.target instanceof Node && this.parts.foot().contains(event.target);
-    this.keyboardFocus.set(inFoot ? 'foot' : 'elsewhere');
+    this.keyboardFocus.set(this.inFoot(event.target) ? 'foot' : 'elsewhere');
     if (!this.movingFocus) this.controls.wake();
   }
 
@@ -182,7 +205,7 @@ export class StageInput {
   private dropPointerFocus(): void {
     const active = this.doc.activeElement;
     if (this.keyboardFocus() || !(active instanceof HTMLElement) || !this.inLayer(active)) return;
-    if (this.player.footStays() && this.parts.foot().contains(active)) return;
+    if (this.player.footStays() && this.inFoot(active)) return;
     active.blur();
   }
 
@@ -216,6 +239,10 @@ export class StageInput {
 
   private inLayer(target: EventTarget | null): boolean {
     return target instanceof Node && this.parts.layer().contains(target);
+  }
+
+  private inFoot(target: EventTarget | null): boolean {
+    return target instanceof Node && this.parts.foot().contains(target);
   }
 }
 

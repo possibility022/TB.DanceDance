@@ -275,6 +275,46 @@ describe('StageInput', () => {
     });
   });
 
+  describe('Space and Enter on a button', () => {
+    const takes = (name: string, target: Element, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key: name, cancelable: true, ...init });
+      Object.defineProperty(event, 'target', { value: target });
+      return host.input.takesFromHidden(event);
+    };
+    const letGo = (name: string) => {
+      const event = new KeyboardEvent('keyup', { key: name, cancelable: true });
+      host.input.onKeyUp(event);
+      return event.defaultPrevented;
+    };
+
+    it('are for the button while it is there to be seen', () => {
+      expect(takes(' ', get('.sound'))).toBe(false);
+      expect(takes('Enter', get('.sound'))).toBe(false);
+      expect(letGo(' ')).toBe(false);
+    });
+
+    it('are taken from it while it is hidden, until the key is let go', () => {
+      later();
+      expect(takes(' ', get('.sound'))).toBe(true);
+      host.input.controls.wake();
+      expect(takes(' ', get('.sound'), { repeat: true })).toBe(true);
+      expect(letGo('Enter')).toBe(false);
+      expect(letGo(' ')).toBe(true);
+      expect(letGo(' ')).toBe(false);
+      expect(takes(' ', get('.sound'))).toBe(false);
+    });
+
+    it('are not taken with a modifier, on the page, or in a foot that stays', () => {
+      later();
+      expect(takes('Enter', get('.sound'), { ctrlKey: true })).toBe(false);
+      expect(takes('x', get('.sound'))).toBe(false);
+      expect(takes(' ', document.body)).toBe(false);
+      expect(takes(' ', get('.in-foot'))).toBe(true);
+      host.footStays.set(true);
+      expect(takes(' ', get('.in-foot'))).toBe(false);
+    });
+  });
+
   describe('the focus', () => {
     it('from the keyboard brings them back, and holds them while the video stands', () => {
       later();

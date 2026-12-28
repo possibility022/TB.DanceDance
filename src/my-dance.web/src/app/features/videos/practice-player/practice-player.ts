@@ -79,6 +79,7 @@ type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
     '[class.has-options]': 'optionsOpen()',
     '[class.is-idle]': 'stageInput.controls.hidden()',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:keyup)': 'stageInput.onKeyUp($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
 })
@@ -500,10 +501,16 @@ export class PracticePlayer implements PlayerCommands {
     // A dialog over the page (Delete recording?) has the keyboard: no play, seek or Escape here.
     if (anyModalOpen()) return;
     this.stageInput.onKey();
-    const used =
-      event.key === 'Escape' && this.onEscape(event) ? true : handlePlayerShortcut(event, this);
+    const used = this.useKey(event);
     if (used) event.preventDefault();
     this.stageInput.afterKey(event, used);
+  }
+
+  private useKey(event: KeyboardEvent): boolean {
+    if (event.key === 'Escape' && this.onEscape(event)) return true;
+    if (!this.stageInput.takesFromHidden(event)) return handlePlayerShortcut(event, this);
+    // Enter only brings the controls back; Space plays or pauses, as without a focus.
+    return event.key === 'Enter' || handlePlayerShortcut(event, this, 'other');
   }
 
   /**
