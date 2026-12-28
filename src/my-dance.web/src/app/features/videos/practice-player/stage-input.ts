@@ -36,6 +36,9 @@ const CENTRES: Record<StageCentre, { readonly area: string; readonly focus: stri
   failed: { area: '.is-failed', focus: '.is-failed button' },
 };
 
+/** On their own they are the start of something else, like Shift and an arrow, or a screenshot. */
+const MODIFIERS = ['Shift', 'Control', 'Alt', 'Meta'];
+
 /**
  * What the person does over the picture, with a pointer, a finger, a key or the focus, and what that
  * means for the controls: when they show, and where the focus is.
@@ -181,6 +184,7 @@ export class StageInput {
    */
   private wakesControls(event: KeyboardEvent, used: boolean): boolean {
     const { key, target } = event;
+    if (MODIFIERS.includes(key)) return false;
     if ((key === 'ArrowLeft' || key === 'ArrowRight') && !event.shiftKey) return false;
     if (key.startsWith('Arrow') && this.player.footStays() && isLoopHandle(target)) return false;
     // Other keys are for the rest of the page, as typing a comment, unless there is nothing else.

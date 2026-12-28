@@ -261,6 +261,16 @@ describe('StageInput', () => {
       expect(hidden()).toBe(false);
     });
 
+    it('that only modifies another does not, on a control or in full screen', () => {
+      later();
+      host.fullscreen.set(true);
+      render();
+      for (const name of ['Shift', 'Control', 'Alt', 'Meta']) {
+        key(name, false, get('.loop-handle'));
+        expect(hidden(), name).toBe(true);
+      }
+    });
+
     it('that nothing used shows them on a control or in full screen, not on the page', () => {
       later();
       key('x');
