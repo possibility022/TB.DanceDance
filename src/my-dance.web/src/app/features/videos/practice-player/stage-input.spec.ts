@@ -164,6 +164,9 @@ describe('StageInput', () => {
       expect(click(get('video'))).toBe('mouse');
       pointer('pen', 'pointerdown', get('video'));
       expect(click(get('video'))).toBe('touch');
+      // A device that the browser does not know.
+      pointer('', 'pointerdown', get('video'));
+      expect(click(get('video'))).toBe('mouse');
     });
 
     it('is on the picture without a press too, as from a screen reader', () => {
