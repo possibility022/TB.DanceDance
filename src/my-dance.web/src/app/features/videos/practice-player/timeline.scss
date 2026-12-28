@@ -113,6 +113,23 @@
   left: -0.15rem;
 }
 
+/* Inside the ends of the track, however far the moment is out. */
+.bubble {
+  position: absolute;
+  bottom: calc(50% + 1rem);
+  left: clamp(1.25rem, var(--at), calc(100% - 1.25rem));
+  z-index: 4;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.25rem;
+  background: hsl(0 0% 8% / 0.9);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
 .thumb:focus-visible,
 .loop-handle:focus-visible {
   outline: 2px solid #fff;
@@ -122,6 +139,12 @@
 @media (pointer: coarse) {
   .timeline {
     padding-inline: 1.75rem;
+  }
+
+  /* Clear of the finger. */
+  .bubble {
+    bottom: calc(50% + 1.75rem);
+    font-size: 0.9375rem;
   }
 
   .thumb {

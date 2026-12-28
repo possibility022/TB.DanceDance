@@ -1173,4 +1173,57 @@ describe('Timeline', () => {
       expect(held).toEqual([]);
     });
   });
+
+  describe('the time over the track', () => {
+    const bubble = () => el.querySelector<HTMLElement>('.bubble');
+    const mouse = { pointerType: 'mouse', buttons: 0 };
+
+    it('follows a mouse, says the moment under it, and goes away with it', () => {
+      expect(bubble()).toBeNull();
+      pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()?.textContent).toBe('0:10.0');
+      expect(bubble()?.style.getPropertyValue('--at')).toBe('50%');
+      pointer(timeline(), 'pointermove', 150, mouse);
+      expect(bubble()?.textContent).toBe('0:15.0');
+      pointer(timeline(), 'pointerleave', 150, mouse);
+      expect(bubble()).toBeNull();
+      expect(seek).not.toHaveBeenCalled();
+    });
+
+    it('follows a finger only while something is held', () => {
+      const touch = { pointerType: 'touch' };
+      pointer(timeline(), 'pointermove', 100, touch);
+      expect(bubble()).toBeNull();
+      pointer(thumb(), 'pointerdown', 50, touch);
+      expect(bubble()?.textContent).toBe('0:05.0');
+      pointer(timeline(), 'pointermove', 120, touch);
+      expect(bubble()?.textContent).toBe('0:12.0');
+      pointer(timeline(), 'pointerup', 120, touch);
+      expect(bubble()).toBeNull();
+    });
+
+    it('stays at the edge of the part, to the hundredth, when a handle cannot follow', () => {
+      pointer(handle('Loop end'), 'pointerdown', 82);
+      expect(bubble()?.textContent).toBe('0:08.00');
+      pointer(timeline(), 'pointermove', 5);
+      const edge = lastChange().range.end;
+      expect(edge).toBeGreaterThan(4);
+      expect(bubble()?.style.getPropertyValue('--at')).toBe(`${(edge / 20) * 100}%`);
+    });
+
+    it('is not there before the length is known, and is left out for screen readers', () => {
+      pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()?.getAttribute('aria-hidden')).toBe('true');
+      pointer(timeline(), 'pointerleave', 100, mouse);
+      set('ready', false);
+      pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()).toBeNull();
+    });
+
+    it('goes away under a resting mouse when another recording is loaded', () => {
+      pointer(timeline(), 'pointermove', 100, mouse);
+      set('ready', false);
+      expect(bubble()).toBeNull();
+    });
+  });
 });
