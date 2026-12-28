@@ -41,7 +41,7 @@
     class="controls"
     data-theme="dark"
     [class.is-loading]="!ready()"
-    (focusin)="stageInput.onFocusIn()"
+    (focusin)="stageInput.onFocusIn($event)"
     (focusout)="stageInput.onFocusOut()"
   >
     <div class="shade" [class.is-strong]="centre() !== 'transport'"></div>

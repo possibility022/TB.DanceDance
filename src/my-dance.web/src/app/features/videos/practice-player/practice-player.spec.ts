@@ -3483,6 +3483,25 @@ describe('PracticePlayer', () => {
         expect(el.classList.contains('has-options')).toBe(true);
       });
 
+      it('stay away while the arrows move an edge or step frames on the timeline', () => {
+        mockTrack();
+        start();
+        click('Select part');
+        const handle = el.querySelector<HTMLElement>('[role="slider"][aria-label="Loop end"]')!;
+        for (const target of [handle, thumb()]) {
+          pointer(target, 'pointerdown', 100);
+          pointer(target, 'pointerup', 100);
+          later();
+          expect(hidden()).toBe(true);
+          const end = handle.getAttribute('aria-valuenow');
+          const time = video.currentTime;
+          press('ArrowLeft', {}, target);
+          expect(hidden(), target.className).toBe(true);
+          if (target === handle) expect(handle.getAttribute('aria-valuenow')).not.toBe(end);
+          else expect(video.currentTime).toBeLessThan(time);
+        }
+      });
+
       it('leave the focus on a handle, which the arrows go on moving', () => {
         mockTrack();
         start();

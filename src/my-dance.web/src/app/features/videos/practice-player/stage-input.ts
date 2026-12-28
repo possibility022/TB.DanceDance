@@ -44,8 +44,8 @@ export class StageInput {
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
-  /** One of the controls has the focus, and not because it was clicked. */
-  private readonly keyboardFocus = signal(false);
+  /** Where the focus is among the controls, when it is not there because of a click. */
+  private readonly keyboardFocus = signal<'foot' | 'elsewhere' | null>(null);
   /** Something on the timeline is held. */
   private readonly dragging = signal(false);
   /** What was used last, to tell a focus from the keyboard from one that a click left. */
@@ -71,7 +71,7 @@ export class StageInput {
   ) {
     this.controls = new ControlsVisibility(
       () => this.player.held() || this.dragging(),
-      () => this.keyboardFocus() && !this.player.playing(),
+      () => this.focusNeedsControls() && !this.player.playing(),
     );
     effect(() => {
       if (this.controls.hidden()) untracked(() => this.dropPointerFocus());
@@ -82,6 +82,12 @@ export class StageInput {
       this.player.fullscreen();
       untracked(() => this.keepFocus(centre));
     });
+  }
+
+  /** A foot that stays shows the focus in it without the rest. */
+  private focusNeedsControls(): boolean {
+    const focus = this.keyboardFocus();
+    return focus === 'elsewhere' || (focus === 'foot' && !this.player.footStays());
   }
 
   /** Another recording: nothing is held any more. */
@@ -144,23 +150,29 @@ export class StageInput {
     if (this.wakesControls(event, used)) this.controls.wake();
   }
 
-  /** The keys of the player do, but not a step of one frame: that frame is what is looked at. */
+  /**
+   * The keys of the player do, but not a step of one frame, or of an edge of the part while the
+   * options are open: that picture is what is looked at.
+   */
   private wakesControls(event: KeyboardEvent, used: boolean): boolean {
-    if (used) return event.shiftKey || !(event.key === 'ArrowLeft' || event.key === 'ArrowRight');
+    const { key, target } = event;
+    if ((key === 'ArrowLeft' || key === 'ArrowRight') && !event.shiftKey) return false;
+    if (key.startsWith('Arrow') && this.player.footStays() && isLoopHandle(target)) return false;
     // Other keys are for the rest of the page, as typing a comment, unless there is nothing else.
-    return this.player.fullscreen() || this.inLayer(event.target);
+    return used || this.player.fullscreen() || this.inLayer(target);
   }
 
   // --- Focus ---
 
-  onFocusIn(): void {
+  onFocusIn(event: FocusEvent): void {
     if (this.lastInput !== 'key') return;
-    this.keyboardFocus.set(true);
+    const inFoot = event.target instanceof Node && this.parts.foot().contains(event.target);
+    this.keyboardFocus.set(inFoot ? 'foot' : 'elsewhere');
     if (!this.movingFocus) this.controls.wake();
   }
 
   onFocusOut(): void {
-    this.keyboardFocus.set(false);
+    this.keyboardFocus.set(null);
   }
 
   /**
@@ -191,7 +203,7 @@ export class StageInput {
           this.parts.stage().querySelector<HTMLElement>(to.focus)?.focus();
           this.movingFocus = false;
         }
-        if (!this.inLayer(this.doc.activeElement)) this.keyboardFocus.set(false);
+        if (!this.inLayer(this.doc.activeElement)) this.keyboardFocus.set(null);
       },
       { injector: this.injector },
     );
@@ -205,4 +217,8 @@ export class StageInput {
   private inLayer(target: EventTarget | null): boolean {
     return target instanceof Node && this.parts.layer().contains(target);
   }
+}
+
+function isLoopHandle(target: EventTarget | null): boolean {
+  return target instanceof Element && target.classList.contains('loop-handle');
 }

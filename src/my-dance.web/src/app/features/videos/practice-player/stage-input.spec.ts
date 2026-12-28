@@ -22,11 +22,13 @@ import { StageCentre, StageInput } from './stage-input';
       (pointerleave)="input.onLeave($event)"
     >
       <video></video>
-      <div #layer (focusin)="input.onFocusIn()" (focusout)="input.onFocusOut()">
+      <div #layer (focusin)="input.onFocusIn($event)" (focusout)="input.onFocusOut()">
         @if (centre() === 'transport') {
           <app-transport><button class="play">Play</button></app-transport>
         }
-        <div #foot><button class="in-foot">Thumb</button></div>
+        <div #foot>
+          <button class="in-foot">Thumb</button><button class="loop-handle">Loop end</button>
+        </div>
         @if (!fullscreen()) {
           <button class="part">Select part</button>
         }
@@ -231,6 +233,34 @@ describe('StageInput', () => {
       expect(hidden()).toBe(false);
     });
 
+    it('that steps one frame does not, though the timeline or full screen used it first', () => {
+      later();
+      host.fullscreen.set(true);
+      render();
+      for (const target of [get('.in-foot'), get('.loop-handle'), get('.sound')]) {
+        for (const name of ['ArrowLeft', 'ArrowRight']) {
+          key(name, false, target);
+          expect(hidden(), `${name} on ${target.className}`).toBe(true);
+        }
+      }
+      key('ArrowRight', false, get('.in-foot'), true);
+      expect(hidden()).toBe(false);
+    });
+
+    it('that moves an edge of the part does not while the foot stays, however far', () => {
+      const names = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+      host.footStays.set(true);
+      render();
+      later();
+      for (const name of names) {
+        for (const shift of [false, true]) key(name, false, get('.loop-handle'), shift);
+        expect(hidden(), name).toBe(true);
+      }
+      host.footStays.set(false);
+      key('ArrowUp', false, get('.loop-handle'));
+      expect(hidden()).toBe(false);
+    });
+
     it('that nothing used shows them on a control or in full screen, not on the page', () => {
       later();
       key('x');
@@ -263,6 +293,20 @@ describe('StageInput', () => {
       render();
       later();
       expect(hidden()).toBe(true);
+    });
+
+    it('in a foot that stays does not hold the rest: it is seen without it', () => {
+      host.playing.set(false);
+      host.footStays.set(true);
+      get('.loop-handle').focus();
+      render();
+      later();
+      expect(hidden()).toBe(true);
+      expect(document.activeElement).toBe(get('.loop-handle'));
+      get('.sound').focus();
+      render();
+      later(IDLE_CONTROLS_MS * 4);
+      expect(hidden()).toBe(false);
     });
 
     it('left by a click goes with them, but not from a foot that stays', () => {
