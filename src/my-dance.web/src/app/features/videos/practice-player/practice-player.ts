@@ -434,12 +434,12 @@ export class PracticePlayer implements PlayerCommands {
     this.video.pause();
   }
 
-  /** The thumb is let go: playback goes on from there if it was playing. */
+  /** The thumb is let go: playback goes on from there if it was playing and still can. */
   onScrubEnd(): void {
     if (!this.scrubbing) return;
     this.scrubbing = false;
     this.time.set(this.video.currentTime);
-    if (this.resumeAfterScrub) void this.play();
+    if (this.resumeAfterScrub && !this.failed()) void this.play();
     this.resumeAfterScrub = false;
   }
 
@@ -622,7 +622,8 @@ export class PracticePlayer implements PlayerCommands {
     this.waitsForPlay.set(false);
     this.started.set(true);
     this.playing.set(true);
-    this.failed.set(false);
+    // Asked to play, a broken recording says so too, and does not.
+    if (!this.video.error) this.failed.set(false);
     this.watchFrames();
   }
 

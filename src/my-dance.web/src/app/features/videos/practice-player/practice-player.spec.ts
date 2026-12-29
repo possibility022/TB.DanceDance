@@ -3545,6 +3545,54 @@ describe('PracticePlayer', () => {
       expect(hidden()).toBe(false);
     });
 
+    describe('with the message of a failure', () => {
+      const seek = (target: Element, from: number, to: number) => {
+        pointer(target, 'pointerdown', from);
+        if (to !== from) pointer(target, 'pointermove', to);
+        pointer(target, 'pointerup', to);
+      };
+      beforeEach(() => mockTrack());
+
+      it('stay when the thumb is let go that was taken while it played', () => {
+        start();
+        pointer(thumb(), 'pointerdown', 100);
+        expect(media.pause).toHaveBeenCalledTimes(1);
+        fail();
+        media.play.mockClear();
+        pointer(thumb(), 'pointermove', 150);
+        pointer(thumb(), 'pointerup', 150);
+        expect(media.play).not.toHaveBeenCalled();
+        expect(failure()).not.toBeNull();
+        later(20000);
+        expect(hidden()).toBe(false);
+      });
+
+      it('stay for a tap and a drag on the timeline, though the video never said it stopped', () => {
+        for (const [target, from, to] of [
+          [el.querySelector('.track')!, 60, 60],
+          [el.querySelector('.track')!, 60, 120],
+          [thumb(), 120, 160],
+        ] as const) {
+          void video.play();
+          media.play.mockClear();
+          fail();
+          seek(target, from, to);
+          expect(media.play, `${from} to ${to}`).not.toHaveBeenCalled();
+          expect(failure(), `${from} to ${to}`).not.toBeNull();
+        }
+      });
+
+      it('stay when something else asks a broken video to play', () => {
+        Object.defineProperty(video, 'error', { get: () => ({ code: 2 }), configurable: true });
+        fail();
+        // The browser says `play` at once, and nothing after it.
+        video.dispatchEvent(new Event('play'));
+        later(20000);
+        expect(failure()).not.toBeNull();
+        expect(hidden()).toBe(false);
+      });
+    });
+
     it('stay when the recording fails', () => {
       start();
       later();
