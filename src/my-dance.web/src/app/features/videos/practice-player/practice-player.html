@@ -1,4 +1,12 @@
-<div class="stage">
+<div
+  #stage
+  class="stage"
+  (pointermove)="stageInput.onPointer($event)"
+  (pointerdown)="stageInput.onPointer($event)"
+  (pointerleave)="stageInput.onLeave($event)"
+  (click)="onStageClick($event)"
+  (dblclick)="onStageDoubleClick($event)"
+>
   <video
     #video
     class="video"
@@ -8,12 +16,12 @@
     [src]="src()"
     [attr.poster]="poster()"
     [attr.aria-label]="label() || null"
-    (click)="togglePlay()"
     (contextmenu)="$event.preventDefault()"
     (loadedmetadata)="onMetadata()"
     (durationchange)="onMetadata()"
     (timeupdate)="onTimeUpdate()"
     (progress)="onProgress()"
+    (suspend)="onSuspend()"
     (play)="onPlay()"
     (pause)="onPause()"
     (ended)="onEnded()"
@@ -28,24 +36,109 @@
   >
     Your browser doesn’t support embedded video.
   </video>
+
+  <div
+    #layer
+    class="controls"
+    data-theme="dark"
+    [class.is-loading]="!ready()"
+    [class.is-dragging]="stageInput.dragging()"
+    (focusin)="stageInput.onFocusIn($event)"
+    (focusout)="stageInput.onFocusOut()"
+  >
+    <div class="shade" [class.is-strong]="centre() !== 'transport'"></div>
+    @if (centre() === 'transport') {
+      <app-transport
+        [playing]="shownPlaying()"
+        [ready]="ready()"
+        (toggle)="togglePlay()"
+        (step)="stepSeconds($event)"
+      />
+    }
+    <div #foot class="foot">
+      <app-timeline
+        [selecting]="optionsOpen()"
+        [duration]="duration()"
+        [time]="time()"
+        [ready]="ready()"
+        [bufferedEnd]="bufferedEnd()"
+        [range]="loopRange()"
+        [showLoop]="loopEnabled() && rangeChosen()"
+        [positionText]="positionText()"
+        (seek)="seekTo($event)"
+        (scrubStart)="onScrubStart()"
+        (scrubEnd)="onScrubEnd()"
+        (rangeChange)="onRangeChange($event)"
+        (rangeDone)="onRangeDone($event)"
+        (positionKey)="onSliderKeydown($event)"
+        (dragChange)="stageInput.onDragChange($event)"
+      />
+      <div class="under">
+        <p class="clock">
+          <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
+          <span class="total">/ {{ formatTime(duration()) }}</span>
+        </p>
+        <app-tool-button
+          icon="toStart"
+          [label]="startLabel()"
+          [unavailable]="!ready()"
+          (pressed)="toLoopStart()"
+        />
+      </div>
+    </div>
+    <div class="top">
+      @if (!fullscreen()) {
+        <app-tool-button
+          icon="loop"
+          label="Select part"
+          [showLabel]="true"
+          [expanded]="optionsOpen()"
+          [controls]="optionsId"
+          (pressed)="toggleOptions()"
+        />
+      } @else if (heading()) {
+        <p class="recording-name">{{ heading() }}</p>
+      }
+      <div class="extras">
+        <app-shortcuts-popover [(open)]="shortcutsOpen" />
+        <app-tool-button
+          [icon]="muted() ? 'muted' : 'volume'"
+          [label]="muted() ? 'Sound on' : 'Sound off'"
+          [shortcut]="shortcuts.mute"
+          (pressed)="toggleMute()"
+        />
+        @if (canFullscreen()) {
+          <app-tool-button
+            [icon]="fullscreen() ? 'exitFullscreen' : 'fullscreen'"
+            [label]="fullscreen() ? 'Leave full screen' : 'Full screen'"
+            [shortcut]="shortcuts.fullscreen"
+            (pressed)="toggleFullscreen()"
+          />
+        }
+      </div>
+    </div>
+  </div>
+
   @if (loopWait().waiting) {
     <div class="overlay is-countdown">
       <p class="count" aria-hidden="true">{{ loopWait().secondsLeft }}</p>
-      <p>Next repeat in {{ loopWait().secondsLeft }} s</p>
-      <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
+      <p class="in-words">Next repeat in {{ loopWait().secondsLeft }} s</p>
+      <div class="overlay-buttons">
+        <button type="button" class="button is-small" (click)="skipWait()">Start now</button>
+        <button type="button" class="button is-small is-pause" (click)="togglePlay()">Pause</button>
+      </div>
     </div>
   }
   @if (failed()) {
-    <div class="overlay" role="alert">
+    <div class="overlay is-failed" role="alert">
       <p>We couldn’t play this recording.</p>
       <button type="button" class="button is-small" (click)="retry()">Try again</button>
     </div>
   } @else if (loading()) {
     <div class="overlay is-loading" aria-hidden="true">
       <span class="spinner"></span>
-      <span>Loading</span>
     </div>
-  } @else if (buffering()) {
+  } @else if (buffering() && !loopWait().waiting) {
     <div class="overlay is-waiting" role="status">
       <span class="spinner" aria-hidden="true"></span>
       <span class="is-sr-only">Loading</span>
@@ -74,107 +167,3 @@
 
 <p class="is-sr-only" aria-live="polite">{{ announcement() }}</p>
 <p class="is-sr-only loading-status" role="status">{{ loading() ? 'Loading' : '' }}</p>
-
-<div class="dock" [class.is-loading]="!ready()">
-  <app-timeline
-    [selecting]="optionsOpen()"
-    [duration]="duration()"
-    [time]="time()"
-    [ready]="ready()"
-    [bufferedEnd]="bufferedEnd()"
-    [range]="loopRange()"
-    [showLoop]="loopEnabled() && rangeChosen()"
-    [positionText]="positionText()"
-    (seek)="seekTo($event)"
-    (scrubStart)="onScrubStart()"
-    (scrubEnd)="onScrubEnd()"
-    (rangeChange)="onRangeChange($event)"
-    (rangeDone)="onRangeDone($event)"
-    (positionKey)="onSliderKeydown($event)"
-  />
-
-  <div class="bar">
-    <div class="transport" role="group" aria-label="Playback">
-      <app-tool-button
-        icon="back5"
-        label="Back 5 seconds"
-        [unavailable]="!ready()"
-        (pressed)="stepSeconds(-5)"
-      />
-      <app-tool-button
-        icon="toStart"
-        [label]="startLabel()"
-        [unavailable]="!ready()"
-        (pressed)="toLoopStart()"
-      />
-      <button
-        type="button"
-        class="play"
-        [attr.aria-label]="shownPlaying() ? 'Pause' : 'Play'"
-        [title]="(shownPlaying() ? 'Pause' : 'Play') + ' (' + shortcuts.play + ')'"
-        (click)="togglePlay()"
-      >
-        <app-icon [name]="shownPlaying() ? 'pause' : 'play'" />
-      </button>
-      <app-tool-button
-        icon="forward5"
-        label="Forward 5 seconds"
-        [unavailable]="!ready()"
-        (pressed)="stepSeconds(5)"
-      />
-    </div>
-
-    <div class="status">
-      <p class="clock">
-        <span class="is-sr-only">Position </span>{{ formatTime(time()) }}
-        <span class="total">/ {{ formatTime(duration()) }}</span>
-      </p>
-    </div>
-
-    <div class="extras">
-      <app-tool-button
-        class="help"
-        icon="help"
-        label="Keyboard shortcuts"
-        popup="dialog"
-        [expanded]="shortcutsOpen()"
-        [controls]="shortcutsId"
-        (pressed)="toggleShortcuts()"
-      />
-      <app-tool-button
-        [icon]="muted() ? 'muted' : 'volume'"
-        [label]="muted() ? 'Sound on' : 'Sound off'"
-        [shortcut]="shortcuts.mute"
-        (pressed)="toggleMute()"
-      />
-      @if (canFullscreen()) {
-        <app-tool-button
-          [icon]="fullscreen() ? 'exitFullscreen' : 'fullscreen'"
-          [label]="fullscreen() ? 'Leave full screen' : 'Full screen'"
-          [shortcut]="shortcuts.fullscreen"
-          (pressed)="toggleFullscreen()"
-        />
-      }
-      @if (!fullscreen()) {
-        <app-tool-button
-          icon="loop"
-          label="Select part"
-          [showLabel]="true"
-          [expanded]="optionsOpen()"
-          [controls]="optionsId"
-          (pressed)="toggleOptions()"
-        />
-      }
-    </div>
-  </div>
-  <div
-    class="shortcuts-pop"
-    role="dialog"
-    aria-label="Keyboard shortcuts"
-    tabindex="-1"
-    [id]="shortcutsId"
-    [hidden]="!shortcutsOpen()"
-  >
-    <app-shortcut-list [folded]="false" />
-  </div>
-</div>

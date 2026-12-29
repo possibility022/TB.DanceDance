@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   Injector,
-  Renderer2,
   DestroyRef,
   ElementRef,
   afterNextRender,
@@ -45,13 +44,14 @@ import {
 } from '../../../shared/playback/practice-loop';
 import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
 import { LoopStore, SavedSettings } from '../../../shared/playback/loop-store';
-import { Icon } from '../../../shared/ui/icon/icon';
 import { ToolButton } from '../../../shared/ui/tool-button/tool-button';
 import { PLAYER_SHORTCUTS, PlayerCommands, handlePlayerShortcut } from './player-shortcuts';
 import { LoopPanel } from './loop-panel';
-import { ShortcutList } from './shortcut-list';
+import { DESKTOP_QUERY, ShortcutsPopover } from './shortcuts-popover';
 import { SpeedControl } from './speed-control';
+import { StageCentre, StageInput } from './stage-input';
 import { RangeChange, Timeline } from './timeline';
+import { Transport } from './transport';
 import { anyModalOpen } from '../../../shared/ui/modal/modal';
 
 /** Most waits, as after every seek, are shorter than this, and a flashing spinner is worse than none. */
@@ -59,36 +59,27 @@ const BUFFERING_DELAY_MS = 300;
 /** Page Up and Page Down on the position slider. */
 const LONG_STEP_SECONDS = 10;
 
-/** How long the controls of full screen stay after the last touch. */
-const IDLE_CONTROLS_MS = 3000;
-
 let nextId = 0;
-/**
- * A desktop with a mouse: the screens that have the button for the list of keys and the one-row
- * bar; the style sheet says the same.
- */
-const SHORTCUTS_QUERY = '(hover: hover) and (pointer: fine) and (min-width: 1024px)';
 
 /** iOS Safari can only show the <video> itself in full screen. */
 type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 /**
- * A player for learning steps: its own controls in place of the browser's, a speed between
+ * A player for learning steps: its own controls over the picture, a speed between
  * quarter and double, steps of one frame or one second, a part that repeats with time to get
  * ready in between, and keyboard shortcuts.
  */
 @Component({
   selector: 'app-practice-player',
-  imports: [Icon, LoopPanel, ShortcutList, SpeedControl, Timeline, ToolButton],
+  imports: [LoopPanel, ShortcutsPopover, SpeedControl, Timeline, ToolButton, Transport],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './practice-player.html',
-  styleUrls: ['./practice-player.scss', './practice-player.desktop.scss'],
+  styleUrls: ['./practice-player.scss', './practice-player.controls.scss'],
   host: {
     '[class.has-options]': 'optionsOpen()',
-    '[class.is-idle]': 'controlsHidden()',
-    '(pointermove)': 'wake()',
-    '(pointerdown)': 'wake()',
+    '[class.is-idle]': 'stageInput.controls.hidden()',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:keyup)': 'stageInput.onKeyUp($event)',
     '(document:fullscreenchange)': 'onFullscreenChange()',
   },
 })
@@ -97,17 +88,20 @@ export class PracticePlayer implements PlayerCommands {
   readonly poster = input<string | null>(null);
   /** The name of the video for screen readers. */
   readonly label = input('');
+  /** The name as it is read over the picture in full screen, where the page around it is gone. */
+  readonly heading = input('');
   /** What the settings are remembered under, for example the id of the video. Null: not remembered. */
   readonly videoId = input<string | null>(null);
 
   private readonly store = inject(LoopStore);
   private readonly injector = inject(Injector);
-  private readonly renderer = inject(Renderer2);
-  /** What listens while the list of keys is open: and nothing otherwise. */
-  private stopWatchingShortcuts: (() => void) | null = null;
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');
+  private readonly stageRef = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly layerRef = viewChild.required<ElementRef<HTMLElement>>('layer');
+  private readonly popover = viewChild.required(ShortcutsPopover);
+  private readonly footRef = viewChild.required<ElementRef<HTMLElement>>('foot');
 
   readonly shortcuts = PLAYER_SHORTCUTS;
   readonly formatTime = formatTime;
@@ -122,10 +116,26 @@ export class PracticePlayer implements PlayerCommands {
   readonly rate = signal(NORMAL_PLAYBACK_RATE);
   readonly fullscreen = signal(false);
   readonly canFullscreen = signal(false);
-  /** In full screen the controls go away a few seconds after the last touch, while playing. */
-  private readonly idle = signal(false);
-  readonly controlsHidden = computed(() => this.fullscreen() && this.idle() && this.playing());
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Played at all: until then the controls stay over the first picture. */
+  private readonly started = signal(false);
+  /** Its metadata is there. Not the same as `ready`: the length of some recordings is never known. */
+  private readonly arrived = signal(false);
+  /** The browser loads nothing before Play is pressed, as an iPhone that saves data. */
+  private readonly waitsForPlay = signal(false);
+  readonly stageInput = new StageInput(
+    {
+      stage: () => this.stageRef().nativeElement,
+      layer: () => this.layerRef().nativeElement,
+      foot: () => this.footRef().nativeElement,
+    },
+    {
+      held: () => !this.arrived() || !this.started() || this.failed() || this.shortcutsOpen(),
+      playing: () => this.shownPlaying(),
+      fullscreen: () => this.fullscreen(),
+      footStays: () => this.optionsOpen(),
+      centre: () => this.centre(),
+    },
+  );
   readonly frameSeconds = signal(DEFAULT_FRAME_SECONDS);
   /** Said by screen readers after a shortcut changed something that cannot be seen from the focus. */
   readonly announcement = signal('');
@@ -137,7 +147,6 @@ export class PracticePlayer implements PlayerCommands {
   readonly optionsOpenChange = output<boolean>();
   /** The list of keys in a popover, for desktop screens. */
   readonly shortcutsOpen = signal(false);
-  readonly shortcutsId = `practice-shortcuts-${nextId++}`;
 
   readonly loopEnabled = signal(false);
   /** A part was chosen or remembered; otherwise the loop is the whole recording and saves no range. */
@@ -147,8 +156,16 @@ export class PracticePlayer implements PlayerCommands {
   /** Seconds between repeats. */
   readonly loopPause = signal(0);
   readonly loopWait = signal<LoopWait>({ waiting: false, secondsLeft: 0 });
-  /** During the pause between repeats the video stands, but the loop goes on. */
-  readonly shownPlaying = computed(() => this.playing() || this.loopWait().waiting);
+  /** The loop starts again: for a moment the video stands, until its `play` event. */
+  private readonly restarting = signal(false);
+  /** In the pause between repeats, and where a repeat begins, the video stands but the loop goes on. */
+  readonly shownPlaying = computed(
+    () => this.playing() || this.loopWait().waiting || this.restarting(),
+  );
+  /** The countdown and the message of a failure take the place of the buttons in the middle. */
+  readonly centre = computed<StageCentre>(() =>
+    this.failed() ? 'failed' : this.loopWait().waiting ? 'countdown' : 'transport',
+  );
   /** Up to where the recording is loaded from the playhead, in seconds. */
   readonly bufferedEnd = signal(0);
 
@@ -156,10 +173,8 @@ export class PracticePlayer implements PlayerCommands {
     this.loopEnabled() && this.rangeChosen() ? 'Back to start of loop' : 'Back to start',
   );
 
-  /** Something has arrived, or play was pressed: Loading must not hang on a browser that waits. */
-  private readonly loadSettled = signal(false);
-  /** The recording is on its way and its length is not known yet. */
-  readonly loading = computed(() => !this.ready() && !this.loadSettled() && !this.failed());
+  /** The recording is on its way, and nothing of it is there yet. */
+  readonly loading = computed(() => !this.arrived() && !this.waitsForPlay() && !this.failed());
 
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
@@ -167,7 +182,10 @@ export class PracticePlayer implements PlayerCommands {
   );
 
   private readonly loop = new LoopRunner(
-    lazyMedia(() => this.video),
+    lazyMedia(
+      () => this.video,
+      () => this.playAgain(),
+    ),
     (wait) => this.onLoopWait(wait),
   );
   /** The saved settings apply when the options open the first time for a recording, not again. */
@@ -198,11 +216,9 @@ export class PracticePlayer implements PlayerCommands {
       );
     });
     inject(DestroyRef).onDestroy(() => {
-      this.unwatchShortcuts();
       this.loop.dispose();
       this.stopWatchingFrames();
       clearTimeout(this.bufferingTimer);
-      if (this.idleTimer) clearTimeout(this.idleTimer);
     });
   }
 
@@ -230,8 +246,10 @@ export class PracticePlayer implements PlayerCommands {
       afterNextRender(
         () => {
           panel?.focus();
-          // On a desktop the card sits under the picture: bring it into view above the sticky bar.
-          if (this.isDesktop()) panel?.scrollIntoView?.({ block: 'nearest' });
+          // On a desktop the card under the picture comes into view. On a phone the focus sees to
+          // that, and the picture with its timeline must not be left half way off the screen.
+          const target = this.isDesktop() ? panel : this.stageRef().nativeElement;
+          target?.scrollIntoView?.({ block: 'nearest' });
         },
         { injector: this.injector },
       );
@@ -243,76 +261,16 @@ export class PracticePlayer implements PlayerCommands {
     this.announce(open ? 'Options open' : 'Options closed');
   }
 
-  toggleShortcuts(): void {
-    if (this.shortcutsOpen()) {
-      this.closeShortcuts(true);
-      return;
-    }
-    this.shortcutsOpen.set(true);
-    this.watchShortcuts();
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>(`#${this.shortcutsId}`)?.focus(),
-      { injector: this.injector },
-    );
-  }
-
-  /** Closes the list of keys; the focus goes back to its button when asked. */
-  closeShortcuts(returnFocus: boolean): void {
-    if (!this.shortcutsOpen()) return;
-    this.shortcutsOpen.set(false);
-    this.unwatchShortcuts();
-    if (returnFocus) {
-      this.host.nativeElement
-        .querySelector<HTMLElement>(`button[aria-controls="${this.shortcutsId}"]`)
-        ?.focus();
-    }
-  }
-
-  /**
-   * While the list is open: a click or a move of the focus elsewhere puts it away, and so does a
-   * screen that no longer has the button for it (a tablet turned, a window made narrow).
-   */
-  private watchShortcuts(): void {
-    this.unwatchShortcuts();
-    const stops = [
-      this.renderer.listen('document', 'click', (event: MouseEvent) => this.onDocumentClick(event)),
-      this.renderer.listen('document', 'focusout', (event: FocusEvent) => {
-        // No new target is a window that lost the focus, not a person who went elsewhere.
-        if (event.relatedTarget instanceof Node && !this.inShortcuts(event.relatedTarget)) {
-          this.closeShortcuts(false);
-        }
-      }),
-    ];
-    const query = this.doc.defaultView?.matchMedia?.(SHORTCUTS_QUERY);
-    if (query) {
-      const changed = (event: { matches: boolean }) => {
-        if (!event.matches) this.closeShortcuts(false);
-      };
-      query.addEventListener('change', changed);
-      stops.push(() => query.removeEventListener('change', changed));
-    }
-    this.stopWatchingShortcuts = () => stops.forEach((stop) => stop());
-  }
-
   private isDesktop(): boolean {
-    return this.doc.defaultView?.matchMedia?.(SHORTCUTS_QUERY).matches === true;
-  }
-
-  private unwatchShortcuts(): void {
-    this.stopWatchingShortcuts?.();
-    this.stopWatchingShortcuts = null;
-  }
-
-  /** Whether a node is the list of keys, or the button that opens it. */
-  private inShortcuts(node: Node): boolean {
-    const root = this.host.nativeElement;
-    return (
-      !!root.querySelector(`#${this.shortcutsId}`)?.contains(node) ||
-      !!root.querySelector(`button[aria-controls="${this.shortcutsId}"]`)?.contains(node)
-    );
+    return this.doc.defaultView?.matchMedia?.(DESKTOP_QUERY).matches === true;
   }
 
   togglePlay(): void {
+    // There is nothing to play: the same as Try again.
+    if (this.failed()) {
+      this.retry();
+      return;
+    }
     // Pause during the pause between repeats: the loop stops.
     if (this.loop.waiting) {
       this.loop.cancelWait();
@@ -476,12 +434,12 @@ export class PracticePlayer implements PlayerCommands {
     this.video.pause();
   }
 
-  /** The thumb is let go: playback goes on from there if it was playing. */
+  /** The thumb is let go: playback goes on from there if it was playing and still can. */
   onScrubEnd(): void {
     if (!this.scrubbing) return;
     this.scrubbing = false;
     this.time.set(this.video.currentTime);
-    if (this.resumeAfterScrub) void this.play();
+    if (this.resumeAfterScrub && !this.failed()) void this.play();
     this.resumeAfterScrub = false;
   }
 
@@ -544,12 +502,33 @@ export class PracticePlayer implements PlayerCommands {
   onKeydown(event: KeyboardEvent): void {
     // A dialog over the page (Delete recording?) has the keyboard: no play, seek or Escape here.
     if (anyModalOpen()) return;
-    this.wake();
-    if (event.key === 'Escape' && this.onEscape(event)) {
-      event.preventDefault();
-      return;
-    }
-    if (handlePlayerShortcut(event, this)) event.preventDefault();
+    this.stageInput.onKey();
+    const used = this.useKey(event);
+    if (used) event.preventDefault();
+    this.stageInput.afterKey(event, used);
+  }
+
+  private useKey(event: KeyboardEvent): boolean {
+    if (event.key === 'Escape' && this.onEscape(event)) return true;
+    if (!this.stageInput.takesFromHidden(event)) return handlePlayerShortcut(event, this);
+    // Enter only brings the controls back; Space plays or pauses, as without a focus.
+    return event.key === 'Enter' || handlePlayerShortcut(event, this, 'other');
+  }
+
+  /**
+   * A click plays or pauses, but not beside the buttons of the countdown or of a failure. A tap
+   * shows or hides the controls: Play is there for a finger.
+   */
+  onStageClick(event: MouseEvent): void {
+    const by = this.stageInput.clickOnPicture(event);
+    if (by === 'touch') this.stageInput.tap();
+    else if (by === 'mouse' && this.centre() === 'transport') this.togglePlay();
+  }
+
+  /** The two clicks before it played and paused again, or did nothing during a countdown. */
+  onStageDoubleClick(event: MouseEvent): void {
+    if (this.stageInput.clickOnPicture(event) !== 'mouse' || !this.canFullscreen()) return;
+    this.toggleFullscreen();
   }
 
   /** Escape closes the list of keys, then the options. Typing and full screen keep theirs. */
@@ -558,10 +537,9 @@ export class PracticePlayer implements PlayerCommands {
     if (focusKind(event.target) === 'text') return false;
     // A held key must not close the list and then the options in one go: it is used, not acted on.
     if (event.repeat) return this.shortcutsOpen() || this.optionsOpen();
-    const inside = (id: string) =>
-      !!(event.target instanceof Node && this.doc.getElementById(id)?.contains(event.target));
     if (this.shortcutsOpen()) {
-      this.closeShortcuts(inside(this.shortcutsId) || event.target === this.doc.body);
+      const list = this.popover();
+      list.close(list.contains(event.target) || event.target === this.doc.body);
       return true;
     }
     if (this.optionsOpen()) {
@@ -569,12 +547,6 @@ export class PracticePlayer implements PlayerCommands {
       return true;
     }
     return false;
-  }
-
-  /** A click anywhere else puts the list of keys away. */
-  onDocumentClick(event: MouseEvent): void {
-    if (!this.shortcutsOpen() || !(event.target instanceof Node)) return;
-    if (!this.inShortcuts(event.target)) this.closeShortcuts(false);
   }
 
   /** The position slider: the arrows step like everywhere on the page, Page Up and Down further. */
@@ -594,7 +566,8 @@ export class PracticePlayer implements PlayerCommands {
     const duration = this.video.duration;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
     this.duration.set(length);
-    if (this.video.readyState > 0) this.loadSettled.set(true);
+    // A reload also says that the length is gone: nothing has arrived with that.
+    if (length > 0 || this.video.readyState > 0) this.arrived.set(true);
     // retry() reloads and reports a duration that is not there yet: what was set stays.
     if (length === 0) return;
     const range = this.loopRange();
@@ -609,6 +582,11 @@ export class PracticePlayer implements PlayerCommands {
   /** The options are open: the remembered part, or else 5 s before the position to 10 s after it. */
   private ensurePart(): void {
     if (this.ready() && !this.rangeChosen()) this.setLoopEnabled(true);
+  }
+
+  /** The browser stops loading for now. With nothing loaded and nobody playing, it waits for Play. */
+  onSuspend(): void {
+    if (this.video.readyState === 0 && this.video.paused) this.waitsForPlay.set(true);
   }
 
   onProgress(): void {
@@ -641,13 +619,17 @@ export class PracticePlayer implements PlayerCommands {
   onPlay(): void {
     // Played from somewhere else, as the iPhone's full screen player: the person goes on now.
     this.loop.cancelWait();
-    this.loadSettled.set(true);
+    this.waitsForPlay.set(false);
+    this.started.set(true);
     this.playing.set(true);
-    this.failed.set(false);
+    // Asked to play, a broken recording says so too, and does not.
+    if (!this.video.error) this.failed.set(false);
     this.watchFrames();
   }
 
   onPause(): void {
+    // The recording ends with the part: its `ended` event comes next, and the loop goes on from there.
+    this.restarting.set(this.video.ended && this.loopEnabled());
     this.playing.set(false);
     this.time.set(this.video.currentTime);
     this.stopWatchingFrames();
@@ -656,6 +638,9 @@ export class PracticePlayer implements PlayerCommands {
   onEnded(): void {
     this.onPause();
     this.loop.ended();
+    if (this.loop.waiting) this.restarting.set(false);
+    // The end of the recording, not of a part that starts again.
+    if (!this.loopEnabled()) this.stageInput.controls.wake();
   }
 
   onSeeking(): void {
@@ -673,6 +658,8 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   onError(): void {
+    // No repeat to count down to.
+    this.loop.cancelWait();
     this.failed.set(true);
     this.onCanPlay();
   }
@@ -692,20 +679,11 @@ export class PracticePlayer implements PlayerCommands {
     this.fullscreen.set(on);
     // The options are a page of their own and have no room in full screen.
     if (on) this.setOptionsOpen(false);
-    this.wake();
-  }
-
-  /** A touch, a move of the pointer or a key: the controls show, and hide again after a while. */
-  wake(): void {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = null;
-    this.idle.set(false);
-    if (!this.fullscreen()) return;
-    this.idleTimer = setTimeout(() => this.idle.set(true), IDLE_CONTROLS_MS);
+    this.stageInput.controls.wake();
   }
 
   retry(): void {
-    this.failed.set(false);
+    this.beforeLoading();
     this.video.load();
   }
 
@@ -719,6 +697,16 @@ export class PracticePlayer implements PlayerCommands {
     }
   }
 
+  /** The loop plays its next repeat. */
+  private async playAgain(): Promise<void> {
+    this.restarting.set(true);
+    try {
+      await this.video.play();
+    } finally {
+      this.restarting.set(false);
+    }
+  }
+
   private applyRate(): void {
     const video = this.video;
     // A new source starts at defaultPlaybackRate.
@@ -726,24 +714,32 @@ export class PracticePlayer implements PlayerCommands {
     video.playbackRate = this.rate();
   }
 
+  /** Nothing of the recording is there, and it has not been played: the first time, and again. */
+  private beforeLoading(): void {
+    this.playing.set(false);
+    this.restarting.set(false);
+    this.started.set(false);
+    this.arrived.set(false);
+    this.waitsForPlay.set(false);
+    this.failed.set(false);
+  }
+
   private reset(): void {
     this.stopWatchingFrames();
+    this.beforeLoading();
     this.time.set(0);
     this.bufferedEnd.set(0);
     this.duration.set(0);
-    this.playing.set(false);
-    this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
     // A recording opens at normal speed with the sound on, with only its loop remembered.
     this.scrubbing = false;
     this.resumeAfterScrub = false;
-    this.loadSettled.set(false);
+    this.stageInput.reset();
     // Said only if there was something to say: not at the first render of every recording.
     if (this.optionsOpen()) this.optionsOpenChange.emit(false);
     this.optionsOpen.set(false);
     this.shortcutsOpen.set(false);
-    this.unwatchShortcuts();
     this.savedApplied = false;
     this.soundChosen = false;
     this.rate.set(NORMAL_PLAYBACK_RATE);
@@ -876,7 +872,7 @@ function settingsText(settings: SavedSettings): string {
 }
 
 /** The loop gets the <video> once it is there. */
-function lazyMedia(video: () => HTMLVideoElement): LoopMedia {
+function lazyMedia(video: () => HTMLVideoElement, play: () => Promise<void>): LoopMedia {
   return {
     get currentTime() {
       return video().currentTime;
@@ -890,7 +886,7 @@ function lazyMedia(video: () => HTMLVideoElement): LoopMedia {
     get seeking() {
       return video().seeking;
     },
-    play: () => video().play(),
+    play,
     pause: () => video().pause(),
   };
 }

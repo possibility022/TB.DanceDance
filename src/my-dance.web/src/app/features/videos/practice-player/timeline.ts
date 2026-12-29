@@ -5,6 +5,7 @@ import {
   computed,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -14,7 +15,7 @@ import {
   loopBetween,
   loopEdgeBounds,
 } from '../../../shared/playback/practice-loop';
-import { formatExactTime } from '../../../shared/playback/time-text';
+import { formatExactTime, formatTime } from '../../../shared/playback/time-text';
 
 /** An arrow on a handle moves it this far, with Shift this far. */
 const HANDLE_STEP_SECONDS = 0.1;
@@ -64,6 +65,7 @@ export interface RangeChange {
       (pointerup)="up($event)"
       (pointercancel)="cancel($event)"
       (lostpointercapture)="cancel($event)"
+      (pointerleave)="leave()"
     >
       <div #track class="track">
         <span class="rail"></span>
@@ -109,6 +111,11 @@ export interface RangeChange {
             ></span>
           }
         }
+        @if (ready() ? bubble() : null; as bubble) {
+          <span class="bubble" aria-hidden="true" [style.--at]="percent(bubble.time) + '%'">{{
+            bubble.text
+          }}</span>
+        }
       </div>
     </div>
   `,
@@ -137,12 +144,16 @@ export class Timeline {
   /** The thumb is taken and let go: playback waits while it is dragged. */
   readonly scrubStart = output<void>();
   readonly scrubEnd = output<void>();
+  /** Something is held: the thumb, a handle, or a part that is being chosen. */
+  readonly dragChange = output<boolean>();
   /** A key on the thumb, for the player to treat as it treats keys on the position. */
   readonly positionKey = output<KeyboardEvent>();
 
   readonly parts: readonly EdgeName[] = ['start', 'end'];
   private readonly trackRef = viewChild.required<ElementRef<HTMLElement>>('track');
   private drag: Drag | null = null;
+  /** The moment under a mouse, or the one that is being dragged to. The sliders say it themselves. */
+  readonly bubble = signal<{ readonly time: number; readonly text: string } | null>(null);
 
   readonly mark = computed(() => {
     const duration = this.duration();
@@ -174,11 +185,12 @@ export class Timeline {
     // Choosing a new part is for the options: without them the empty track only moves the position.
     // The handles of a part that is there stay in reach.
     const kind: DragKind = pressed === 'track' && !this.selecting() ? 'inside' : pressed;
-    // The child that took it is the one that counts, not the timeline around it.
-    if (kind !== 'track') event.stopPropagation();
-    // A second finger or button does not take over a drag that is going on.
+    // A second finger or button does not take over a drag that is going on. A press that takes
+    // nothing goes on to the player, which has to know that it began here and not on the picture.
     if (this.drag || event.isPrimary === false) return;
     if (!this.ready() || (event.button ?? 0) !== 0) return;
+    // The child that took it is the one that counts, not the timeline around it.
+    if (kind !== 'track') event.stopPropagation();
     try {
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
     } catch {
@@ -193,12 +205,15 @@ export class Timeline {
     };
     // Nothing to select or scroll while dragging.
     event.preventDefault();
+    this.dragChange.emit(true);
+    this.point(kind === 'start' || kind === 'end' ? this.edge(kind) : this.drag.anchor, kind);
     if (kind === 'scrub' || kind === 'inside') this.scrubStart.emit();
     if (kind !== 'track' && kind !== 'inside') (event.currentTarget as HTMLElement).focus?.();
   }
 
   move(event: PointerEvent): void {
     const drag = this.drag;
+    if (!drag && event.pointerType === 'mouse') this.point(this.timeAt(event.clientX));
     if (!drag || drag.pointerId !== event.pointerId) return;
     // A mouse button let go outside the window never sends its pointerup.
     if (event.pointerType === 'mouse' && event.buttons === 0) {
@@ -209,21 +224,26 @@ export class Timeline {
     switch (drag.kind) {
       case 'scrub':
         drag.moved = true;
+        this.point(time);
         this.seek.emit(time);
         break;
       case 'track':
         if (!drag.moved && Math.abs(event.clientX - drag.startX) < TAP_PIXELS) return;
+        this.point(time, 'track');
         this.change(drag, loopBetween(drag.anchor, time, this.duration()), time);
         break;
       case 'inside':
         // A jitter of a tap is no scrub.
         if (!drag.moved && Math.abs(event.clientX - drag.startX) < TAP_PIXELS) return;
         drag.moved = true;
+        this.point(time);
         this.seek.emit(time);
         break;
       default: {
         const next = dragLoopEdge(this.range(), drag.kind, time, this.duration());
-        this.change(drag, next, drag.kind === 'end' ? next.end : next.start);
+        const edge = drag.kind === 'end' ? next.end : next.start;
+        this.point(edge, drag.kind);
+        this.change(drag, next, edge);
       }
     }
   }
@@ -232,6 +252,10 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    this.dragChange.emit(false);
+    // A mouse is still there; a finger is gone.
+    if (event.pointerType === 'mouse') this.point(this.timeAt(event.clientX));
+    else this.bubble.set(null);
     // A tap, on the part too, is a tap on the timeline: it goes there.
     if ((drag.kind === 'track' || drag.kind === 'inside') && !drag.moved)
       this.seek.emit(drag.anchor);
@@ -243,8 +267,15 @@ export class Timeline {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    this.dragChange.emit(false);
+    this.bubble.set(null);
     if (drag.moved && !this.scrubs(drag)) this.rangeDone.emit('pointer');
     if (this.scrubs(drag)) this.scrubEnd.emit();
+  }
+
+  /** The mouse goes elsewhere. */
+  leave(): void {
+    if (!this.drag) this.bubble.set(null);
   }
 
   /** The thumb and a press on the part move the position, and never the part. */
@@ -299,6 +330,13 @@ export class Timeline {
   }
 
   // --- Inside ---
+
+  /** Shows a moment over the track: an edge of the part as exactly as its handle says it. */
+  private point(time: number, kind: DragKind = 'scrub'): void {
+    if (!this.ready()) return;
+    const exact = kind === 'start' || kind === 'end' || kind === 'track';
+    this.bubble.set({ time, text: exact ? formatExactTime(time) : formatTime(time) });
+  }
 
   private change(drag: Drag, next: LoopRange, frameAt: number): void {
     const range = this.range();

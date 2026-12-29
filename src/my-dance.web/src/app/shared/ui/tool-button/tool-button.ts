@@ -73,8 +73,8 @@ import { Icon, IconName } from '../icon/icon';
     }
     @media (pointer: coarse) {
       .tool {
-        min-width: 2.75rem;
-        height: 2.75rem;
+        min-width: max(2.75rem, var(--tool-size, 2.5rem));
+        height: max(2.75rem, var(--tool-size, 2.5rem));
       }
     }
   `,

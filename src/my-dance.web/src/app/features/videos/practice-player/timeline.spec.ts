@@ -1139,4 +1139,177 @@ describe('Timeline', () => {
     const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('');
     expect(css).toMatch(/touch-action:\s*none/);
   });
+
+  describe('saying that something is held', () => {
+    let held: boolean[];
+    beforeEach(() => {
+      held = [];
+      fixture.componentInstance.dragChange.subscribe((on) => held.push(on));
+    });
+
+    it('says so from the press to the release, for the thumb, a handle and the track', () => {
+      for (const target of [thumb(), handle('Loop end'), track()]) {
+        held.length = 0;
+        pointer(target, 'pointerdown', 50);
+        expect(held).toEqual([true]);
+        pointer(timeline(), 'pointermove', 70);
+        expect(held).toEqual([true]);
+        pointer(timeline(), 'pointerup', 70);
+        expect(held).toEqual([true, false]);
+      }
+    });
+
+    it('says once that it is over when the browser takes the pointer away', () => {
+      pointer(thumb(), 'pointerdown', 50);
+      pointer(timeline(), 'pointercancel', 50);
+      pointer(timeline(), 'lostpointercapture', 50);
+      expect(held).toEqual([true, false]);
+    });
+
+    it('says nothing for a press that takes nothing, as of a second finger on the screen', () => {
+      const second = new MouseEvent('pointerdown', { clientX: 50, bubbles: true });
+      Object.defineProperty(second, 'isPrimary', { value: false });
+      thumb().dispatchEvent(second);
+      pointer(thumb(), 'pointerdown', 50, { button: 2 });
+      set('ready', false);
+      pointer(track(), 'pointerdown', 50);
+      expect(held).toEqual([]);
+    });
+  });
+
+  describe('what the player hears of a press', () => {
+    let heard: ReturnType<typeof vi.fn<(event: Event) => void>>;
+    beforeEach(() => {
+      heard = vi.fn();
+      el.addEventListener('pointerdown', heard);
+    });
+
+    it('is nothing when the thumb, a handle or the part takes it: they say so themselves', () => {
+      for (const target of [thumb(), handle('Loop start'), handle('Loop end'), band()!]) {
+        pointer(target, 'pointerdown', 50);
+        expect(heard, target.className).not.toHaveBeenCalled();
+        pointer(timeline(), 'pointerup', 50);
+      }
+    });
+
+    it('is the press itself, once, when the timeline does nothing with it', () => {
+      const pressed = (target: Element, init = {}) => {
+        heard.mockClear();
+        pointer(target, 'pointerdown', 50, init);
+        return heard.mock.calls.length;
+      };
+      expect(pressed(thumb(), { button: 2 })).toBe(1);
+      set('selecting', false);
+      set('ready', false);
+      expect(pressed(track())).toBe(1);
+      expect(pressed(thumb())).toBe(1);
+    });
+
+    it('is a second finger too, and the drag of the first one goes on', () => {
+      const held: boolean[] = [];
+      fixture.componentInstance.dragChange.subscribe((on) => held.push(on));
+      pointer(thumb(), 'pointerdown', 50, { pointerId: 1 });
+      pointer(handle('Loop end'), 'pointerdown', 80, { pointerId: 2 });
+      expect(heard).toHaveBeenCalledTimes(1);
+      pointer(timeline(), 'pointermove', 150, { pointerId: 2 });
+      pointer(timeline(), 'pointerup', 150, { pointerId: 2 });
+      expect(seek).not.toHaveBeenCalled();
+      expect(rangeChange).not.toHaveBeenCalled();
+      pointer(timeline(), 'pointermove', 100, { pointerId: 1 });
+      expect(seek).toHaveBeenLastCalledWith(10);
+      pointer(timeline(), 'pointerup', 100, { pointerId: 1 });
+      expect(held).toEqual([true, false]);
+    });
+  });
+
+  describe('the time over the track', () => {
+    const bubble = () => el.querySelector<HTMLElement>('.bubble');
+    const mouse = { pointerType: 'mouse', buttons: 0 };
+
+    it('follows a mouse, says the moment under it, and goes away with it', () => {
+      expect(bubble()).toBeNull();
+      pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()?.textContent).toBe('0:10.0');
+      expect(bubble()?.style.getPropertyValue('--at')).toBe('50%');
+      pointer(timeline(), 'pointermove', 150, mouse);
+      expect(bubble()?.textContent).toBe('0:15.0');
+      pointer(timeline(), 'pointerleave', 150, mouse);
+      expect(bubble()).toBeNull();
+      expect(seek).not.toHaveBeenCalled();
+    });
+
+    it('follows a finger only while something is held', () => {
+      const touch = { pointerType: 'touch' };
+      pointer(timeline(), 'pointermove', 100, touch);
+      expect(bubble()).toBeNull();
+      pointer(thumb(), 'pointerdown', 50, touch);
+      expect(bubble()?.textContent).toBe('0:05.0');
+      pointer(timeline(), 'pointermove', 120, touch);
+      expect(bubble()?.textContent).toBe('0:12.0');
+      pointer(timeline(), 'pointerup', 120, touch);
+      expect(bubble()).toBeNull();
+    });
+
+    it('stays at the edge of the part, to the hundredth, when a handle cannot follow', () => {
+      pointer(handle('Loop end'), 'pointerdown', 82);
+      expect(bubble()?.textContent).toBe('0:08.00');
+      pointer(timeline(), 'pointermove', 5);
+      const edge = lastChange().range.end;
+      expect(edge).toBeGreaterThan(4);
+      expect(bubble()?.style.getPropertyValue('--at')).toBe(`${(edge / 20) * 100}%`);
+    });
+
+    it('follows the drag that chooses a part, to the hundredth like the part itself', () => {
+      set('showLoop', false);
+      pointer(track(), 'pointerdown', 100);
+      pointer(timeline(), 'pointermove', 123);
+      expect(bubble()?.textContent).toBe('0:12.30');
+      expect(bubble()?.style.getPropertyValue('--at')).toBe('61.5%');
+      expect(lastChange().range).toEqual({ start: 10, end: 12.3 });
+    });
+
+    it('follows a drag from inside the part, once it is more than a tap', () => {
+      pointer(band()!, 'pointerdown', 60);
+      pointer(timeline(), 'pointermove', 63);
+      expect(bubble()?.textContent).toBe('0:06.0');
+      pointer(timeline(), 'pointermove', 150);
+      expect(bubble()?.textContent).toBe('0:15.0');
+    });
+
+    it('is under the mouse again when a handle that could not follow it is let go', () => {
+      const held = { pointerType: 'mouse' };
+      pointer(handle('Loop end'), 'pointerdown', 80, held);
+      pointer(timeline(), 'pointermove', 10, held);
+      expect(bubble()?.textContent).not.toBe('0:01.0');
+      pointer(timeline(), 'pointerup', 10, held);
+      expect(bubble()?.textContent).toBe('0:01.0');
+    });
+
+    it('stays while something is held beside the timeline, and goes when that is taken away', () => {
+      const touch = { pointerType: 'touch' };
+      pointer(thumb(), 'pointerdown', 50, touch);
+      pointer(timeline(), 'pointerleave', 120, touch);
+      expect(bubble()?.textContent).toBe('0:05.0');
+      pointer(timeline(), 'pointercancel', 120, touch);
+      expect(bubble()).toBeNull();
+    });
+
+    it('is not there before the length is known, and is left out for screen readers', () => {
+      pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()?.getAttribute('aria-hidden')).toBe('true');
+      pointer(timeline(), 'pointerleave', 100, mouse);
+      set('ready', false);
+      pointer(timeline(), 'pointermove', 100, mouse);
+      expect(bubble()).toBeNull();
+      // The length arrives under a resting mouse: nothing at a moment that was not known.
+      set('ready', true);
+      expect(bubble()).toBeNull();
+    });
+
+    it('goes away under a resting mouse when another recording is loaded', () => {
+      pointer(timeline(), 'pointermove', 100, mouse);
+      set('ready', false);
+      expect(bubble()).toBeNull();
+    });
+  });
 });

@@ -356,6 +356,13 @@ describe('VideoPlayer', () => {
     });
   });
 
+  it('gives the player the name of the recording, for full screen', () => {
+    const { fixture } = createFixture({});
+    const player = fixture.debugElement.query((d) => d.name === 'app-practice-player');
+    expect(player.componentInstance.heading()).toBe(CONVERTED.name);
+    expect(player.componentInstance.label()).toBe(`Recording: ${CONVERTED.name}`);
+  });
+
   describe('focus mode with the practice options open', () => {
     const below = (el: HTMLElement) => el.querySelector<HTMLElement>('.below')!;
     const setOptions = (fixture: ComponentFixture<VideoPlayer>, open: boolean) => {
@@ -519,6 +526,28 @@ describe('VideoPlayer', () => {
       );
       fixture.detectChanges();
       expect(below(el).hasAttribute('hidden')).toBe(false);
+    });
+
+    it('ends when the player goes to full screen, which has no room for the options', () => {
+      const { fixture } = withSiblings();
+      const el: HTMLElement = fixture.nativeElement;
+      const player = el.querySelector<HTMLElement>('app-practice-player')!;
+      const fullscreen = (on: boolean) => {
+        Object.defineProperty(document, 'fullscreenElement', {
+          get: () => (on ? player : null),
+          configurable: true,
+        });
+        document.dispatchEvent(new Event('fullscreenchange'));
+        fixture.detectChanges();
+      };
+      player.querySelector<HTMLButtonElement>('.top button')!.click();
+      fixture.detectChanges();
+      expect(below(el).hidden).toBe(true);
+      fullscreen(true);
+      expect(below(el).hidden).toBe(false);
+      fullscreen(false);
+      expect(below(el).hidden).toBe(false);
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement;
     });
 
     it('hides the comments of a recording without siblings as well, and brings them back', () => {

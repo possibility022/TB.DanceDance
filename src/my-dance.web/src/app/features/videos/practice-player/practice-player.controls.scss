@@ -1,0 +1,229 @@
+/*
+ * The controls straight on the picture: no bar, white on a light fill of 25% black and a gradient at
+ * the top and at the foot. The layer lets the pointer through to the picture; only what can be
+ * pressed takes it.
+ */
+.controls {
+  /* Bulma's dark theme is on this layer; these are the app's own or stronger than Bulma's. */
+  --app-accent: var(--bulma-primary-60);
+  --app-accent-soft: hsl(0 0% 0% / 0.55);
+  --bulma-text-strong: #fff;
+  --bulma-link: #fff;
+  --bulma-background-hover: hsl(0 0% 100% / 0.16);
+  --bulma-background-active: hsl(0 0% 100% / 0.28);
+  --edge: 1rem;
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  pointer-events: none;
+}
+
+/* What can be pressed; nothing of a region that is hidden. */
+.controls :is(app-tool-button, app-timeline),
+app-transport ::ng-deep button {
+  pointer-events: var(--press, auto);
+}
+
+app-transport,
+app-transport ::ng-deep app-tool-button {
+  pointer-events: none;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: hsl(0 0% 0% / 0.25);
+}
+
+/* Behind the countdown and the message of a failure, also when the controls are hidden. */
+.shade.is-strong {
+  background: hsl(0 0% 0% / 0.55);
+}
+
+/* Above the gradients, which reach the middle of a small picture. */
+app-transport {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.top,
+.foot {
+  position: absolute;
+  inset-inline: 0;
+  padding-inline: var(--edge);
+}
+
+.top {
+  --tool-size: 2.75rem;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+  padding-bottom: 2rem;
+  background: linear-gradient(hsl(0 0% 0% / 0.65), hsl(0 0% 0% / 0.4) 50%, transparent);
+}
+
+.recording-name {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 1.5rem 0.5rem;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* With room for it: in the middle of the picture, whatever stands beside it. */
+@media (min-width: 768px) {
+  .recording-name {
+    position: absolute;
+    inset-inline: 9rem;
+    padding: 0;
+    text-align: center;
+  }
+}
+
+/* The strong shade does for the top too, and nothing tints the countdown. */
+.shade.is-strong ~ .top {
+  background: none;
+}
+
+/* The accent needs its dark ground under a mouse as well. */
+.top ::ng-deep .tool[aria-expanded='true']:hover {
+  background: var(--app-accent-soft);
+}
+
+.extras {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.foot {
+  bottom: 0;
+  z-index: 2;
+  padding-top: 1rem;
+  padding-bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, hsl(0 0% 0% / 0.45) 45%, hsl(0 0% 0% / 0.7));
+}
+
+.under {
+  --tool-size: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -0.5rem;
+  /* In line with the ends of the track. */
+  padding-inline: 1.25rem 0.625rem;
+}
+
+.clock {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.total {
+  font-weight: 400;
+  color: hsl(0 0% 100% / 0.85);
+}
+
+.controls.is-loading .clock {
+  opacity: 0.7;
+}
+
+/* A desktop with a mouse. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  /* The margins of the reference: about 4% of the width, 1.25rem of which the timeline brings. */
+  .controls {
+    --edge: calc(4vw - 1.25rem);
+  }
+
+  .top {
+    --app-icon-size: 1.5rem;
+    padding-top: 1rem;
+    padding-inline: calc(var(--edge) + 0.625rem);
+  }
+
+  .recording-name {
+    inset-inline: 18rem;
+    font-size: 1.375rem;
+  }
+
+  .extras {
+    gap: 0.75rem;
+  }
+
+  .foot {
+    padding-top: 4rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .under {
+    --app-icon-size: 1.5rem;
+  }
+
+  .clock {
+    font-size: 1rem;
+  }
+}
+
+/* The timeline has more room for its handles there. */
+@media (pointer: coarse) {
+  .controls {
+    --edge: 0.25rem;
+  }
+
+  .under {
+    padding-inline: 1.75rem 0.75rem;
+  }
+}
+
+/*
+ * Gone, but in reach of the Tab key and of a screen reader, which bring them back. While a part is
+ * being chosen the timeline stays.
+ */
+.shade,
+.top,
+.foot,
+app-transport {
+  transition: opacity 0.25s ease;
+}
+
+:host(.is-idle) :is(.shade:not(.is-strong), .top, app-transport),
+:host(.is-idle:not(.has-options)) .foot {
+  --press: none;
+  opacity: 0;
+}
+
+/*
+ * While something is held on the timeline: the time over it, and the picture, not the buttons. A
+ * click on the timeline is too short for them to go.
+ */
+.is-dragging app-transport {
+  --press: none;
+  opacity: 0;
+  transition-delay: 0.15s;
+}
+
+.is-dragging .foot {
+  z-index: 4;
+}
+
+:host(.is-idle) .stage {
+  cursor: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shade,
+  .top,
+  .foot,
+  app-transport {
+    transition: none;
+  }
+}

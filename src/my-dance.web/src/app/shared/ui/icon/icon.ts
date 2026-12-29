@@ -8,6 +8,8 @@ const ICONS = {
   help: 'M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.1-1.5 2.1M12 17.2v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
   play: 'M7 4.5v15l12-7.5z',
   pause: 'M8 5v14M16 5v14',
+  /** Two bars with a body, for `filled`. */
+  pauseBars: 'M7 5.5h2.5v13H7zM14.5 5.5H17v13h-2.5z',
   toStart: 'M6 5v14M19 5.5v13L9 12z',
   toEnd: 'M18 5v14M5 5.5v13L15 12z',
   frameBack: 'M15 6l-6 6 6 6M19 8v8',
@@ -52,7 +54,7 @@ export type IconName = keyof typeof ICONS;
   template: `
     <svg
       viewBox="0 0 24 24"
-      fill="none"
+      [attr.fill]="filled() ? 'currentColor' : 'none'"
       stroke="currentColor"
       stroke-width="2"
       stroke-linecap="round"
@@ -75,5 +77,7 @@ export type IconName = keyof typeof ICONS;
 })
 export class Icon {
   readonly name = input.required<IconName>();
+  /** Solid instead of an outline. */
+  readonly filled = input(false);
   readonly path = computed(() => ICONS[this.name()]);
 }
