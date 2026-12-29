@@ -660,10 +660,29 @@ describe('PracticePlayer', () => {
       expect(el.querySelector('.controls')!.classList.contains('is-loading')).toBe(true);
     });
 
-    it('takes the overlay away when play is pressed', () => {
+    it('goes on when play is pressed, until something has arrived', () => {
       expect(overlay()).not.toBeNull();
       click('Play');
+      expect(overlay()).not.toBeNull();
+      expect(status()).toBe('Loading');
+      video.dispatchEvent(new Event('loadedmetadata'));
+      render();
       expect(overlay()).toBeNull();
+      expect(status()).toBe('');
+    });
+
+    it('does not turn on a browser that loads nothing before play, but once it is pressed', () => {
+      video.dispatchEvent(new Event('suspend'));
+      render();
+      expect(overlay()).toBeNull();
+      expect(status()).toBe('');
+      click('Play');
+      expect(media.play).toHaveBeenCalledTimes(1);
+      expect(overlay()).not.toBeNull();
+      // It can stop again on its way: that is no wait for a person any more.
+      video.dispatchEvent(new Event('suspend'));
+      render();
+      expect(overlay()).not.toBeNull();
     });
   });
 
@@ -3522,10 +3541,8 @@ describe('PracticePlayer', () => {
       expect(media.play).not.toHaveBeenCalled();
       expect(hidden()).toBe(false);
       click('Try again');
-      later(2999);
+      later(20000);
       expect(hidden()).toBe(false);
-      later(1);
-      expect(hidden()).toBe(true);
     });
 
     it('stay when the recording fails', () => {
@@ -3535,6 +3552,78 @@ describe('PracticePlayer', () => {
       render();
       later(20000);
       expect(hidden()).toBe(false);
+    });
+
+    describe('until the recording has arrived', () => {
+      const ring = () => el.querySelector('.overlay.is-loading .spinner');
+      const says = () => el.querySelector('.loading-status')!.textContent;
+      /** What the browser says about a load: its length and how much of it is there. */
+      const report = (type: string, duration: number, readyState: number) => {
+        Object.defineProperty(video, 'duration', { get: () => duration, configurable: true });
+        Object.defineProperty(video, 'readyState', { get: () => readyState, configurable: true });
+        video.dispatchEvent(new Event(type));
+        render();
+      };
+
+      it('stay after Try again, with the ring, though it had played before', () => {
+        start();
+        fail();
+        click('Try again');
+        // A reload first says that the length is gone.
+        report('durationchange', NaN, 0);
+        expect(ring()).not.toBeNull();
+        expect(says()).toBe('Loading');
+        later(20000);
+        expect(hidden()).toBe(false);
+        expect(button('Play')).toBeTruthy();
+        expect(button('Pause')).toBeUndefined();
+
+        report('loadedmetadata', 20, 1);
+        expect(ring()).toBeNull();
+        expect(says()).toBe('');
+        // It is back at its first picture, as when it was opened.
+        later(20000);
+        expect(hidden()).toBe(false);
+        // The video stopped itself when it was loaded again.
+        media = fakeMedia(video);
+        start();
+        later();
+        expect(hidden()).toBe(true);
+      });
+
+      it('stay for Play on one that never loads, first and after Try again', () => {
+        const wait = () => {
+          report('durationchange', NaN, 0);
+          media = fakeMedia(video, NaN);
+          click('Play');
+          expect(media.play).toHaveBeenCalledTimes(1);
+          later(20000);
+          expect(hidden()).toBe(false);
+          expect(ring()).not.toBeNull();
+        };
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        wait();
+        fail();
+        click('Try again');
+        wait();
+        report('loadedmetadata', 20, 1);
+        later(2999);
+        expect(hidden()).toBe(false);
+        later(1);
+        expect(hidden()).toBe(true);
+      });
+
+      it('hide in one whose length is never known', () => {
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'live'));
+        render();
+        media = fakeMedia(video, Infinity);
+        report('loadedmetadata', Infinity, 1);
+        expect(ring()).toBeNull();
+        start();
+        later();
+        expect(hidden()).toBe(true);
+      });
     });
 
     it('come back at the end of the recording, but not when a part starts again there', () => {

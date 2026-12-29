@@ -118,6 +118,10 @@ export class PracticePlayer implements PlayerCommands {
   readonly canFullscreen = signal(false);
   /** Played at all: until then the controls stay over the first picture. */
   private readonly started = signal(false);
+  /** Its metadata is there. Not the same as `ready`: the length of some recordings is never known. */
+  private readonly arrived = signal(false);
+  /** The browser loads nothing before Play is pressed, as an iPhone that saves data. */
+  private readonly waitsForPlay = signal(false);
   readonly stageInput = new StageInput(
     {
       stage: () => this.stageRef().nativeElement,
@@ -125,8 +129,7 @@ export class PracticePlayer implements PlayerCommands {
       foot: () => this.footRef().nativeElement,
     },
     {
-      // Not played yet covers a recording that is still loading.
-      held: () => !this.started() || this.failed() || this.shortcutsOpen(),
+      held: () => !this.arrived() || !this.started() || this.failed() || this.shortcutsOpen(),
       playing: () => this.shownPlaying(),
       fullscreen: () => this.fullscreen(),
       footStays: () => this.optionsOpen(),
@@ -170,10 +173,8 @@ export class PracticePlayer implements PlayerCommands {
     this.loopEnabled() && this.rangeChosen() ? 'Back to start of loop' : 'Back to start',
   );
 
-  /** Something has arrived, or play was pressed: Loading must not hang on a browser that waits. */
-  private readonly loadSettled = signal(false);
-  /** The recording is on its way and its length is not known yet. */
-  readonly loading = computed(() => !this.ready() && !this.loadSettled() && !this.failed());
+  /** The recording is on its way, and nothing of it is there yet. */
+  readonly loading = computed(() => !this.arrived() && !this.waitsForPlay() && !this.failed());
 
   readonly ready = computed(() => this.duration() > 0);
   readonly positionText = computed(
@@ -565,7 +566,8 @@ export class PracticePlayer implements PlayerCommands {
     const duration = this.video.duration;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
     this.duration.set(length);
-    if (this.video.readyState > 0) this.loadSettled.set(true);
+    // A reload also says that the length is gone: nothing has arrived with that.
+    if (length > 0 || this.video.readyState > 0) this.arrived.set(true);
     // retry() reloads and reports a duration that is not there yet: what was set stays.
     if (length === 0) return;
     const range = this.loopRange();
@@ -580,6 +582,11 @@ export class PracticePlayer implements PlayerCommands {
   /** The options are open: the remembered part, or else 5 s before the position to 10 s after it. */
   private ensurePart(): void {
     if (this.ready() && !this.rangeChosen()) this.setLoopEnabled(true);
+  }
+
+  /** The browser stops loading for now. With nothing loaded and nobody playing, it waits for Play. */
+  onSuspend(): void {
+    if (this.video.readyState === 0 && this.video.paused) this.waitsForPlay.set(true);
   }
 
   onProgress(): void {
@@ -612,7 +619,7 @@ export class PracticePlayer implements PlayerCommands {
   onPlay(): void {
     // Played from somewhere else, as the iPhone's full screen player: the person goes on now.
     this.loop.cancelWait();
-    this.loadSettled.set(true);
+    this.waitsForPlay.set(false);
     this.started.set(true);
     this.playing.set(true);
     this.failed.set(false);
@@ -675,7 +682,7 @@ export class PracticePlayer implements PlayerCommands {
   }
 
   retry(): void {
-    this.failed.set(false);
+    this.beforeLoading();
     this.video.load();
   }
 
@@ -706,22 +713,28 @@ export class PracticePlayer implements PlayerCommands {
     video.playbackRate = this.rate();
   }
 
+  /** Nothing of the recording is there, and it has not been played: the first time, and again. */
+  private beforeLoading(): void {
+    this.playing.set(false);
+    this.restarting.set(false);
+    this.started.set(false);
+    this.arrived.set(false);
+    this.waitsForPlay.set(false);
+    this.failed.set(false);
+  }
+
   private reset(): void {
     this.stopWatchingFrames();
+    this.beforeLoading();
     this.time.set(0);
     this.bufferedEnd.set(0);
     this.duration.set(0);
-    this.playing.set(false);
-    this.restarting.set(false);
-    this.failed.set(false);
     this.frameSeconds.set(DEFAULT_FRAME_SECONDS);
     this.lastFrame = null;
     // A recording opens at normal speed with the sound on, with only its loop remembered.
     this.scrubbing = false;
     this.resumeAfterScrub = false;
     this.stageInput.reset();
-    this.started.set(false);
-    this.loadSettled.set(false);
     // Said only if there was something to say: not at the first render of every recording.
     if (this.optionsOpen()) this.optionsOpenChange.emit(false);
     this.optionsOpen.set(false);
