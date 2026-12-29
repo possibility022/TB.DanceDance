@@ -1177,6 +1177,51 @@ describe('Timeline', () => {
     });
   });
 
+  describe('what the player hears of a press', () => {
+    let heard: ReturnType<typeof vi.fn<(event: Event) => void>>;
+    beforeEach(() => {
+      heard = vi.fn();
+      el.addEventListener('pointerdown', heard);
+    });
+
+    it('is nothing when the thumb, a handle or the part takes it: they say so themselves', () => {
+      for (const target of [thumb(), handle('Loop start'), handle('Loop end'), band()!]) {
+        pointer(target, 'pointerdown', 50);
+        expect(heard, target.className).not.toHaveBeenCalled();
+        pointer(timeline(), 'pointerup', 50);
+      }
+    });
+
+    it('is the press itself, once, when the timeline does nothing with it', () => {
+      const pressed = (target: Element, init = {}) => {
+        heard.mockClear();
+        pointer(target, 'pointerdown', 50, init);
+        return heard.mock.calls.length;
+      };
+      expect(pressed(thumb(), { button: 2 })).toBe(1);
+      set('selecting', false);
+      set('ready', false);
+      expect(pressed(track())).toBe(1);
+      expect(pressed(thumb())).toBe(1);
+    });
+
+    it('is a second finger too, and the drag of the first one goes on', () => {
+      const held: boolean[] = [];
+      fixture.componentInstance.dragChange.subscribe((on) => held.push(on));
+      pointer(thumb(), 'pointerdown', 50, { pointerId: 1 });
+      pointer(handle('Loop end'), 'pointerdown', 80, { pointerId: 2 });
+      expect(heard).toHaveBeenCalledTimes(1);
+      pointer(timeline(), 'pointermove', 150, { pointerId: 2 });
+      pointer(timeline(), 'pointerup', 150, { pointerId: 2 });
+      expect(seek).not.toHaveBeenCalled();
+      expect(rangeChange).not.toHaveBeenCalled();
+      pointer(timeline(), 'pointermove', 100, { pointerId: 1 });
+      expect(seek).toHaveBeenLastCalledWith(10);
+      pointer(timeline(), 'pointerup', 100, { pointerId: 1 });
+      expect(held).toEqual([true, false]);
+    });
+  });
+
   describe('the time over the track', () => {
     const bubble = () => el.querySelector<HTMLElement>('.bubble');
     const mouse = { pointerType: 'mouse', buttons: 0 };

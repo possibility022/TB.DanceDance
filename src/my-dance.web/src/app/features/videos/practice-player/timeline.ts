@@ -185,11 +185,12 @@ export class Timeline {
     // Choosing a new part is for the options: without them the empty track only moves the position.
     // The handles of a part that is there stay in reach.
     const kind: DragKind = pressed === 'track' && !this.selecting() ? 'inside' : pressed;
-    // The child that took it is the one that counts, not the timeline around it.
-    if (kind !== 'track') event.stopPropagation();
-    // A second finger or button does not take over a drag that is going on.
+    // A second finger or button does not take over a drag that is going on. A press that takes
+    // nothing goes on to the player, which has to know that it began here and not on the picture.
     if (this.drag || event.isPrimary === false) return;
     if (!this.ready() || (event.button ?? 0) !== 0) return;
+    // The child that took it is the one that counts, not the timeline around it.
+    if (kind !== 'track') event.stopPropagation();
     try {
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
     } catch {

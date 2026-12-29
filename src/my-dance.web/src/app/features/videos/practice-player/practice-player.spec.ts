@@ -3817,6 +3817,19 @@ describe('PracticePlayer', () => {
         expect(video.muted).toBe(false);
       });
 
+      it('does nothing for a press on a timeline that is still loading, let go on the picture', () => {
+        fixture.componentRef.setInput('src', SRC.replace('blob1', 'blob2'));
+        render();
+        // The last press before it was on the picture.
+        touchOrMouse('mouse', 'pointerdown', video);
+        for (const target of [el.querySelector('.track')!, thumb()]) {
+          pressAndClick('mouse', target);
+          expect(media.play, target.className).not.toHaveBeenCalled();
+        }
+        pressAndClick('mouse');
+        expect(media.play).toHaveBeenCalledTimes(1);
+      });
+
       it('does one thing for a click on a button over the picture', () => {
         start();
         touchOrMouse('mouse', 'pointerdown', video);
